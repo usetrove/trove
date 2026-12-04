@@ -204,6 +204,9 @@ type HookGuardOptions struct {
 	// AdoptionObservable is true when the hook that records trove_run use is installed in Claude Code. Without
 	// it a hint nobody could be seen following would look unfollowed, so that rule is skipped.
 	AdoptionObservable bool
+	// Valuer, when set, turns on the net-value rule (RuleHookNetValue): a hook whose uses cost more than they
+	// saved goes back to shadow. Nil leaves it off.
+	Valuer *UseValuer
 }
 
 // EvaluateHooks is EvaluateHooksWith with nothing extra observable: the adoption rule does not run.
@@ -307,5 +310,13 @@ func EvaluateHooksWith(ctx context.Context, db *store.DB, m config.Measure, now 
 		skip[e.Optimizer] = true
 	}
 	more, err = evaluateCheckpoint(ctx, db, m, now, skip)
+	events = append(events, more...)
+	if err != nil || opts.Valuer == nil {
+		return events, err
+	}
+	for _, e := range more {
+		skip[e.Optimizer] = true
+	}
+	more, err = evaluateNetValue(ctx, db, *opts.Valuer, now, skip)
 	return append(events, more...), err
 }

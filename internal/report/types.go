@@ -86,6 +86,10 @@ type Report struct {
 	// calls, re-reads that followed a block). Empty when no hook has recorded
 	// anything.
 	Hooks []measure.HookStats `json:"hooks,omitempty"`
+	// HookValues is what each hook's uses were worth on finished sessions in this period, net of the times the
+	// agent undid them, and the MCP tool definitions' cost against them (estimated). Nil when no hook acted or
+	// there are no prices.
+	HookValues *measure.UseValues `json:"hook_values,omitempty"`
 	// Adapters is what Trove's plugins for other harnesses (OpenCode) did and what
 	// the harness reported, by harness and login type. Nil when none ran.
 	Adapters *Adapters `json:"adapters,omitempty"`

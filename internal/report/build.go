@@ -134,6 +134,20 @@ func Build(ctx context.Context, db *store.DB, in Inputs, p Period) (Report, erro
 	if r.Hooks, err = measure.HookTotals(ctx, db, p.From); err != nil {
 		return r, err
 	}
+	if len(r.Hooks) > 0 && in.Prices != nil {
+		v := measure.UseValuer{Prices: in.Prices, Fit: in.LimitFit}
+		if in.Recoverable {
+			v.MCPOverheadTokens = int64(in.SchemaTokens)
+		}
+		tr, err := measure.TrafficSeen(ctx, db, w)
+		if err != nil {
+			return r, err
+		}
+		v.Gateway = tr.Gateway
+		if r.HookValues, err = measure.HookUseValues(ctx, db, v, w); err != nil {
+			return r, err
+		}
+	}
 	if r.Adapters, err = buildAdapters(ctx, db, p.From); err != nil {
 		return r, err
 	}

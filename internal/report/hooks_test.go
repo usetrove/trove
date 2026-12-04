@@ -30,3 +30,31 @@ func TestHooksLinesLabelEveryNumber(t *testing.T) {
 		t.Errorf("line 2 = %s", got[2])
 	}
 }
+
+// Every value line says what it is in and that it is estimated; an upper-bound hook says it is at most that; the
+// MCP line sets the tool definitions against what the hooks that need them netted.
+func TestUseValueLines(t *testing.T) {
+	if UseValueLines(nil) != nil {
+		t.Fatal("nil values should render nothing")
+	}
+	got := UseValueLines(&measure.UseValues{Metric: measure.MetricLimitPct, Hooks: []measure.HookUseValue{
+		{Hook: "hook_output_preview", Coverage: measure.CoverageComplete, Uses: 34, Undos: 3, Sessions: 5, Pending: 2,
+			Metric: measure.MetricLimitPct, Saved: 1.2, Cost: 0.3, Net: 0.9},
+		{Hook: "hook_read_limit", Coverage: measure.CoverageUpperBound, Uses: 4, Sessions: 1, Metric: measure.MetricLimitPct, Saved: 0.1, Net: 0.1},
+		{Hook: "hook_output_dedup", Coverage: measure.CoverageComplete, Pending: 3, Metric: measure.MetricLimitPct},
+	}, MCP: &measure.MCPOverhead{Tokens: 351, Sessions: 7, Metric: measure.MetricLimitPct, Cost: 0.05, HooksNet: 0.9, Net: 0.85}})
+	if len(got) != 5 {
+		t.Fatalf("lines = %v", got)
+	}
+	for i, want := range []string{"estimated", "34 uses, undone 3 times, in 5 sessions", "at most", "3 uses waiting", "351 tokens"} {
+		if !strings.Contains(got[i], want) {
+			t.Errorf("line %d missing %q: %s", i, want, got[i])
+		}
+	}
+	if !strings.Contains(got[0], "plan-limit") || !strings.Contains(got[1], "net 0.90% of the 5-hour limit") || !strings.Contains(got[1], "2 more waiting") {
+		t.Errorf("%v", got)
+	}
+	if !strings.Contains(got[4], "together 0.85% of the 5-hour limit") {
+		t.Errorf("%s", got[4])
+	}
+}

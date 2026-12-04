@@ -111,6 +111,46 @@ for example 11 of 20 or 19 of 40 at 25%), that optimizer goes back to `shadow` f
 says why. Each optimizer is judged on its own. The limits for the trimmer, the read limit and the hint are placeholders, not tuned by a benchmark. These counts cannot see everything: a rewrite can cost extra turns
 without any of them firing, which is why the A/B comparison remains the test of whether it saved money.
 
+### Value per use (net-value rule)
+
+The counts above say how often the agent undid a hook. They do not say what a use was worth, and a hook can pass
+them and still lose money: 2 fetch-backs in 20 previews is a low rate, but if each fetch puts back 30,000 tokens it
+can cost more than the 20 previews saved. So Trove also values each use on the session it happened in
+(`internal/measure/usevalue.go`, added 2026-12-04):
+
+- **A use** keeps tokens out of the context. They would have been a cache write on the session's next main-thread
+  request and a cache read on every request after it (a write again on a request that read nothing from the cache,
+  because it had expired), up to the first request after a compaction. The requests come from the session's
+  history (`history_requests`), so this works without the gateway.
+- **An undo** (`fetched_back`, `reread_anyway`, `reissued`, `extra_read`) is charged the same way for what it put
+  back, plus the round trip it cost: the output of the request that asked for it and one more read of the cached
+  prefix.
+- Only **finished** sessions count: the last request is 30 minutes old and the history has been read. Uses in other
+  sessions are shown as waiting.
+- The value is in **dollars at list price** for gateway (API-key) traffic, in **percent of the 5-hour limit** from
+  your own [limit fit](limit-fit.md) for a subscriber, and in **dollars at API prices** for a subscriber with no fit
+  yet. It is always labeled estimated: sizes come from byte counts.
+
+Coverage: `hook_output_preview`, `hook_output_dedup`, `output_trimmer` and `hook_repeat_read` record the size of both
+the use and the undo, so their value is complete. `hook_quiet_commands`, `hook_read_limit` and `hook_read_outline` do
+not record the size of an undo, so their value is an upper bound: it is shown with "at most" and never used to roll
+one back or keep one on.
+
+**Rule `hook_net_value`.** A hook with complete coverage goes back to `shadow` when, since its last clear and within
+14 days, at least 20 valued uses (`measure.MinValuedUses`) from at least 2 finished sessions add up to a net below
+zero. It runs after the other rules, at every session end. There is no significance test: the figure is the sum of
+what this hook's own uses did, not a sample from a comparison. The threshold (any net loss) is a placeholder, not
+tuned by a benchmark.
+
+**MCP tool definitions.** The hooks that need `trove_fetch_full` (preview, dedup, trimmer, outline) need Trove's MCP
+server, whose tool definitions (about 351 tokens) ride on every request of every session, whether or not a hook
+acted. That cost is shown once, against what those hooks netted together. It is not charged to a single hook, and no
+rule acts on it, because removing the server is not a hook state. Sessions from before the server was registered are
+charged too, so the figure can only make the server look more costly.
+
+`trove hooks status` (last 30 days) and the "Agent hooks" section of `trove report` show each hook's uses, undos,
+sessions, saving, cost and net, and the MCP line. `--json` has them under `use_values` and `hook_values`.
+
 ### The quiet-command allowlist
 
 A command is rewritten only if it is exactly a listed command followed by plain words (letters, digits and
