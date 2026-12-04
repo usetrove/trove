@@ -98,7 +98,7 @@ Autopilot changes what the model sees, so it has its own controls.
 | One assigner per optimizer: the hooks assign every trial arm (a hash of the session key), the gateway never does, so a session cannot get two arms | `TestHookAssignedTrialsMatchTheV3List` |
 | Every optimizer's cost in added text is declared as numbers and charged (rule 15); the trimmer's 351 tokens of tool definitions is kept equal to the real schema | `TestEveryNameAPolicyListsIsChargeable`, `TestTheTrimmersDeclaredChargeMatchesTheToolDefinitions` |
 | Hook events hold a hashed session key, a kind and two numbers; unknown kinds are dropped and the table refuses them | `TestNewKindsSurviveTheSpoolIntoTheDatabase`, `TestHookGuardrailKindsMigrationKeepsExistingRows` |
-| A trial reads the agent's local history only while a hook trial runs, only with `[history] enabled`, with a bounded line reader, counts and hashes only, within a 700 ms budget | `trialscan` tests, `privacy` canary |
+| Session end reads the agent's local history only while a hook trial runs or a hook judged per use (`hook_net_value`) is on, only with `[history] enabled`, with a bounded line reader, counts and hashes only, within a 700 ms budget | `trialscan` tests, `privacy` canary |
 
 All thresholds are **placeholders** until the benchmark runbook sets them.
 That is a statement about accuracy, not about security, but it is repeated here so nobody reads a threshold as proven.

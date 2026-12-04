@@ -70,6 +70,18 @@ var useValueHooks = map[string]string{
 	config.OptimizerHookReadOutline:   CoverageUpperBound,
 }
 
+// PerUseJudged are the hooks the net-value rule judges: those whose value counts both sides of every use.
+func PerUseJudged() []string {
+	var out []string
+	for h, c := range useValueHooks {
+		if c == CoverageComplete {
+			out = append(out, h)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // mcpValueHooks are the valued hooks that need Trove's MCP server (trove_fetch_full), whose tool definitions every
 // request then carries.
 var mcpValueHooks = map[string]bool{

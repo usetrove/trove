@@ -18,6 +18,9 @@ const RuleHookReread = "hook_reread"
 // count against a hook after the cause was fixed.
 const hookWindow = 14 * 24 * time.Hour
 
+// HookWindow is how far back the hook guardrail looks.
+const HookWindow = hookWindow
+
 // HookStats counts what one hook did. Everything here is a count the hook saw
 // itself ("measured") except TokensSaved, which is derived from file sizes
 // ("estimated").

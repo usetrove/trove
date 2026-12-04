@@ -578,6 +578,8 @@ func Maintain(ctx context.Context, db *store.DB, dir string, cfg config.Config, 
 	// Retention must not depend on the gateway running: subscription users never start it. Once a day
 	// across all processes, best effort (an old row surviving a day is never worth failing a hook for).
 	_, _ = db.PurgeIfDue(ctx, cfg.RetentionDays, now)
+	// History first: the trial comparison and the net-value rule below are both built from it.
+	scanTrialHistory(ctx, db, dir, cfg, getenv, now)
 	opts := measure.HookGuardOptions{AdoptionObservable: AdoptionObservable(dir), Valuer: UseValuer(ctx, db, dir, now)}
 	if _, err := measure.EvaluateHooksWith(ctx, db, cfg.Measure, now, opts); err != nil {
 		return fmt.Errorf("cannot check the hook guardrail: %v", err)
@@ -589,8 +591,6 @@ func Maintain(ctx context.Context, db *store.DB, dir string, cfg config.Config, 
 	if err != nil {
 		return fmt.Errorf("cannot read guardrail rollbacks: %v", err)
 	}
-	// A trial of a hook technique is judged on the agent's own history, so read it first (only while one runs).
-	scanTrialHistory(ctx, db, dir, cfg, getenv)
 	// Autopilot: promote or roll back at this session boundary. Best effort, and a failure
 	// leaves the saved states as they were, so it never turns anything on by accident.
 	if res, aerr := autopilot.Advance(ctx, db, dir, cfg, autopilot.CurrentPolicy(dir), now); aerr == nil {
