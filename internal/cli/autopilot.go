@@ -15,28 +15,35 @@ import (
 // optimizeItems says, in plain English, what each item of the optimize policy does. It is the text the user agrees
 // to, so every name the policy names must have a line here (TestOptimizeConsentNamesEveryItem).
 var optimizeItems = map[string]string{
-	config.OptimizerHookColdResume:   "Cold-resume guard (ask mode): when you resume a large session whose cache has expired, it stops the first prompt once and says what continuing will cost; send it again to go ahead. It only warns until Trove has checked that a stop reaches you",
-	config.OptimizerHookModelSwitch:  "Model-switch guard: adds what a switch will cost on a large, warm context to Claude Code's own confirmation",
-	config.OptimizerHookColdCompact:  "Cold-compact guard: stops a manual /compact once when the cache has expired and the history is large; run it again to go ahead",
-	"noise_normalizer":               "Remove colour codes, progress frames and repeated blank lines from tool output (lossless)",
-	"duplicate_result_collapser":     "Replace a repeated identical tool result with a pointer (lossless, gateway only)",
-	"effort_routine_prompts":         "Low effort for the turn after a routine prompt (API key through the gateway only)",
-	"thinking_clear":                 "Clear old thinking in very long sessions (API key through the gateway only)",
-	config.OptimizerHookRoutineSteer: "Ask for a direct answer on routine prompts",
-	"task_routine_agents":            "Routine subagents for tests and lint on a cheaper model",
-	"task_explore":                   "The Explore subagent on a cheaper model",
-	"ext_ponytail":                   "Ponytail rules, which ask the agent to write less code (needs `trove external install ponytail`)",
-	config.OptimizerHookWriteToEdit:  "Write-to-Edit nudge",
-	config.OptimizerHookEditBatch:    "Edit-batch nudge",
+	config.OptimizerHookColdResume:    "Cold-resume guard (ask mode): when you resume a large session whose cache has expired, it stops the first prompt once and says what continuing will cost; send it again to go ahead. It only warns until Trove has checked that a stop reaches you",
+	config.OptimizerHookModelSwitch:   "Model-switch guard: adds what a switch will cost on a large, warm context to Claude Code's own confirmation",
+	config.OptimizerHookColdCompact:   "Cold-compact guard: stops a manual /compact once when the cache has expired and the history is large; run it again to go ahead",
+	"noise_normalizer":                "Remove colour codes, progress frames and repeated blank lines from tool output (lossless)",
+	"duplicate_result_collapser":      "Replace a repeated identical tool result with a pointer (lossless, gateway only)",
+	"effort_routine_prompts":          "Low effort for the turn after a routine prompt (API key through the gateway only)",
+	"thinking_clear":                  "Clear old thinking in very long sessions (API key through the gateway only)",
+	config.OptimizerHookRoutineSteer:  "Ask for a direct answer on routine prompts",
+	"task_routine_agents":             "Routine subagents for tests and lint on a cheaper model",
+	"task_explore":                    "The Explore subagent on a cheaper model",
+	"ext_ponytail":                    "Ponytail rules, which ask the agent to write less code (needs `trove external install ponytail`)",
+	config.OptimizerHookWriteToEdit:   "Write-to-Edit nudge",
+	config.OptimizerHookEditBatch:     "Edit-batch nudge",
+	config.OptimizerHookOutputPreview: "Output preview: a successful command, search or MCP output of 6 KB or more is replaced by its first and last lines and every error, warning and summary line; the agent can fetch the whole output back",
+	config.OptimizerHookOutputDedup:   "Repeat-output collapse: an output identical to an earlier one in the session becomes a one-line pointer; the agent can fetch it back",
+	config.OptimizerOutputTrimmer:     "Test and build trimmer: long test and build output keeps its failures and the first and last lines; the agent can fetch the whole output back",
+	config.OptimizerHookRepeatRead:    "Repeat-read block: a second full read of a file that has not changed since is refused with a note; the agent can read it again",
 }
 
 // optimizeConsent is what `trove setup` and `trove autopilot on` ask, in plain words. The lists come from the policy,
 // so the words cannot drift from what the code does.
 func optimizeConsent(p autopilot.Policy) string {
 	line := func(n string) string { return "    - " + optimizeItems[n] + "\n" }
-	var direct, first, gated, shadow strings.Builder
+	var direct, armed, first, gated, shadow strings.Builder
 	for _, n := range p.Direct {
 		direct.WriteString(line(n))
+	}
+	for _, n := range p.Armed {
+		armed.WriteString(line(n))
 	}
 	for _, n := range append(append([]string{}, p.Eligible...), p.Probation...) {
 		if autopilot.VerdictBlocker(n) != "" {
@@ -53,14 +60,18 @@ func optimizeConsent(p autopilot.Policy) string {
 	for _, n := range p.ShadowOnly {
 		shadow.WriteString(line(n))
 	}
-	return fmt.Sprintf(optimizeConsentFmt, direct.String(), first.String(), gated.String(), strings.TrimSuffix(shadow.String(), "\n"))
+	armedText := ""
+	if armed.Len() > 0 {
+		armedText = fmt.Sprintf(optimizeArmedFmt, armed.String())
+	}
+	return fmt.Sprintf(optimizeConsentFmt, direct.String(), armedText, first.String(), gated.String(), strings.TrimSuffix(shadow.String(), "\n"))
 }
 
 const optimizeConsentFmt = `Turn on the optimize policy? Your one yes covers the list below and nothing else.
 Every item is measured, and is rolled back on its own if it hurts.
 
 On from your next session. These are guards: they never change what is sent to the model.
-%s
+%s%s
 Watched in shadow first (estimates only, nothing changed), and turned on only when your own sessions
 show it pays:
 %s
@@ -79,6 +90,18 @@ Shadow only. Trove estimates these and never turns them on:
   - The thresholds are placeholders, not yet validated by a benchmark.
 
 Undo it any time with ` + "`trove autopilot off`" + ` (or ` + "`trove undo`" + ` for everything).`
+
+// optimizeArmedFmt is the consent's section for the hooks optimize-v2 arms. They change what the model sees, so the
+// text says so, says how the full text comes back, and how each one is judged and switched off.
+const optimizeArmedFmt = `
+Also on from your next session, and each one acts only when its trigger appears. These change what the model
+sees, but never lose anything: the full text stays on your machine and the agent can get it back. Every use is
+valued on your own sessions, and each one goes back to shadow by itself if the agent keeps getting the text back
+or it costs more than it saves:
+%s  - The preview, the collapse and the trimmer need the Trove MCP server (about 350 tokens of tool definitions on
+    every request, counted against what they save) and a one-time hook test (` + "`trove hooks verify`" + `); until
+    then they only estimate, and ` + "`trove status`" + ` says why.
+`
 
 // trialCandidates says, in plain English, what each trial candidate changes. It is the text the user agrees to,
 // so every name in a policy's Probation list must have a line here (TestTrialsConsentNamesEveryCandidate).
@@ -228,7 +251,7 @@ func runAutopilot(a *App, verb string, yes bool) error {
 	case "":
 	case "on":
 		cur, _ := config.LoadAutopilot(dir)
-		if cur.Active() && cur.IsOptimize() {
+		if cur.Active() && cur.Policy == autopilot.OfferedOptimize().Name {
 			changed = "Autopilot is already on, with the optimize policy."
 			break
 		}
@@ -240,7 +263,7 @@ func runAutopilot(a *App, verb string, yes bool) error {
 			if cur.Active() {
 				_, _ = fmt.Fprintf(a.Out, "Autopilot is on with the %s policy. The optimize policy covers more, listed below, and needs a new yes.\n\n", cur.Policy)
 			}
-			_, _ = fmt.Fprint(a.Out, optimizeConsent(autopilot.PolicyOptimize())+"\n\n")
+			_, _ = fmt.Fprint(a.Out, optimizeConsent(autopilot.OfferedOptimize())+"\n\n")
 			if !a.confirm("Turn on the optimize policy?") {
 				return a.emit(autopilotStatusJSON{Changed: "Optimize policy not turned on."}, "Optimize policy not turned on. Nothing was changed.")
 			}
@@ -447,14 +470,14 @@ func renderAutopilot(s autopilotStatusJSON) string {
 // not agree to it, as with the status line.
 func autopilotStep(a *App, dir string, flag bool) (string, error) {
 	cur, _ := config.LoadAutopilot(dir)
-	if cur.Active() && cur.IsOptimize() {
+	if cur.Active() && cur.Policy == autopilot.OfferedOptimize().Name {
 		return "The optimize policy is on (see `trove status`).\n\n", nil
 	}
 	if cur.Active() && !flag {
 		return "Autopilot is on with the " + cur.Policy + " policy. `trove autopilot on` offers the optimize policy, which covers more.\n\n", nil
 	}
 	if !a.JSON && !flag {
-		_, _ = fmt.Fprint(a.Out, optimizeConsent(autopilot.PolicyOptimize())+"\n\n")
+		_, _ = fmt.Fprint(a.Out, optimizeConsent(autopilot.OfferedOptimize())+"\n\n")
 	}
 	consent := flag
 	if !consent && !a.JSON {
@@ -470,8 +493,8 @@ func autopilotStep(a *App, dir string, flag bool) (string, error) {
 }
 
 // optimizeOnText is what the user sees once they agreed.
-const optimizeOnText = "The optimize policy is on. The three guards start with your next session; everything else starts in shadow " +
-	"and changes nothing until your own sessions show it pays. See what it does with `trove status`."
+const optimizeOnText = "The optimize policy is on. The three guards and the four output hooks start with your next session; " +
+	"everything else starts in shadow and changes nothing until your own sessions show it pays. See what it does with `trove status`."
 
 // enableOptimize records the agreement to the optimize policy and rewrites the snapshot the hooks read, so the next
 // session that starts has the guards. Sessions already running keep what they started with (rule 5).
@@ -479,7 +502,7 @@ func enableOptimize(a *App, dir string) error {
 	if err := ensureConfigFile(dir); err != nil {
 		return err
 	}
-	if _, err := autopilot.Enable(dir, autopilot.PolicyOptimize(), time.Now()); err != nil {
+	if _, err := autopilot.Enable(dir, autopilot.OfferedOptimize(), time.Now()); err != nil {
 		return fmt.Errorf("cannot turn on the optimize policy: %v. Check that %s is writable.", err, dir)
 	}
 	// Best effort: without it the hooks pick the guards up after the next session ends.

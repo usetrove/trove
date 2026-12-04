@@ -104,7 +104,7 @@ func TestAutopilotStatusJSON(t *testing.T) {
 	if err := json.Unmarshal(h.out.Bytes(), &st); err != nil {
 		t.Fatalf("%v: %s", err, h.out)
 	}
-	if !st.Enabled || st.Policy != config.AutopilotPolicyOptimize || len(st.Optimizers) != len(autopilot.PolicyOptimize().Names()) {
+	if !st.Enabled || st.Policy != config.AutopilotPolicyOptimizeV2 || len(st.Optimizers) != len(autopilot.OfferedOptimize().Names()) {
 		t.Errorf("status %+v", st)
 	}
 	if !strings.Contains(st.Thresholds, "not yet validated") {

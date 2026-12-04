@@ -69,6 +69,11 @@ type Policy struct {
 	// switched on when the user agrees, so the next session that starts has them, with no shadow period first (the
 	// rule 6 amendment of 2026-11-24). Each is still measured, and its own guardrail rolls it back.
 	Direct []string
+	// Armed are recoverable hooks switched on when the user agrees, with no shadow period, and judged per use: each
+	// acts only when its trigger appears, keeps what it removed fetchable, and goes back to shadow when one of its
+	// guardrails trips (the net-value rule among them). They follow the guards' state machine. The rule 6 amendment
+	// of 2026-12-04; optimize-v2 only.
+	Armed []string
 	// Held are T2 and T3 techniques the policy names that Autopilot cannot put on trial by itself: their trial is
 	// started from its own command (a rule set's or the routine steer's trial, or the routine agents' files). They
 	// sit in shadow, with the reason, until a benchmark verdict exists, and then Autopilot says which command starts
@@ -87,6 +92,9 @@ const OutcomeBill = "bill"
 
 // IsDirect reports whether the policy switches the named guard on without a shadow period.
 func (p Policy) IsDirect(name string) bool { return contains(p.Direct, name) }
+
+// IsArmed reports whether the policy arms the named hook from the next session, judged per use.
+func (p Policy) IsArmed(name string) bool { return contains(p.Armed, name) }
 
 // IsHeld reports whether the named technique waits for a command of its own to start its trial.
 func (p Policy) IsHeld(name string) bool { return contains(p.Held, name) }
@@ -177,10 +185,38 @@ func PolicyOptimize() Policy {
 	return p
 }
 
+// ArmedHooks are the hooks optimize-v2 arms: the ones whose every use the net-value rule can value on both sides
+// (measure.PerUseJudged). The others that only an upper bound can be put on stay out until they record the size of
+// an undo.
+func ArmedHooks() []string { return measure.PerUseJudged() }
+
+// PolicyOptimizeV2 is "optimize-v2", what `trove setup` offers since 2026-12-04: optimize-v1, plus the hooks in
+// ArmedHooks armed from the next session and judged per use instead of by probation.
+func PolicyOptimizeV2() Policy {
+	p := PolicyOptimize()
+	p.Name = config.AutopilotPolicyOptimizeV2
+	p.Armed = ArmedHooks()
+	return p
+}
+
+// ArmedSince is when the user agreed to a policy that arms hooks, the line a before/after comparison is drawn at;
+// zero when Autopilot is off or the policy arms none.
+func ArmedSince(f config.AutopilotFile) time.Time {
+	if !f.Enabled || f.ConsentedAt == 0 || len(PolicyFor(f.Policy).Armed) == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(f.ConsentedAt)
+}
+
+// OfferedOptimize is the optimize policy `trove setup` and `trove autopilot on` offer.
+func OfferedOptimize() Policy { return PolicyOptimizeV2() }
+
 // PolicyFor returns the policy a consent record names, or DefaultPolicy for one this version does not know
 // (which only ever shrinks what Autopilot may do).
 func PolicyFor(name string) Policy {
 	switch name {
+	case config.AutopilotPolicyOptimizeV2:
+		return PolicyOptimizeV2()
 	case config.AutopilotPolicyOptimize:
 		return PolicyOptimize()
 	case config.AutopilotPolicyV3:
@@ -196,7 +232,12 @@ func PolicyFor(name string) Policy {
 func PolicyOf(f config.AutopilotFile) Policy {
 	p := PolicyFor(f.Policy)
 	if f.IsOptimize() && f.HasTrials() {
-		p.Probation = append(append([]string{}, p.Probation...), TrialPolicy().Probation...)
+		p.Probation = append([]string{}, p.Probation...)
+		for _, n := range TrialPolicy().Probation {
+			if !p.IsArmed(n) { // an armed hook is judged per use, never also put on trial
+				p.Probation = append(p.Probation, n)
+			}
+		}
 	}
 	return p
 }
@@ -215,7 +256,7 @@ func (p Policy) NeedsProbation(name string) bool {
 // direct, held and shadow-only groups.
 func (p Policy) Names() []string {
 	var out []string
-	for _, l := range [][]string{p.Eligible, p.Probation, p.Direct, p.Held, p.ShadowOnly} {
+	for _, l := range [][]string{p.Eligible, p.Probation, p.Direct, p.Armed, p.Held, p.ShadowOnly} {
 		out = append(out, l...)
 	}
 	return out
@@ -236,7 +277,9 @@ func VerdictBlocker(name string) string {
 func (p Policy) DecideFor(name string, cur config.AutopilotEntry, ev Evidence, now time.Time) Decision {
 	switch {
 	case p.IsDirect(name):
-		return p.decideDirect(cur, ev, now)
+		return p.decideDirect(cur, ev, now, reasonDirectOn)
+	case p.IsArmed(name):
+		return p.decideDirect(cur, ev, now, reasonArmedOn)
 	case p.IsHeld(name):
 		return decideHeld(name, cur, ev, now)
 	case p.IsShadowOnly(name):
@@ -248,19 +291,21 @@ func (p Policy) DecideFor(name string, cur config.AutopilotEntry, ev Evidence, n
 // Reasons the optimize policy's own groups give. Plain English, shown by `trove autopilot` and `trove status`.
 const (
 	reasonDirectOn    = "on from the optimize policy: a guard that never changes a request; measured, and rolled back if you keep overriding it"
+	reasonArmedOn     = "on from the optimize policy: acts only when its trigger appears, keeps the full text fetchable; each use is valued, and it goes back to shadow if the agent keeps undoing it or it costs more than it saves"
 	reasonShadowOnly  = "shadow only: the optimize policy estimates it and never turns it on"
 	reasonHeldVerdict = "a benchmark verdict exists; try it on your own sessions with "
 )
 
-// decideDirect is the state machine for a guard the optimize policy switches on with no shadow period. A rollback
-// by its guardrail holds it off for the cool-down, after which it is on again, at most MaxAttempts times.
-func (p Policy) decideDirect(cur config.AutopilotEntry, ev Evidence, now time.Time) Decision {
+// decideDirect is the state machine for a guard, or an armed hook, the optimize policy switches on with no shadow
+// period; onReason is what an item that is on says. A rollback by a guardrail holds it off for the cool-down, after
+// which it is on again, at most MaxAttempts times.
+func (p Policy) decideDirect(cur config.AutopilotEntry, ev Evidence, now time.Time, onReason string) Decision {
 	next := cur
 	set := func(state, reason string) {
 		next.State, next.Reason, next.SinceMS = state, reason, now.UnixMilli()
 	}
 	turnOn := func() {
-		set(config.AutopilotOn, reasonDirectOn)
+		set(config.AutopilotOn, onReason)
 		next.Attempts = cur.Attempts + 1
 	}
 	switch cur.State {
@@ -279,7 +324,7 @@ func (p Policy) decideDirect(cur config.AutopilotEntry, ev Evidence, now time.Ti
 			next.Reason = "rolled back after the maximum number of tries; leaving it for you to decide"
 		case now.Sub(time.UnixMilli(cur.SinceMS)) >= time.Duration(p.CooldownDays)*24*time.Hour:
 			turnOn()
-			next.Reason = "cool-down over; " + reasonDirectOn
+			next.Reason = "cool-down over; " + onReason
 			return Decision{Entry: next, ClearRollback: ev.RolledBack}
 		default:
 			next.Reason = "rolled back; waiting out the cool-down"

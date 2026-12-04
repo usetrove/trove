@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/usetrove/trove/internal/autopilot"
 	"github.com/usetrove/trove/internal/config"
 	"github.com/usetrove/trove/internal/hooks"
 	"github.com/usetrove/trove/internal/measure/limitfit"
@@ -205,11 +206,21 @@ func buildReport(a *App, pf periodFlags) (report.Report, error) {
 		}
 	}
 	r, err := report.Build(context.Background(), db, report.Inputs{Config: cfg, Now: now, Prices: tbl, KillSwitch: on, HistoryPlanEvidence: planEvidence, Recoverable: registered, SchemaTokens: schemaTokens,
-		RepoKey: repoKeyFor(context.Background(), db, ""), LimitFit: limitFit, Regressions: regressions, ClaudeModelSetting: claudeModelSetting(a)}, p)
+		RepoKey: repoKeyFor(context.Background(), db, ""), LimitFit: limitFit, Regressions: regressions, ClaudeModelSetting: claudeModelSetting(a),
+		HooksArmedSince: armedSince(dir)}, p)
 	if err != nil {
 		return r, fmt.Errorf("cannot read recorded usage: %v. Run `trove doctor` for details", err)
 	}
 	return r, nil
+}
+
+// armedSince is when the optimize policy armed the hooks, or zero; a missing or damaged record gives zero.
+func armedSince(dir string) time.Time {
+	f, err := config.LoadAutopilot(dir)
+	if err != nil {
+		return time.Time{}
+	}
+	return autopilot.ArmedSince(f)
 }
 
 // openExisting opens the database if there is one. It returns nil, nil when the

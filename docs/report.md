@@ -51,6 +51,15 @@ Sections, in order:
 3. **Biggest leaks.** Up to five, ranked by estimated dollars, each with what to do. For a leak an
    optimizer can remove, the action is the exact `[optimizers]` line to add, once Trove offers it.
    During the baseline nothing is offered, and the report says so.
+   - **Before and after the hooks were armed** (`optimize-v2` only, added 2026-12-04). Your finished Claude Code
+     sessions that started before you agreed to the policy, against those that started since: cost per session (in
+     API dollars, plan-limit share, or API-equivalent dollars, as for the value per use), tokens sent per request,
+     requests per session and tool errors per session, each with both sample sizes and a 95% check. The before side is
+     as long as the after side, 14 to 30 days, and may reach back before Trove was installed. A session that started
+     before the yes counts as before, since it kept the states it started with. It waits until each side has
+     `[measure] min_sessions` finished sessions (20 by default). It is **not a controlled test**: the two sides are
+     different days with different work, and the section says so; the value per use (docs/hooks.md) is the direct
+     figure. All figures are estimated, because they come from the agent's history. `--json`: `hooks_before_after`.
 4. **Optimizers.** State, estimated savings (or what shadow mode would have saved), the measured
    comparison, rollbacks and guardrail events, and baseline progress.
 5. **Recommendations.** Suggestions Trove never applies, each with a confidence. Usage-based ones carry an

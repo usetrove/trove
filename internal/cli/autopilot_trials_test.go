@@ -110,7 +110,7 @@ func TestTrialsOnListsTheCandidatesInShadowAndOffRemovesThem(t *testing.T) {
 }
 
 // Withdrawing Autopilot altogether withdraws trials, and agreeing to Autopilot again is an agreement to the optimize
-// policy alone, with no trials.
+// policy alone, with no trials. A hook the optimize policy arms (repeat read) comes back armed, not on trial.
 func TestAutopilotOffEndsTrialsAndOnStartsOverAtV1(t *testing.T) {
 	h := newHarness(t, nil)
 	onLossless(t, h)
@@ -118,11 +118,14 @@ func TestAutopilotOffEndsTrialsAndOnStartsOverAtV1(t *testing.T) {
 	h.run("autopilot", "off")
 	h.run("autopilot", "on", "--yes")
 	f, _ := config.LoadAutopilot(apDir(h))
-	if f.Policy != config.AutopilotPolicyOptimize || f.HasTrials() || len(f.Trials()) != 0 {
+	if f.Policy != config.AutopilotPolicyOptimizeV2 || f.HasTrials() || len(f.Trials()) != 0 {
 		t.Errorf("policy %q after off then on", f.Policy)
 	}
-	if _, there := f.Entries["hook_repeat_read"]; there {
+	if _, there := f.Entries["hook_quiet_commands"]; there {
 		t.Error("a trial candidate survived Autopilot being switched off")
+	}
+	if e := f.Entries["hook_repeat_read"]; e.State != config.AutopilotOn {
+		t.Errorf("hook_repeat_read is armed by the optimize policy, got %+v", e)
 	}
 }
 

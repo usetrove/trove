@@ -35,6 +35,12 @@ without shadow evidence, a **T1 guard that never changes a request** (it only wa
 once). It is still measured and rolled back by its own guardrail. The optimize policy uses it for three guards and
 for nothing else.
 
+On 2026-12-04 the owner approved a second exception: a named policy may switch on, at the next session boundary and
+without shadow evidence, a **recoverable hook whose every use is valued on both sides** (what it kept out and what
+undoing it put back, see [hooks.md](hooks.md#value-per-use-net-value-rule)), that acts only when its trigger appears
+and keeps the full text recoverable. It is still measured per use and rolled back by its own guardrails, the net-value
+rule among them. `optimize-v2` uses it for four hooks (below).
+
 ## The optimize policy
 
 Policy `optimize-v1`, added 2026-11-24. It is what `trove setup`, `/trove:setup` and `trove autopilot on` offer. A user
@@ -82,6 +88,36 @@ with its state, its reason and its figures, each labeled:
 `optimize-v1` and the five trial candidates are added; `trials off` removes them again. A user who agreed to trials
 under `lossless-v2` loses them when moving to the optimize policy, because v3 names more candidates; `trials on`
 brings them back with a new yes.
+
+## optimize-v2: armed hooks
+
+Policy `optimize-v2`, added 2026-12-04. It is what `trove setup`, `/trove:setup` and `trove autopilot on` offer from
+this version. It is `optimize-v1` with one more group, **armed, judged per use**:
+
+| Item | What it does when its trigger appears | Needs |
+|---|---|---|
+| `hook_output_preview` (B30) | a successful output of 6 KB or more becomes a preview of at most 2 KB | MCP server, recovery store, the hook test for the tool |
+| `hook_output_dedup` | an output identical to an earlier one becomes a one-line pointer | MCP server, recovery store, the hook test |
+| `output_trimmer` (B3) | long test and build output keeps its failures and first and last lines | MCP server, recovery store, the hook test |
+| `hook_repeat_read` | a second full read of an unchanged file is refused with a note | nothing |
+
+They are the hooks the net-value rule can judge (`measure.PerUseJudged`): the others (`hook_quiet_commands`,
+`hook_read_limit`, `hook_read_outline`) do not record the size of an undo yet, so they stay out.
+
+- **On from the next session.** The yes turns each one on for every session that starts afterwards, with no shadow
+  period and no probation. Each still acts only on a call that meets its trigger.
+- **Held when it cannot act.** If something it needs is missing (the MCP server, or a hook test showing Claude Code
+  honours a replaced output), Autopilot keeps it in shadow and `trove status` says what is missing. Documentation
+  alone never counts as that test (`hookcaps`); `trove hooks verify` runs it in a session you start.
+- **Judged per use, rolled back on its own.** Its existing guardrail (fetch-back, re-read) and the net-value rule
+  (`hook_net_value`) both apply. A rollback holds it in shadow for the cool-down, after which it is armed again, at
+  most `MaxAttempts` times, the same state machine as the guards.
+- **Not on trial as well.** With trials on, the trimmer and the repeat-read block are armed instead; the other trial
+  candidates are unchanged.
+- **A new yes.** A user on `optimize-v1` keeps it until they agree to v2 (`trove autopilot on`), which shows the list.
+
+`trove status` lists them under "On from the next session, acting only when triggered"; `trove hooks status` and
+`trove report` show each one's value per use.
 
 ## Paths by login type
 

@@ -55,6 +55,8 @@ func Render(r Report, o Options) string {
 		if r.Budget != nil {
 			b.WriteString("\n" + RenderPacingLine(r.Budget, o) + "\n")
 		}
+		writeBeforeAfter(&b, r, o)
+
 		writeAdapters(&b, r, o)
 		return b.String()
 	}
@@ -244,7 +246,11 @@ func Render(r Report, o Options) string {
 		for _, l := range hooksLines(r.Hooks) {
 			b.WriteString(wrap(l, o.width(), "  ", "    ") + "\n")
 		}
+		for _, l := range UseValueLines(r.HookValues) {
+			b.WriteString(wrap(l, o.width(), "  ", "    ") + "\n")
+		}
 	}
+	writeBeforeAfter(&b, r, o)
 
 	writeAdapters(&b, r, o)
 
@@ -676,6 +682,79 @@ func hooksLines(stats []measure.HookStats) []string {
 		out = append(out, l+".")
 	}
 	return out
+}
+
+// UseValueLines describes what each hook's uses were worth, net of the times the agent undid them. The first line
+// says how the figures were made; nil when there is nothing to show.
+func UseValueLines(v *measure.UseValues) []string {
+	if v == nil {
+		return nil
+	}
+	out := []string{"Value per use (estimated: each kept-out token followed through the rest of its session at " + metricBasis(v.Metric) + "; uses and undos are measured counts; finished sessions only):"}
+	for _, h := range v.Hooks {
+		l := h.Hook + ": "
+		switch {
+		case h.Uses+h.Undos == 0:
+			l += fmt.Sprintf("%d uses waiting for their sessions to finish", h.Pending)
+		default:
+			l += fmt.Sprintf("%d uses, undone %d times, in %d sessions: saved %s, undoing cost %s, net %s",
+				h.Uses, h.Undos, h.Sessions, measure.MetricText(h.Metric, h.Saved), measure.MetricText(h.Metric, h.Cost), measure.MetricText(h.Metric, h.Net))
+			if h.Coverage == measure.CoverageUpperBound {
+				l += " (at most: the size of what undoing it put back is not recorded)"
+			}
+			if h.Pending > 0 {
+				l += fmt.Sprintf("; %d more waiting for their sessions to finish", h.Pending)
+			}
+			if len(h.Unpriced) > 0 {
+				l += "; requests on " + strings.Join(h.Unpriced, ", ") + " could not be priced and are left out"
+			}
+		}
+		out = append(out, l+".")
+	}
+	if m := v.MCP; m != nil {
+		out = append(out, fmt.Sprintf("Trove MCP tool definitions (about %d tokens on every request, %d sessions): cost %s; the hooks that need them netted %s; together %s.",
+			m.Tokens, m.Sessions, measure.MetricText(m.Metric, m.Cost), measure.MetricText(m.Metric, m.HooksNet), measure.MetricText(m.Metric, m.Net)))
+	}
+	return out
+}
+
+// writeBeforeAfter adds the before/after section when the hooks are armed.
+func writeBeforeAfter(b *strings.Builder, r Report, o Options) {
+	if r.HooksBeforeAfter == nil {
+		return
+	}
+	b.WriteString("\n" + heading("Before and after the hooks were armed"))
+	for _, l := range BeforeAfterLines(r.HooksBeforeAfter) {
+		b.WriteString(wrap(l, o.width(), "  ", "    ") + "\n")
+	}
+}
+
+// BeforeAfterLines describes the before/after comparison: what it is, then each figure, or what it is waiting for.
+func BeforeAfterLines(ba *measure.BeforeAfter) []string {
+	if ba == nil {
+		return nil
+	}
+	out := []string{fmt.Sprintf("Your sessions that started %s to %s, against those since the hooks were armed on %s. %s",
+		ba.BeforeFrom.Format("2006-01-02"), ba.Since.Format("2006-01-02"), ba.Since.Format("2006-01-02"), ba.Note)}
+	if len(ba.Metrics) == 0 {
+		return append(out, fmt.Sprintf("Waiting for sessions: %d before and %d after so far; each side needs %d finished sessions (`[measure] min_sessions`).",
+			ba.SessionsBefore, ba.SessionsAfter, ba.MinSessions))
+	}
+	for _, m := range ba.Metrics {
+		out = append(out, measure.BeforeAfterText(m, ba.CostMetric)+".")
+	}
+	return out
+}
+
+// metricBasis says what a value metric is.
+func metricBasis(metric string) string {
+	switch metric {
+	case measure.MetricLimitPct:
+		return "your own plan-limit estimate"
+	case measure.MetricAPIEquivUSD:
+		return "API list prices (what it would cost on an API key; your plan is not billed per token)"
+	}
+	return "API list prices"
 }
 
 // recommenderBasis says what a recommender suggestion rests on, so no suggestion

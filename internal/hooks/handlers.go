@@ -19,8 +19,10 @@ import (
 	"github.com/usetrove/trove/internal/measure"
 	"github.com/usetrove/trove/internal/measure/limitfit"
 	"github.com/usetrove/trove/internal/optimize"
+	"github.com/usetrove/trove/internal/pricing"
 	"github.com/usetrove/trove/internal/store"
 	"github.com/usetrove/trove/internal/tasks"
+	"github.com/usetrove/trove/internal/technique"
 	"github.com/usetrove/trove/internal/tuning"
 )
 
@@ -540,6 +542,27 @@ func (h *handler) sessionEnd(in Input, key string) error {
 	return nil
 }
 
+// UseValuer is what the hook guardrail's net-value rule prices uses with: API prices for gateway traffic, the
+// user's limit fit for a subscriber, and the MCP tool definitions as a per-session cost when the server is
+// registered (the registry's figure, which a test keeps equal to `trove mcp schema-size`; measuring it here would
+// cost the session end its time budget). Nil, and the rule does not run, when the prices cannot be read.
+func UseValuer(ctx context.Context, db *store.DB, dir string, now time.Time) *measure.UseValuer {
+	tbl, err := pricing.Default()
+	if err != nil {
+		return nil
+	}
+	v := &measure.UseValuer{Prices: tbl, Fit: limitfit.ReadCache(dir)}
+	if tr, err := measure.TrafficSeen(ctx, db, measure.Window{From: now.Add(-30 * 24 * time.Hour), To: now}); err == nil {
+		v.Gateway = tr.Gateway
+	}
+	if install.Registered(dir) {
+		if o, ok := technique.OverheadOf(config.OptimizerOutputTrimmer); ok {
+			v.MCPOverheadTokens = o.PerSession
+		}
+	}
+	return v
+}
+
 // Maintain brings the hook bookkeeping up to date: it ingests the spool, applies
 // the hook guardrail and rewrites the snapshot the hooks read. It is safe to run
 // at any time and as often as wanted.
@@ -555,7 +578,10 @@ func Maintain(ctx context.Context, db *store.DB, dir string, cfg config.Config, 
 	// Retention must not depend on the gateway running: subscription users never start it. Once a day
 	// across all processes, best effort (an old row surviving a day is never worth failing a hook for).
 	_, _ = db.PurgeIfDue(ctx, cfg.RetentionDays, now)
-	if _, err := measure.EvaluateHooksWith(ctx, db, cfg.Measure, now, measure.HookGuardOptions{AdoptionObservable: AdoptionObservable(dir)}); err != nil {
+	// History first: the trial comparison and the net-value rule below are both built from it.
+	scanTrialHistory(ctx, db, dir, cfg, getenv, now)
+	opts := measure.HookGuardOptions{AdoptionObservable: AdoptionObservable(dir), Valuer: UseValuer(ctx, db, dir, now)}
+	if _, err := measure.EvaluateHooksWith(ctx, db, cfg.Measure, now, opts); err != nil {
 		return fmt.Errorf("cannot check the hook guardrail: %v", err)
 	}
 	if _, err := external.GuardAll(ctx, db, dir, cfg.Measure, now); err != nil {
@@ -565,8 +591,6 @@ func Maintain(ctx context.Context, db *store.DB, dir string, cfg config.Config, 
 	if err != nil {
 		return fmt.Errorf("cannot read guardrail rollbacks: %v", err)
 	}
-	// A trial of a hook technique is judged on the agent's own history, so read it first (only while one runs).
-	scanTrialHistory(ctx, db, dir, cfg, getenv)
 	// Autopilot: promote or roll back at this session boundary. Best effort, and a failure
 	// leaves the saved states as they were, so it never turns anything on by accident.
 	if res, aerr := autopilot.Advance(ctx, db, dir, cfg, autopilot.CurrentPolicy(dir), now); aerr == nil {

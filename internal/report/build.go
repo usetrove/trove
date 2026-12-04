@@ -54,6 +54,9 @@ type Inputs struct {
 	LimitFit *limitfit.Result
 	// Regressions is the regression watch's latest result (regress.Refresh), or nil.
 	Regressions *regress.Result
+	// HooksArmedSince is when the optimize policy armed the hooks (autopilot.ArmedSince), or zero. When set, the
+	// report compares sessions before and after it.
+	HooksArmedSince time.Time
 	// ClaudeModelSetting is the `model` in the user's Claude Code settings (~/.claude/settings.json), read by the
 	// caller; "" when unset or unreadable. Only "opusplan" changes anything: it turns on the plan-mode finding.
 	ClaudeModelSetting string
@@ -133,6 +136,31 @@ func Build(ctx context.Context, db *store.DB, in Inputs, p Period) (Report, erro
 
 	if r.Hooks, err = measure.HookTotals(ctx, db, p.From); err != nil {
 		return r, err
+	}
+	if len(r.Hooks) > 0 && in.Prices != nil {
+		v := measure.UseValuer{Prices: in.Prices, Fit: in.LimitFit}
+		if in.Recoverable {
+			v.MCPOverheadTokens = int64(in.SchemaTokens)
+		}
+		tr, err := measure.TrafficSeen(ctx, db, w)
+		if err != nil {
+			return r, err
+		}
+		v.Gateway = tr.Gateway
+		if r.HookValues, err = measure.HookUseValues(ctx, db, v, w); err != nil {
+			return r, err
+		}
+	}
+	if !in.HooksArmedSince.IsZero() && in.Prices != nil {
+		v := measure.UseValuer{Prices: in.Prices, Fit: in.LimitFit}
+		tr, err := measure.TrafficSeen(ctx, db, measure.Window{From: in.HooksArmedSince.AddDate(0, 0, -30), To: in.Now})
+		if err != nil {
+			return r, err
+		}
+		v.Gateway = tr.Gateway
+		if r.HooksBeforeAfter, err = measure.HooksBeforeAfter(ctx, db, v, in.HooksArmedSince, in.Now, in.Config.Measure.MinSessions); err != nil {
+			return r, err
+		}
 	}
 	if r.Adapters, err = buildAdapters(ctx, db, p.From); err != nil {
 		return r, err

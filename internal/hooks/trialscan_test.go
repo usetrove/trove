@@ -92,6 +92,34 @@ func TestHistoryIsNotReadWhenNothingIsOnTrial(t *testing.T) {
 	}
 }
 
+// A hook judged per use needs the requests of the sessions it acted in, so the history is read while one is on,
+// with no trial running and even with A/B comparison off (the per-use value is not a comparison). A hook in
+// shadow does not need it.
+func TestHistoryIsReadWhileAHookJudgedPerUseIsOn(t *testing.T) {
+	for _, c := range []struct {
+		name, state string
+		experiment  bool
+		want        int
+	}{
+		{"on", config.StateOn, true, 6},
+		{"on, comparison off", config.StateOn, false, 6},
+		{"shadow", config.StateShadow, true, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			db, dir, getenv, now := trialDB(t, false)
+			cfg := config.Default()
+			cfg.Experiment.Enabled = c.experiment
+			cfg.Optimizers = map[string]string{config.OptimizerHookOutputPreview: c.state}
+			if err := Maintain(context.Background(), db, dir, cfg, getenv, now); err != nil {
+				t.Fatal(err)
+			}
+			if n := historyRows(t, db); n != c.want {
+				t.Errorf("%d history rows, want %d", n, c.want)
+			}
+		})
+	}
+}
+
 // A user who opted out of A/B comparison has no trial, so their history is not read for one.
 func TestHistoryIsNotReadWhenComparisonIsOff(t *testing.T) {
 	db, dir, getenv, now := trialDB(t, true)
@@ -124,7 +152,7 @@ func TestTheTrialScanGivesUpQuietlyWhenOutOfTime(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	start := time.Now()
-	scanTrialHistory(ctx, db, dir, config.Default(), getenv)
+	scanTrialHistory(ctx, db, dir, config.Default(), getenv, time.Now())
 	if time.Since(start) > time.Second {
 		t.Error("a cancelled scan took too long")
 	}

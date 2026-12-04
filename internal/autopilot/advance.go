@@ -29,7 +29,7 @@ func Enable(dir string, p Policy, now time.Time) (config.AutopilotFile, error) {
 	if name == "" || !config.KnownAutopilotPolicy(name) {
 		name = config.AutopilotPolicy
 	}
-	if name != config.AutopilotPolicyOptimize {
+	if name != config.AutopilotPolicyOptimize && name != config.AutopilotPolicyOptimizeV2 {
 		name = config.AutopilotPolicy // `trove autopilot trials on` is the only way to the lossless trial policies
 	}
 	prev := f.Policy
@@ -64,6 +64,11 @@ func Enable(dir string, p Policy, now time.Time) (config.AutopilotFile, error) {
 		case pp.IsDirect(n):
 			// The rule 6 amendment: a guard that never changes a request is on for the next session that starts.
 			e = config.AutopilotEntry{State: config.AutopilotOn, SinceMS: ms, Reason: reasonDirectOn, Attempts: 1}
+			why = "you agreed to the optimize policy"
+		case pp.IsArmed(n):
+			// The second rule 6 amendment (2026-12-04): a recoverable hook judged per use is armed for the next
+			// session that starts. Advance holds it in shadow, with the reason, if this setup cannot run it.
+			e = config.AutopilotEntry{State: config.AutopilotOn, SinceMS: ms, Reason: reasonArmedOn, Attempts: 1}
 			why = "you agreed to the optimize policy"
 		case pp.IsShadowOnly(n):
 			e.Reason = reasonShadowOnly
@@ -264,7 +269,7 @@ func Advance(ctx context.Context, db *store.DB, dir string, cfg config.Config, p
 			return res, err
 		}
 		blocked := firstNonEmpty(blockedBy(on, name), p.CannotJudge(name), netBlock, VerdictBlocker(name))
-		if p.IsDirect(name) || p.IsHeld(name) || p.IsShadowOnly(name) {
+		if p.IsDirect(name) || p.IsArmed(name) || p.IsHeld(name) || p.IsShadowOnly(name) {
 			// These are never judged on a shadow saving: a guard has none to show, and the other two never leave
 			// shadow by this path. Only a real conflict holds a guard back.
 			blocked = blockedBy(on, name)

@@ -15,6 +15,7 @@ import (
 	"github.com/usetrove/trove/internal/hooks"
 	"github.com/usetrove/trove/internal/mcp/install"
 	"github.com/usetrove/trove/internal/measure"
+	"github.com/usetrove/trove/internal/report"
 	"github.com/usetrove/trove/internal/setup"
 	"github.com/usetrove/trove/internal/store"
 )
@@ -473,6 +474,8 @@ type hooksStatusReport struct {
 	Stats      []measure.HookStats `json:"stats"`
 	Pending    int                 `json:"pending_events"`
 	Notes      []string            `json:"notes,omitempty"`
+	// Values is what each hook's uses were worth over the same 30 days (estimated), as the guardrail prices them.
+	Values *measure.UseValues `json:"use_values,omitempty"`
 }
 
 func newHooksStatus(a *App) *cobra.Command {
@@ -511,6 +514,12 @@ func newHooksStatus(a *App) *cobra.Command {
 				defer func() { _ = db.Close() }()
 				if rep.Stats, err = measure.HookTotals(context.Background(), db, time.Now().Add(-30*24*time.Hour)); err != nil {
 					return fmt.Errorf("cannot read hook counts: %v. Run `trove doctor` for details", err)
+				}
+				now := time.Now()
+				if v := hooks.UseValuer(context.Background(), db, dir, now); v != nil && len(rep.Stats) > 0 {
+					if rep.Values, err = measure.HookUseValues(context.Background(), db, *v, measure.Window{From: now.Add(-30 * 24 * time.Hour), To: now}); err != nil {
+						return fmt.Errorf("cannot value the hooks' uses: %v. Run `trove doctor` for details", err)
+					}
 				}
 			}
 			return a.emit(rep, renderHooksStatus(rep))
@@ -555,6 +564,9 @@ func renderHooksStatus(r hooksStatusReport) string {
 			fmt.Fprintf(&b, "; trove_run used in %d sessions (measured)", s.Adopted)
 		}
 		b.WriteString("\n")
+	}
+	for _, l := range report.UseValueLines(r.Values) {
+		b.WriteString("  " + l + "\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
