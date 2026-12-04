@@ -4,21 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-04
-
 ### Added
 - Value per use (`hook_net_value`, docs/hooks.md#value-per-use-net-value-rule): each time a hook acts, Trove follows the tokens it kept out through the rest of that session's requests and charges every undo (fetch-back, retried block) the same way, plus its round trip. Shown in `trove hooks status` and `trove report` in API dollars, plan-limit share or API-equivalent dollars, all estimated. A hook whose uses cost more than they saved (20 uses in 2 finished sessions) goes back to shadow. The MCP tool definitions are shown as a shared cost against the hooks that need them.
 - `optimize-v2` (docs/autopilot.md#optimize-v2-armed-hooks): the policy `trove setup` now offers. The one yes also arms the output preview, the repeat-output collapse, the test and build trimmer and the repeat-read block from the next session; each acts only when its trigger appears and is judged per use. A user on `optimize-v1` is asked again. Approved by the project owner on 2026-12-04 as a second rule 6 exception.
+
 - Before and after (docs/report.md): with `optimize-v2` on, `trove report` compares your sessions before the hooks were armed with those since, per session (cost, tokens sent per request, requests, tool errors), with sample sizes and a 95% check. Labeled as not a controlled test.
 
 ### Changed
 - Session end reads the agent's history while a hook judged per use is on, not only during a trial, and before the guardrail runs, so the session that just ended is valued at once.
-
-### Known gaps
-- Armed hooks start at the next session, not mid-session: switching on mid-session waits for a cache-safety study and a rule 5 change.
-- Quiet commands, read limit and the read outline are not armed: their undos have no recorded size yet, so their value would be an upper bound.
-- The preview, collapse and trimmer replace output only after `trove hooks verify` has seen your Claude Code accept a replaced output; until then they estimate. Known results per Claude Code version are not shipped yet.
-- No randomized holdout yet: the before/after in `trove report` is the only whole-session comparison, and it is not a controlled test.
 
 ## [0.6.0] - 2026-11-26
 

@@ -33,7 +33,7 @@ One small program. No account. Nothing to sign up for.
 ## Get started
 
 > [!NOTE]
-> **Latest release: [v0.7.0](https://github.com/usetrove/trove/releases/tag/v0.7.0)** (2026-12-04). See [what's new](#whats-new-in-v070). Trove is still early: read [Measured results](#measured-results) before you expect a saving; the one confirmed saving is [model routing](#optional-model-routing-api-key-users) for API-key users.
+> **Latest release: [v0.6.0](https://github.com/usetrove/trove/releases/tag/v0.6.0)** (2026-11-26). See [what's new](#whats-new-in-v060). Trove is still early: read [Measured results](#measured-results) before you expect a saving; the one confirmed saving is [model routing](#optional-model-routing-api-key-users) for API-key users.
 
 ### 1. Install
 
@@ -58,7 +58,7 @@ curl -fsSL https://troverelay.com/install.sh | sh
 <details>
 <summary>What the script does</summary>
 
-It installs the latest release (v0.7.0) into `~/.local/bin`. To pin a version, set `TROVE_VERSION=0.7.0` before `sh`. If you have [cosign](https://github.com/sigstore/cosign) installed, it also verifies the release's signature; set `TROVE_REQUIRE_SIGNATURE=1` to refuse an install it cannot verify. It never edits your shell profile: if `~/.local/bin` is not on your `PATH`, it tells you to add it.
+It installs the latest release (v0.6.0) into `~/.local/bin`. To pin a version, set `TROVE_VERSION=0.6.0` before `sh`. If you have [cosign](https://github.com/sigstore/cosign) installed, it also verifies the release's signature; set `TROVE_REQUIRE_SIGNATURE=1` to refuse an install it cannot verify. It never edits your shell profile: if `~/.local/bin` is not on your `PATH`, it tells you to add it.
 
 </details>
 
@@ -204,17 +204,9 @@ Trove works with **Claude Code** on macOS and Linux. The table says what exists 
 > [!NOTE]
 > Claude Code's gateway, routing, plugin hooks and MCP server have run in benchmark sessions (Claude Code 2.1.319, Linux containers), but not yet on a person's own macOS or Linux machine; see the [test record](docs/supported-agents.md). If you try it, `trove feedback` is the fastest way to tell us what broke.
 
-## What's new in v0.7.0
+## What's new in v0.6.0
 
-Released 2026-12-04. Full notes in the [changelog](CHANGELOG.md) and on the [release page](https://github.com/usetrove/trove/releases/tag/v0.7.0).
-
-- **Hooks that act on demand, from one yes.** The optimize policy (`optimize-v2`) now also turns on the output preview, the repeat-output collapse, the test and build trimmer and the repeat-read block from your next session. Each does nothing until its trigger appears. Users on the earlier policy are asked again.
-- **Every use valued, in your terms.** Each time a hook acts, Trove follows the tokens it kept out through the rest of that session and charges every undo, then shows the net in API dollars, share of your 5-hour limit, or API-equivalent dollars (`trove hooks status`). A hook whose uses cost more than they save turns itself off.
-- **Before and after.** `trove report` compares your sessions before you said yes with your sessions since, with sample sizes and a 95% check, labeled as not a controlled test.
-
-Known gaps: the hooks start at the next session, not mid-session, and three of them need `trove hooks verify` once before they replace output. See the changelog.
-
-### Earlier: v0.6.0 (2026-11-26)
+Released 2026-11-26. Full notes in the [changelog](CHANGELOG.md) and on the [release page](https://github.com/usetrove/trove/releases/tag/v0.6.0).
 
 - **One yes: the optimize policy.** `trove setup` and `trove autopilot on` ask one question and show the whole list first. Guards that never change a request (the cold-resume, model-switch and cold-compact guards) turn on at the next session boundary. Everything else starts in shadow and is promoted only on evidence, judged on your bill: share of your plan limit for a subscriber, API-equivalent cost for an API key. `trove status` shows what it turned on, measured and rolled back.
 - **Plan limits in your own terms.** Trove learns, for your account, how much each kind of token moves Claude Code's 5-hour and weekly meters, and shows costs and savings as a share of each limit. This is an estimate for one account, not official weights, and it is labeled so.
