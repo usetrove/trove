@@ -90,6 +90,9 @@ type Report struct {
 	// agent undid them, and the MCP tool definitions' cost against them (estimated). Nil when no hook acted or
 	// there are no prices.
 	HookValues *measure.UseValues `json:"hook_values,omitempty"`
+	// HooksBeforeAfter compares the user's sessions before and after the optimize policy armed the hooks. Not a
+	// controlled test, and it says so. Nil unless the hooks are armed.
+	HooksBeforeAfter *measure.BeforeAfter `json:"hooks_before_after,omitempty"`
 	// Adapters is what Trove's plugins for other harnesses (OpenCode) did and what
 	// the harness reported, by harness and login type. Nil when none ran.
 	Adapters *Adapters `json:"adapters,omitempty"`

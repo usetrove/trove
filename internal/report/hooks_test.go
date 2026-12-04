@@ -3,6 +3,7 @@ package report
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/usetrove/trove/internal/measure"
 )
@@ -56,5 +57,37 @@ func TestUseValueLines(t *testing.T) {
 	}
 	if !strings.Contains(got[4], "together 0.85% of the 5-hour limit") {
 		t.Errorf("%s", got[4])
+	}
+}
+
+// The before/after section always says what it is, and either the figures or what it is waiting for.
+func TestBeforeAfterLines(t *testing.T) {
+	if BeforeAfterLines(nil) != nil {
+		t.Fatal("nil renders nothing")
+	}
+	since := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	ba := &measure.BeforeAfter{Since: since, BeforeFrom: since.AddDate(0, 0, -14), SessionsBefore: 31, SessionsAfter: 4, MinSessions: 20,
+		CostMetric: measure.MetricLimitPct, Note: "Before and after, not a controlled test."}
+	got := BeforeAfterLines(ba)
+	if len(got) != 2 || !strings.Contains(got[0], "2026-11-20 to 2026-12-04") || !strings.Contains(got[0], "not a controlled test") ||
+		!strings.Contains(got[1], "31 before and 4 after") || !strings.Contains(got[1], "needs 20") {
+		t.Fatalf("%v", got)
+	}
+	ba.Metrics = []measure.SettingsMetric{{Metric: measure.BACostPerSession, Before: 1.5, After: 1.2, Percent: -20, Clear: true, NBefore: 31, NAfter: 22, Label: measure.Estimated}}
+	got = BeforeAfterLines(ba)
+	if len(got) != 2 || !strings.Contains(got[1], "1.50% of the 5-hour limit before, 1.20% of the 5-hour limit after (-20%, beyond chance at 95%") {
+		t.Fatalf("%v", got)
+	}
+}
+
+// The section is rendered in a full report, not only on the empty-state screen.
+func TestRenderShowsBeforeAfterInAFullReport(t *testing.T) {
+	since := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	r := Report{State: StateOK, HooksBeforeAfter: &measure.BeforeAfter{Since: since, BeforeFrom: since.AddDate(0, 0, -14), MinSessions: 20, Note: "not a controlled test"}}
+	for _, st := range []string{StateOK, StateEmpty} {
+		r.State = st
+		if out := Render(r, Options{}); !strings.Contains(out, "Before and after the hooks were armed") {
+			t.Errorf("state %s: section missing:\n%s", st, out)
+		}
 	}
 }

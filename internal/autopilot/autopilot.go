@@ -199,6 +199,15 @@ func PolicyOptimizeV2() Policy {
 	return p
 }
 
+// ArmedSince is when the user agreed to a policy that arms hooks, the line a before/after comparison is drawn at;
+// zero when Autopilot is off or the policy arms none.
+func ArmedSince(f config.AutopilotFile) time.Time {
+	if !f.Enabled || f.ConsentedAt == 0 || len(PolicyFor(f.Policy).Armed) == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(f.ConsentedAt)
+}
+
 // OfferedOptimize is the optimize policy `trove setup` and `trove autopilot on` offer.
 func OfferedOptimize() Policy { return PolicyOptimizeV2() }
 

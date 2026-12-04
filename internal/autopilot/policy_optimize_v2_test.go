@@ -152,3 +152,23 @@ func TestAdvanceRollsBackAnArmedHookThatLosesMoney(t *testing.T) {
 		t.Errorf("repeat read: %+v, want still on", e)
 	}
 }
+
+// The before/after line is drawn when the user agreed to a policy that arms hooks; under v1, or with Autopilot off,
+// there is none.
+func TestArmedSince(t *testing.T) {
+	at := optT0.UnixMilli()
+	for _, c := range []struct {
+		f    config.AutopilotFile
+		want bool
+	}{
+		{config.AutopilotFile{Enabled: true, Policy: config.AutopilotPolicyOptimizeV2, ConsentedAt: at}, true},
+		{config.AutopilotFile{Enabled: true, Policy: config.AutopilotPolicyOptimize, ConsentedAt: at}, false},
+		{config.AutopilotFile{Enabled: false, Policy: config.AutopilotPolicyOptimizeV2, ConsentedAt: at}, false},
+		{config.AutopilotFile{Enabled: true, Policy: config.AutopilotPolicyOptimizeV2}, false},
+	} {
+		got := ArmedSince(c.f)
+		if c.want != !got.IsZero() || (c.want && got.UnixMilli() != at) {
+			t.Errorf("%+v: %v", c.f, got)
+		}
+	}
+}

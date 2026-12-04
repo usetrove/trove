@@ -55,6 +55,8 @@ func Render(r Report, o Options) string {
 		if r.Budget != nil {
 			b.WriteString("\n" + RenderPacingLine(r.Budget, o) + "\n")
 		}
+		writeBeforeAfter(&b, r, o)
+
 		writeAdapters(&b, r, o)
 		return b.String()
 	}
@@ -248,6 +250,7 @@ func Render(r Report, o Options) string {
 			b.WriteString(wrap(l, o.width(), "  ", "    ") + "\n")
 		}
 	}
+	writeBeforeAfter(&b, r, o)
 
 	writeAdapters(&b, r, o)
 
@@ -711,6 +714,34 @@ func UseValueLines(v *measure.UseValues) []string {
 	if m := v.MCP; m != nil {
 		out = append(out, fmt.Sprintf("Trove MCP tool definitions (about %d tokens on every request, %d sessions): cost %s; the hooks that need them netted %s; together %s.",
 			m.Tokens, m.Sessions, measure.MetricText(m.Metric, m.Cost), measure.MetricText(m.Metric, m.HooksNet), measure.MetricText(m.Metric, m.Net)))
+	}
+	return out
+}
+
+// writeBeforeAfter adds the before/after section when the hooks are armed.
+func writeBeforeAfter(b *strings.Builder, r Report, o Options) {
+	if r.HooksBeforeAfter == nil {
+		return
+	}
+	b.WriteString("\n" + heading("Before and after the hooks were armed"))
+	for _, l := range BeforeAfterLines(r.HooksBeforeAfter) {
+		b.WriteString(wrap(l, o.width(), "  ", "    ") + "\n")
+	}
+}
+
+// BeforeAfterLines describes the before/after comparison: what it is, then each figure, or what it is waiting for.
+func BeforeAfterLines(ba *measure.BeforeAfter) []string {
+	if ba == nil {
+		return nil
+	}
+	out := []string{fmt.Sprintf("Your sessions that started %s to %s, against those since the hooks were armed on %s. %s",
+		ba.BeforeFrom.Format("2006-01-02"), ba.Since.Format("2006-01-02"), ba.Since.Format("2006-01-02"), ba.Note)}
+	if len(ba.Metrics) == 0 {
+		return append(out, fmt.Sprintf("Waiting for sessions: %d before and %d after so far; each side needs %d finished sessions (`[measure] min_sessions`).",
+			ba.SessionsBefore, ba.SessionsAfter, ba.MinSessions))
+	}
+	for _, m := range ba.Metrics {
+		out = append(out, measure.BeforeAfterText(m, ba.CostMetric)+".")
 	}
 	return out
 }
