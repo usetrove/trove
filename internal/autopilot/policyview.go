@@ -46,6 +46,7 @@ type PolicyFigure struct {
 // Policy groups.
 const (
 	GroupDirect     = "on_at_next_session"
+	GroupArmed      = "armed_judged_per_use"
 	GroupEvidence   = "shadow_then_evidence"
 	GroupShadowOnly = "shadow_only"
 	GroupSetting    = "setting"
@@ -83,10 +84,12 @@ func BuildPolicyView(ctx context.Context, db *store.DB, f config.AutopilotFile, 
 			if db != nil {
 				it.Figures = guardFigures(ctx, db, w, n)
 			}
+		case p.IsArmed(n):
+			it.Group = GroupArmed
 		case p.IsShadowOnly(n):
 			it.Group = GroupShadowOnly
 		}
-		if it.Group != GroupDirect {
+		if it.Group != GroupDirect && it.Group != GroupArmed {
 			it.Figures = append(it.Figures, shadowFigures(n, plan, hookShadow)...)
 		}
 		v.Items = append(v.Items, it)
@@ -185,6 +188,7 @@ func thousands(n int64) string {
 // groupTitle is how each group reads.
 var groupTitle = map[string]string{
 	GroupDirect:     "On from the next session (guards; they never change a request)",
+	GroupArmed:      "On from the next session, acting only when triggered (each use valued; see `trove hooks status`)",
 	GroupEvidence:   "Shadow first, turned on only by evidence",
 	GroupShadowOnly: "Shadow only (estimated, never turned on)",
 	GroupSetting:    "Claude Code setting (subagent cache lifetime)",
@@ -201,7 +205,7 @@ func (v *PolicyView) Text() string {
 		b.WriteString(" (paused: new sessions use only config.toml)")
 	}
 	fmt.Fprintf(&b, "\n  Trials are judged on %s.\n", v.Outcome)
-	for _, g := range []string{GroupDirect, GroupEvidence, GroupShadowOnly, GroupSetting} {
+	for _, g := range []string{GroupDirect, GroupArmed, GroupEvidence, GroupShadowOnly, GroupSetting} {
 		var lines []string
 		for _, it := range v.Items {
 			if it.Group != g {

@@ -4,6 +4,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Value per use (`hook_net_value`, docs/hooks.md#value-per-use-net-value-rule): each time a hook acts, Trove follows the tokens it kept out through the rest of that session's requests and charges every undo (fetch-back, retried block) the same way, plus its round trip. Shown in `trove hooks status` and `trove report` in API dollars, plan-limit share or API-equivalent dollars, all estimated. A hook whose uses cost more than they saved (20 uses in 2 finished sessions) goes back to shadow. The MCP tool definitions are shown as a shared cost against the hooks that need them.
+- `optimize-v2` (docs/autopilot.md#optimize-v2-armed-hooks): the policy `trove setup` now offers. The one yes also arms the output preview, the repeat-output collapse, the test and build trimmer and the repeat-read block from the next session; each acts only when its trigger appears and is judged per use. A user on `optimize-v1` is asked again. Approved by the project owner on 2026-12-04 as a second rule 6 exception.
+
+### Changed
+- Session end reads the agent's history while a hook judged per use is on, not only during a trial, and before the guardrail runs, so the session that just ended is valued at once.
+
 ## [0.6.0] - 2026-11-26
 
 ### Added

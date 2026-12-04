@@ -11,7 +11,28 @@ import (
 
 // The words the user agrees to name every item the optimize policy names.
 func TestOptimizeConsentNamesEveryItem(t *testing.T) {
-	p := autopilot.PolicyOptimize()
+	for _, p := range []autopilot.Policy{autopilot.PolicyOptimize(), autopilot.PolicyOptimizeV2()} {
+		t.Run(p.Name, func(t *testing.T) { checkOptimizeConsent(t, p) })
+	}
+}
+
+// The v2 consent says the armed hooks change what the model sees, how the text comes back, how each is judged and
+// what they need; the v1 text has no such section.
+func TestOptimizeConsentExplainsTheArmedHooks(t *testing.T) {
+	v2 := optimizeConsent(autopilot.PolicyOptimizeV2())
+	for _, want := range []string{"acts only when its trigger appears", "change what the model", "get it back", "costs more than it saves",
+		"MCP server", "trove hooks verify"} {
+		if !strings.Contains(v2, want) {
+			t.Errorf("the v2 consent lacks %q:\n%s", want, v2)
+		}
+	}
+	if v1 := optimizeConsent(autopilot.PolicyOptimize()); strings.Contains(v1, "acts only when its trigger appears") {
+		t.Errorf("the v1 consent mentions armed hooks:\n%s", v1)
+	}
+}
+
+func checkOptimizeConsent(t *testing.T, p autopilot.Policy) {
+	t.Helper()
 	for _, n := range p.Names() {
 		if optimizeItems[n] == "" {
 			t.Errorf("%s has no line in the consent text", n)
@@ -51,7 +72,7 @@ func TestStatusShowsThePolicy(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, h.err)
 	}
 	var st troveStatusJSON
-	if err := json.Unmarshal(h.out.Bytes(), &st); err != nil || st.View == nil || st.Policy != config.AutopilotPolicyOptimize {
+	if err := json.Unmarshal(h.out.Bytes(), &st); err != nil || st.View == nil || st.Policy != config.AutopilotPolicyOptimizeV2 {
 		t.Fatalf("%v %s", err, h.out)
 	}
 	on := 0

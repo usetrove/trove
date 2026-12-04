@@ -39,6 +39,13 @@ const AutopilotPolicyV3 = "lossless-v3"
 // project owner approved on 2026-11-24.
 const AutopilotPolicyOptimize = "optimize-v1"
 
+// AutopilotPolicyOptimizeV2 is optimize-v1 plus four recoverable hooks armed from the next session and judged per
+// use (added 2026-12-04): the output preview, the duplicate-output collapse, the output trimmer and the repeat-read
+// block. Each acts only when its trigger appears, keeps the full text fetchable, and goes back to shadow when its own
+// guardrails trip, the net-value rule (hook_net_value) included. It needs its own yes, because it changes what the
+// model sees. The project owner approved this second rule 6 amendment on 2026-12-04.
+const AutopilotPolicyOptimizeV2 = "optimize-v2"
+
 // AutopilotSettingsPolicy is the policy for changes to the agent's own settings files, agreed to on its own with
 // `trove autopilot settings on`, because it edits a file outside ~/.trove. It names exactly one setting:
 // the subagent prompt cache lifetime (cache_ttl_subagents). See docs/autopilot.md, "Settings policy".
@@ -72,7 +79,8 @@ type AutopilotSettingEstimate struct {
 
 // KnownAutopilotPolicy reports whether this version understands the named policy.
 func KnownAutopilotPolicy(name string) bool {
-	return name == AutopilotPolicy || name == AutopilotPolicyV2 || name == AutopilotPolicyV3 || name == AutopilotPolicyOptimize
+	return name == AutopilotPolicy || name == AutopilotPolicyV2 || name == AutopilotPolicyV3 ||
+		name == AutopilotPolicyOptimize || name == AutopilotPolicyOptimizeV2
 }
 
 // hookAssignedTrials are the optimizers whose trial arms are assigned only by the hooks (a hash of the session
@@ -174,7 +182,9 @@ type AutopilotFile struct {
 }
 
 // IsOptimize reports whether the user agreed to the optimize policy.
-func (f AutopilotFile) IsOptimize() bool { return f.Policy == AutopilotPolicyOptimize }
+func (f AutopilotFile) IsOptimize() bool {
+	return f.Policy == AutopilotPolicyOptimize || f.Policy == AutopilotPolicyOptimizeV2
+}
 
 // SettingsActive reports whether Autopilot may change the agent's settings: Autopilot is active and the user
 // agreed to the settings policy this version knows.
