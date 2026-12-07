@@ -11,8 +11,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/usetrove/trove/internal/plugin"
 )
@@ -369,5 +372,79 @@ func TestWrapperDownloadVerifiesTheChecksum(t *testing.T) {
 	out, code = runWrapper(t, wrapper, env("file:///nonexistent"), "version")
 	if code != 0 || !strings.Contains(out, "fake-trove version") {
 		t.Errorf("cached copy: exit %d, output %q", code, out)
+	}
+}
+
+// A download lock left behind by a wrapper that was killed (SIGKILL at a hook timeout, a crash) must not block
+// later sessions: the next wrapper sees it is stale, takes it over and installs the program.
+func TestWrapperTakesOverAStaleDownloadLock(t *testing.T) {
+	if _, err := exec.LookPath("curl"); err != nil {
+		t.Skip("no curl")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("the wrapper is a POSIX shell script")
+	}
+	const osName, arch = "linux", "amd64"
+	rel := t.TempDir()
+	var tgz bytes.Buffer
+	gz := gzip.NewWriter(&tgz)
+	tw := tar.NewWriter(gz)
+	body := []byte("#!/bin/sh\necho fake-trove \"$@\"\n")
+	_ = tw.WriteHeader(&tar.Header{Name: "trove", Mode: 0o755, Size: int64(len(body))})
+	_, _ = tw.Write(body)
+	_ = tw.Close()
+	_ = gz.Close()
+	name := "trove_9.9.9_" + osName + "_" + arch + ".tar.gz"
+	dir := filepath.Join(rel, "v9.9.9")
+	_ = os.MkdirAll(dir, 0o755)
+	_ = os.WriteFile(filepath.Join(dir, name), tgz.Bytes(), 0o644)
+	sum := sha256.Sum256(tgz.Bytes())
+	_ = os.WriteFile(filepath.Join(dir, "checksums.txt"), []byte(hex.EncodeToString(sum[:])+"  "+name+"\n"), 0o644)
+	base := "file://" + filepath.ToSlash(rel)
+
+	// A PID that is certainly not running: a process that has already exited.
+	done := exec.Command("true")
+	if err := done.Run(); err != nil {
+		t.Fatal(err)
+	}
+	deadPID := strconv.Itoa(done.ProcessState.Pid())
+
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, lock string)
+	}{
+		{"owner no longer running", func(t *testing.T, lock string) {
+			if err := os.WriteFile(filepath.Join(lock, "pid"), []byte(deadPID+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"no pid and old (an older wrapper's lock)", func(t *testing.T, lock string) {
+			old := time.Now().Add(-5 * time.Minute)
+			if err := os.Chtimes(lock, old, old); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			wrapper, data := wrapperEnv(t, "9.9.9")
+			lock := filepath.Join(data, ".lock-9.9.9")
+			if err := os.MkdirAll(lock, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			c.setup(t, lock)
+			start := time.Now()
+			out, code := runWrapper(t, wrapper, []string{"CLAUDE_PLUGIN_DATA=" + data, "TROVE_BASE_URL=" + base,
+				"TROVE_OS=" + osName, "TROVE_ARCH=" + arch}, "version")
+			if code != 0 || !strings.Contains(out, "fake-trove version") {
+				t.Fatalf("exit %d, output %q; want the stale lock taken over and the program installed", code, out)
+			}
+			if d := time.Since(start); d > 30*time.Second {
+				t.Errorf("took %s; a stale lock must be taken over at once, not waited out", d)
+			}
+			if _, err := os.Stat(lock); !os.IsNotExist(err) {
+				t.Errorf("the lock is still there after the download: %v", err)
+			}
+		})
 	}
 }

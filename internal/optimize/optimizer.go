@@ -74,6 +74,10 @@ type Session struct {
 	Now time.Time
 	// Ledger is the session's read memory, for repeat_read. Nil disables it.
 	Ledger ReadLedger
+	// Context names the context window inside the session that made the call: "" for the main conversation,
+	// or a hash of the subagent's id. A subagent has its own context, so what one of them read is not in the
+	// other's, and repeat_read only judges a read against earlier reads from the same context.
+	Context string
 	// TroveRun is true when Trove's MCP server is registered with the agent, so
 	// trove_run exists to be suggested.
 	TroveRun bool
