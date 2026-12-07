@@ -76,6 +76,16 @@ func ReadKey(path string, offset, limit int) string {
 	return fmt.Sprintf("%s:%d:%d", hex.EncodeToString(h[:])[:16], offset, limit)
 }
 
+// readKey is ReadKey scoped to the session's context window: the main conversation keeps the plain key, and a
+// subagent's reads are kept apart under its own prefix, so a read in one context never blocks a read in another.
+func (s Session) readKey(path string, offset, limit int) string {
+	k := ReadKey(path, offset, limit)
+	if s.Context == "" {
+		return k
+	}
+	return "c" + s.Context + "/" + k
+}
+
 // FileStat describes the file a Read call is about to open.
 type FileStat struct {
 	Size    int64
@@ -193,7 +203,7 @@ func (RepeatRead) TransformInput(_ context.Context, call ToolCall, s Session) (T
 		return call, Report{}
 	}
 	name := config.OptimizerHookRepeatRead
-	rk := ReadKey(a.FilePath, int(a.Offset), int(a.Limit))
+	rk := s.readKey(a.FilePath, int(a.Offset), int(a.Limit))
 	ent, found := s.Ledger.Get(rk)
 	if !found {
 		return call, Report{}
@@ -255,7 +265,7 @@ func (RepeatRead) TransformOutput(_ context.Context, call ToolCall, out ToolOutp
 	if !ok {
 		return out, Report{}
 	}
-	s.Ledger.Put(ReadKey(a.FilePath, int(a.Offset), int(a.Limit)),
+	s.Ledger.Put(s.readKey(a.FilePath, int(a.Offset), int(a.Limit)),
 		ReadEntry{Sum: fs.Sum, MTime: fs.MTime, Size: fs.Size, Prompt: s.Ledger.Prompts(), At: s.Now.Unix()})
 	if err := s.Ledger.Save(); err != nil {
 		return out, Report{Err: "ledger"}

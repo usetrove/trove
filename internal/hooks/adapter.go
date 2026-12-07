@@ -138,6 +138,7 @@ func (h *handler) sess(key string, st *sessionState, tool string) optimize.Sessi
 	return optimize.Session{
 		Key: key, Agent: h.agent, Now: h.now(), TroveRun: h.snap.TroveRun,
 		Ledger:        &ledgerView{st: st, dir: h.dir, key: key},
+		Context:       h.context,
 		State:         func(name string) string { return h.stateFor(name, st.Pins[name], tool) },
 		Tuning:        pinnedTuning(st.Pins),
 		BytesPerToken: h.bpt, BytesPerTokenN: h.bptN,
