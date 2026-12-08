@@ -375,7 +375,7 @@ func TestReplayPoliciesOnLogs(t *testing.T) {
 // The repo key is the working directory hashed under a salt made for the run: it never appears in the output, and
 // two runs do not share it.
 func TestRepoKeyIsSaltedPerRun(t *testing.T) {
-	if runSalt() == runSalt() {
+	if a, b := runSalt(), runSalt(); a == b {
 		t.Fatal("two runs share a salt")
 	}
 	dir := t.TempDir()
