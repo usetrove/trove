@@ -314,10 +314,7 @@ func (h *handler) codeWrite(in Input, key string) ([]byte, error) {
 // response shape. It counts what each optimizer did (estimated, from sizes).
 // Anything it does not understand, or any failure, lets the original output through.
 func (h *handler) postOutput(in Input, key string) ([]byte, error) {
-	switch {
-	case in.ToolName == "Bash", in.ToolName == "PowerShell", in.ToolName == "Grep", in.ToolName == "Glob":
-	case strings.HasPrefix(in.ToolName, "mcp__") && in.ToolName != fetchTool && in.ToolName != runTool:
-	default:
+	if !postOutputTool(in.ToolName) {
 		return nil, nil
 	}
 	if in.ToolName != "Bash" {
@@ -387,6 +384,18 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 		return nil, err
 	}
 	return updatedOutputJSON(updated), nil
+}
+
+// postOutputTool reports whether post_tool_output handles a tool's output: Bash, PowerShell, Grep, Glob and MCP
+// tools other than Trove's own fetch and run.
+func postOutputTool(name string) bool {
+	switch {
+	case name == "Bash", name == "PowerShell", name == "Grep", name == "Glob":
+		return true
+	case strings.HasPrefix(name, "mcp__") && name != fetchTool && name != runTool:
+		return true
+	}
+	return false
 }
 
 // fetchTool is trove_fetch_full as the agent names it (server "trove").

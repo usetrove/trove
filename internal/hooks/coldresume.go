@@ -393,6 +393,22 @@ type transcriptUsage struct {
 	} `json:"cache_creation"`
 }
 
+// prompt is the request's prompt size: input, cache read and cache write tokens.
+func (u transcriptUsage) prompt() int64 { return u.Input + u.CacheRead + u.CacheCreation }
+
+// ttl is the lifetime of the cache write this request made, 0 when it says none.
+func (u transcriptUsage) ttl() time.Duration {
+	if s := u.Split; s != nil {
+		switch {
+		case s.Eph1h > 0:
+			return time.Hour
+		case s.Eph5m > 0:
+			return 5 * time.Minute
+		}
+	}
+	return 0
+}
+
 // transcriptLine is the part of a Claude Code transcript line the guard reads. These fields are observed in
 // transcripts, not documented (docs/logs.md); a line that does not fit is skipped.
 type transcriptLine struct {
@@ -474,16 +490,10 @@ func lastMainRequest(path string) (out mainRequest, ok bool) {
 			if err != nil {
 				continue
 			}
-			u := l.Message.Usage
-			out, ok = mainRequest{at: at, model: l.Message.Model, prompt: u.Input + u.CacheRead + u.CacheCreation}, true
+			out, ok = mainRequest{at: at, model: l.Message.Model, prompt: l.Message.Usage.prompt()}, true
 		}
-		if s := l.Message.Usage.Split; s != nil {
-			switch {
-			case s.Eph1h > 0:
-				out.ttl = time.Hour
-			case s.Eph5m > 0:
-				out.ttl = 5 * time.Minute
-			}
+		if t := l.Message.Usage.ttl(); t > 0 {
+			out.ttl = t
 		}
 		if out.ttl > 0 {
 			break

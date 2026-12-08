@@ -87,7 +87,7 @@ func (ReadLimit) TransformInput(_ context.Context, call ToolCall, s Session) (To
 	if a.Offset != 0 || a.Limit != 0 {
 		return call, countExtraRead(a, s)
 	}
-	fs, ok := StatFile(a.FilePath, 0, false)
+	fs, ok := s.stat(a.FilePath, 0, false)
 	if !ok || fs.Size < ReadLimitMinBytes {
 		return call, Report{}
 	}

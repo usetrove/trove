@@ -53,6 +53,10 @@ func newStress(a *App) *cobra.Command {
 			if err := a.emit(rep, md); err != nil {
 				return err
 			}
+			// The replay's decision on its own last line, so it is not lost in the report (it is in the JSON too).
+			if line := stress.ReplayDecisionLine(rep); line != "" && !a.JSON {
+				_, _ = fmt.Fprintln(a.Out, line)
+			}
 			if skipped := stress.SkippedLayers(rep); len(skipped) > 0 {
 				return fmt.Errorf("stress run incomplete: layer(s) %v were skipped. A skipped layer is not a pass; "+
 					"fix the missing prerequisite and rerun", skipped)

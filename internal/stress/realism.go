@@ -198,6 +198,7 @@ func (e *env) realism() LayerResult {
 			e.record(&lr, "replay-local-logs", nil, nil)
 			lr.Notes = append(lr.Notes, fmt.Sprintf("replay: %d log files, %d sessions, %d turns; aggregates only, nothing from the logs was written anywhere",
 				rs.LogFiles, rs.Sessions, rs.Turns))
+			lr.Notes = append(lr.Notes, rs.Decision)
 		}
 	}
 	finish(&lr)

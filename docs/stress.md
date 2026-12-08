@@ -54,16 +54,101 @@ input's size and short hash (never its content), and a repro command.
 it keeps:
 
 - Files are opened read-only and streamed. A test checks that a replay leaves the logs byte for byte unchanged.
-- Rebuilt requests live in memory for one engine call each.
+- Rebuilt requests live in memory for one engine call each. Tool calls paired with their results live in memory
+  for one session at a time.
 - The result holds counts and byte totals per optimizer, and an estimate of tokens removed. It holds no message
-  text, no file path and no session identifier. A test plants a canary string in the logs and checks it never appears
-  in the output.
+  text, no file path and no session identifier. A test plants a canary string in the logs (in prompts, tool output,
+  file text and file paths) and checks it never appears in the output or in the per-session results.
 - A malformed line is skipped. A file that cannot be opened or streamed is counted as unreadable.
 - Nothing is written to the scratch folder, and nothing is written to git.
 
-The optimizers measured are noise normalization and duplicate collapsing (on), and the output trimmer (shadow, so it
-only estimates). The logs do not contain the system prompt or tool definitions, so the requests are smaller than
-real ones, and only sampled requests are used. These are estimates.
+### What replay covers
+
+Every figure replay reports is an estimate.
+
+Request level, on sampled requests rebuilt from the logs:
+
+- `noise_normalizer` and `duplicate_result_collapser`, on.
+- `output_trimmer`, in shadow.
+
+Hook level, on every tool call of each session's main thread. Each call is paired with its result in memory and run
+through the hook's own shadow path (`hooks.ReplayEstimate`), one hook at a time:
+
+- `hook_repeat_read`, `hook_read_limit`, `hook_large_output`, `hook_quiet_commands`
+- `noise_normalizer`, `output_trimmer`, `hook_output_dedup`, `hook_read_outline`, `hook_output_preview`
+
+The engine gets an in-memory ledger, no recovery store and no environment. A Read's file is described from the
+text the log recorded, not the disk as it is today. Nothing is written.
+
+Each use is valued the way `measure.UseValuer` values a recorded one. Tokens kept out at a tool result are worth one
+cache write on the next request, then a cache read on every later request of the session. A request that read
+nothing from the cache counts as a write again, and the count stops at a compaction. Text that enters after a
+compaction boundary, such as a warning on the prompt typed after a `/compact`, is carried from the first request
+after it. Declared overhead from the technique registry is charged the same way:
+
+- The 351 tokens of Trove's MCP tool definitions are charged on every request, for each hook that needs the server
+  (`output_trimmer`, `hook_output_dedup`, `hook_read_outline`, `hook_output_preview`).
+- Per-use text (`hook_repeat_read`'s denial, `hook_large_output`'s hint) is charged on each use, unless the hook's
+  own estimate already nets it out.
+
+Values are API-equivalent dollars at list prices.
+
+Rebuild guards, from turn timestamps and context size (`hooks.ReplayGuards`). Replay uses the guards' own settings,
+cache-lifetime reading and decision, in shadow, and each guard acts at most once a session:
+
+- `hook_cold_resume`: a typed prompt after an idle gap longer than the cache lifetime.
+- `hook_model_switch`: a request on another model while the previous one's cache was warm.
+- `hook_cold_compact`: a manual `/compact` after the cache expired.
+
+Guards change nothing, so they report triggers and the cache rebuild each would have flagged, not tokens removed.
+Each trigger is charged the guard's declared text, reported both as tokens and as what that text was worth over the
+rest of the session. The cold-compact guard's text comes before the compaction it would have stopped. In a log
+where that compaction went ahead, the compaction summarised the text away, so it is worth nothing.
+
+The summary lists each built T1 technique that replay does not run under `not_replayable`, with the reason. These are
+the cache-placement and cache-lifetime techniques, configuration changes, Autopilot, the MCP tools, in-flight dedup
+and the spend cap. A test keeps every built T1 technique either replayed or listed.
+
+Per-session results are kept in memory, by session index, so policies can be compared. They are never marshalled.
+
+### The decision
+
+Replay ends with one decision line, which is also in the report's notes and in the JSON (`replay.decision` and
+`replay.verdicts`). For each hook it uses the per-session results and the same sample the guardrail's net-value
+rule waits for: `measure.MinValuedUses` uses from `measure.MinValuedSessions` sessions.
+
+- **worth a trial:** the net value is positive. The value is an upper bound, so a live trial or Autopilot has to
+  confirm it.
+- **leave off:** even the upper bound does not cover the hook's overhead.
+- **too few uses:** below the guardrail's sample.
+- **not judged:** `hook_large_output` and `hook_quiet_commands` have no size estimate.
+
+Guards are not decided: they change nothing.
+
+The fixture logs are files in `internal/stress/testdata/replay`, so the command can be run on them:
+
+    trove bench stress --layers realism --replay-dir internal/stress/testdata/replay
+
+The fixtures hold one session with uses, so every sized hook is "too few uses" there. A test keeps the files equal
+to the fixture writers; regenerate them with `go test ./internal/stress -run TestReplayFixtureFilesAreCurrent
+-update-replay`.
+
+### What replay cannot see
+
+- **Fetch-backs.** The logs do not show which shortened outputs the agent would have fetched back with
+  `trove_fetch_full`. Hook values leave out that cost, so they are upper bounds.
+- **Behaviour change.** The later turns are the ones the agent took without the hook. A denied read, a hint or a
+  quieter command would have changed them.
+- **The system prompt and tool definitions.** The logs do not contain them, so rebuilt requests are smaller than real
+  ones.
+- **Subagents.** Only the main thread's calls are replayed.
+- **The cold-resume guard's resume case and the plan-limit share.** Only the idle case and the token threshold are
+  used.
+
+Each hook is replayed on its own, so the hook figures overlap and do not add up. `hook_large_output` and
+`hook_quiet_commands` act without a size estimate, so only their uses and overhead are counted. A repeat read counts
+as unchanged when both reads returned the same text. A model switch is read from consecutive requests, and Claude Code
+also switches models by itself.
 
 ## Cost rule: visible tokens
 

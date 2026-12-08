@@ -13,10 +13,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/usetrove/trove/internal/config"
+	"github.com/usetrove/trove/internal/hooks"
 	"github.com/usetrove/trove/internal/optimize"
 )
 
@@ -32,6 +35,11 @@ import (
 //
 // The engine is run with noise normalization and duplicate collapsing on, the
 // trimmer in shadow (it estimates and never changes the request). Every figure is an estimate.
+//
+// The hook optimizers are replayed on the tool calls of each session's main thread through hooks.ReplayEstimate,
+// in shadow and in memory, and each use is valued the way measure.UseValuer values a recorded one. The rebuild
+// guards' triggers are counted with hooks.ReplayGuards. Per-session results are kept in memory only, under a
+// session index, never a key or a path, and are never marshalled.
 
 // replayMaxBody is the gateway's own limit: larger requests are not optimized and are counted as too big.
 const replayMaxBody = optimize.MaxBody
@@ -46,6 +54,85 @@ type ReplaySummary struct {
 	PerSession      int               `json:"requests_sampled_per_session"`
 	Optimizers      []ReplayOptimizer `json:"optimizers"`
 	Limits          []string          `json:"limits"`
+	// Hooks, Guards and NotReplayable cover the rest of the T1 techniques.
+	Hooks         []ReplayHook  `json:"hooks,omitempty"`
+	Guards        []ReplayGuard `json:"guards,omitempty"`
+	NotReplayable []ReplayGap   `json:"not_replayable,omitempty"`
+	// Verdicts and Decision say, per hook, whether it paid for itself on these logs (see decideReplay).
+	Verdicts []ReplayVerdict `json:"verdicts,omitempty"`
+	Decision string          `json:"decision,omitempty"`
+
+	// sessions is one entry per replayed session, by index. It is for comparing policies in memory and is never
+	// marshalled (unexported); it holds no key, path or text.
+	sessions []replaySession
+}
+
+// ReplayHook is one hook optimizer's totals over every replayed tool call, in shadow, and what its uses were worth
+// over the rest of their sessions (estimated). Saved, Overhead and Net are in Metric.
+type ReplayHook struct {
+	Name string `json:"name"`
+	Mode string `json:"mode"` // always "shadow (estimate only)"
+	// Sized is false for a hook that acts without an estimate of what it keeps out (a hint, a quieter command):
+	// only its uses and overhead are counted.
+	Sized            bool  `json:"sized"`
+	Calls            int   `json:"tool_calls_seen"`
+	Uses             int   `json:"uses"`
+	Sessions         int   `json:"sessions_with_uses"`
+	BytesKeptOut     int64 `json:"bytes_kept_out"`
+	EstTokensKeptOut int64 `json:"est_tokens_kept_out"`
+	// The kept-out tokens followed over the rest of the session: one cache write, then a read per later request.
+	SavedCacheWriteTokens int64 `json:"saved_cache_write_tokens"`
+	SavedCacheReadTokens  int64 `json:"saved_cache_read_tokens"`
+	// The technique registry's declared overhead, charged the same way.
+	OverheadPerSession int64   `json:"overhead_tokens_per_session"`
+	OverheadPerUse     int64   `json:"overhead_tokens_per_use"`
+	Metric             string  `json:"metric"`
+	Saved              float64 `json:"saved"`
+	Overhead           float64 `json:"overhead"`
+	Net                float64 `json:"net"`
+}
+
+// ReplayGuard is one rebuild guard's triggers. A guard changes no request, so it removes nothing: the figure is
+// the cache rebuild it would have flagged (estimated), and the cost of its own text.
+type ReplayGuard struct {
+	Name             string `json:"name"`
+	Mode             string `json:"mode"` // always "shadow (estimate only)"
+	Triggers         int    `json:"triggers"`
+	EstRebuildTokens int64  `json:"est_rebuild_tokens_flagged"`
+	OverheadPerUse   int64  `json:"overhead_tokens_per_use"`
+	// OverheadTokens is the declared text charged, once per trigger. Overhead is what it was worth over the rest of
+	// the session: zero for text a compaction then summarised away.
+	OverheadTokens int64   `json:"overhead_tokens_charged"`
+	Metric         string  `json:"metric"`
+	Overhead       float64 `json:"overhead"`
+}
+
+// ReplayGap is a T1 technique the replay cannot run, and why.
+type ReplayGap struct {
+	ID     string   `json:"id"`
+	Names  []string `json:"names"`
+	Reason string   `json:"reason"`
+}
+
+// replaySession is one session's results, in memory only.
+type replaySession struct {
+	index    int
+	requests int
+	hooks    map[string]replayHookSession
+	guards   map[string]replayGuardSession
+}
+
+type replayHookSession struct {
+	uses               int
+	bytes, tokens      int64
+	carriedW, carriedR int64 // the kept-out tokens over the rest of the session, as cache writes and reads
+	saved, overhead    float64
+}
+
+type replayGuardSession struct {
+	triggers      int
+	rebuildTokens int64
+	overhead      float64
 }
 
 // ReplayOptimizer is one optimizer's totals over the replayed requests.
@@ -109,14 +196,17 @@ func replayLogs(dir string, perSession int) (ReplaySummary, error) {
 		"Requests are sampled evenly within each session, not all used.",
 		"Token figures are the engine's estimates (3.5 bytes per token), not provider counts.",
 	}}
+	hr := newHookReplay()
 	for _, p := range files {
-		turns, err := readReplayTurns(p)
+		lg, err := readReplayLog(p)
 		if err != nil {
 			out.FilesUnreadable++
 		}
+		turns := lg.turns
 		if len(turns) == 0 {
 			continue
 		}
+		hr.session(out.Sessions, lg)
 		out.Sessions++
 		out.Turns += len(turns)
 		sessKey := shortHash(p)
@@ -144,6 +234,7 @@ func replayLogs(dir string, perSession int) (ReplaySummary, error) {
 		}
 	}
 	out.Optimizers = sums
+	hr.finish(&out)
 	return out, nil
 }
 
@@ -197,59 +288,143 @@ type replayEntry struct {
 	Type        string          `json:"type"`
 	RequestID   string          `json:"requestId"`
 	IsSidechain bool            `json:"isSidechain"`
+	Timestamp   string          `json:"timestamp"`
+	Subtype     string          `json:"subtype"`
 	Message     json.RawMessage `json:"message"`
+	// compactMetadata.trigger ("manual" or "auto") is observed on compact_boundary lines, not documented.
+	CompactMetadata *struct {
+		Trigger string `json:"trigger"`
+	} `json:"compactMetadata"`
 }
 
 type replayMessage struct {
 	Role    string          `json:"role"`
 	Model   string          `json:"model"`
 	Content json.RawMessage `json:"content"`
+	Usage   *replayUsage    `json:"usage"`
+}
+
+type replayUsage struct {
+	Input         int64 `json:"input_tokens"`
+	Output        int64 `json:"output_tokens"`
+	CacheRead     int64 `json:"cache_read_input_tokens"`
+	CacheCreation int64 `json:"cache_creation_input_tokens"`
+	Split         *struct {
+		Eph5m int64 `json:"ephemeral_5m_input_tokens"`
+		Eph1h int64 `json:"ephemeral_1h_input_tokens"`
+	} `json:"cache_creation"`
+}
+
+// replayBlock is a content block: a tool_use in an assistant message, a tool_result in a user message.
+type replayBlock struct {
+	Type      string          `json:"type"`
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Input     json.RawMessage `json:"input"`
+	ToolUseID string          `json:"tool_use_id"`
+	Content   json.RawMessage `json:"content"`
+	IsError   bool            `json:"is_error"`
 }
 
 // replayTurn is one assistant response and the messages the agent had sent before it.
 type replayTurn struct {
-	before []json.RawMessage
-	model  string
+	before    []json.RawMessage
+	model     string
+	at        time.Time
+	usage     *replayUsage // the last line's: a request's usage only grows while it streams
+	compacted bool         // the first request after a compaction boundary
+	boundAt   time.Time    // that boundary's time, when the log has one
 }
 
-// readReplayTurns rebuilds the request for every assistant turn in one log, streaming line by line.
-func readReplayTurns(path string) ([]replayTurn, error) {
+// replayLog is what one session log holds for the replay, in memory only.
+type replayLog struct {
+	turns    []replayTurn
+	calls    []hooks.ReplayCall // main-thread tool calls paired with their results, in order
+	prompts  []time.Time        // typed prompts
+	compacts []time.Time        // manual compactions
+}
+
+// readReplayLog rebuilds the request for every assistant turn in one log, streaming line by line, and pairs each
+// tool call with its result.
+func readReplayLog(path string) (replayLog, error) {
+	var lg replayLog
 	f, err := os.Open(path) //nolint:gosec // the user's own logs, opened read-only and streamed
 	if err != nil {
-		return nil, err
+		return lg, err
 	}
 	defer func() { _ = f.Close() }()
 	r := bufio.NewReaderSize(f, 1<<20)
 
 	var history []json.RawMessage
-	var turns []replayTurn
+	var cur *replayTurn
 	var curID string
-	var curBefore []json.RawMessage
-	var curModel string
+	compacted := false
+	var boundAt time.Time
+	pending := map[string]replayBlock{} // tool_use by id, until its result arrives
+	prompts := 0
 	flush := func() {
-		if curID != "" {
-			turns = append(turns, replayTurn{before: curBefore, model: curModel})
+		if cur != nil {
+			lg.turns = append(lg.turns, *cur)
 		}
-		curID = ""
+		cur, curID = nil, ""
 	}
 	for {
 		line, err := r.ReadBytes('\n')
 		if len(bytes.TrimSpace(line)) > 0 {
 			var e replayEntry
-			if json.Unmarshal(line, &e) == nil && !e.IsSidechain && len(e.Message) > 0 {
+			if json.Unmarshal(line, &e) == nil && !e.IsSidechain {
+				at, _ := time.Parse(time.RFC3339Nano, e.Timestamp)
+				if e.Type == "system" && e.Subtype == "compact_boundary" {
+					compacted, boundAt = true, at
+					if e.CompactMetadata != nil && e.CompactMetadata.Trigger == "manual" && !at.IsZero() {
+						lg.compacts = append(lg.compacts, at)
+					}
+				}
 				var m replayMessage
-				if json.Unmarshal(e.Message, &m) == nil && (e.Type == "user" || e.Type == "assistant") {
+				if len(e.Message) > 0 && json.Unmarshal(e.Message, &m) == nil && (e.Type == "user" || e.Type == "assistant") {
 					if e.Type == "assistant" && e.RequestID != "" {
 						if curID != e.RequestID {
 							flush()
 							curID = e.RequestID
-							curBefore = append([]json.RawMessage(nil), history...)
-							curModel = m.Model
+							cur = &replayTurn{before: append([]json.RawMessage(nil), history...), model: m.Model, at: at, compacted: compacted}
+							if compacted {
+								cur.boundAt = boundAt
+							}
+							compacted, boundAt = false, time.Time{}
+						}
+						if m.Usage != nil {
+							cur.usage = m.Usage
+						}
+						for _, b := range contentBlocks(m.Content) {
+							if b.Type == "tool_use" && b.ID != "" && b.Name != "" {
+								pending[b.ID] = b
+							}
 						}
 						// Streamed chunks of one response share a request id; they are not new history.
 						continue
 					}
 					flush()
+					if e.Type == "user" {
+						if hooks.TypedPromptLine(line) {
+							prompts++
+							if !at.IsZero() {
+								lg.prompts = append(lg.prompts, at)
+							}
+						}
+						for _, b := range contentBlocks(m.Content) {
+							use, ok := pending[b.ToolUseID]
+							if b.Type != "tool_result" || !ok {
+								continue
+							}
+							delete(pending, b.ToolUseID)
+							out := toolResultText(b.Content)
+							if use.Name == "Read" {
+								out = stripLineNumbers(out)
+							}
+							lg.calls = append(lg.calls, hooks.ReplayCall{Tool: use.Name, Input: use.Input, Output: out,
+								IsError: b.IsError, At: at, Prompts: prompts})
+						}
+					}
 					if m.Role == "" {
 						m.Role = e.Type
 					}
@@ -265,11 +440,62 @@ func readReplayTurns(path string) ([]replayTurn, error) {
 		}
 		if err != nil {
 			flush()
-			return turns, err
+			return lg, err
 		}
 	}
 	flush()
-	return turns, nil
+	return lg, nil
+}
+
+// contentBlocks reads a message's content as blocks; a plain string has none.
+func contentBlocks(raw json.RawMessage) []replayBlock {
+	if len(raw) == 0 || raw[0] != '[' {
+		return nil
+	}
+	var bs []replayBlock
+	_ = json.Unmarshal(raw, &bs)
+	return bs
+}
+
+// toolResultText is a tool_result's text: a string, or its text blocks joined.
+func toolResultText(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s
+	}
+	var parts []string
+	var bs []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &bs) == nil {
+		for _, b := range bs {
+			if b.Type == "text" {
+				parts = append(parts, b.Text)
+			}
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+// readLineNo matches the line number Claude Code puts before each line of a Read result ("    12→" or "    12\t").
+var readLineNo = regexp.MustCompile(`^ *\d+(→|\t)`)
+
+// stripLineNumbers turns a Read result back into the file's text, which is what the hooks see, when every line
+// carries a number. Anything else is left as it is.
+func stripLineNumbers(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		if l == "" && i == len(lines)-1 {
+			continue
+		}
+		m := readLineNo.FindString(l)
+		if m == "" {
+			return s
+		}
+		lines[i] = l[len(m):]
+	}
+	return strings.Join(lines, "\n")
 }
 
 // pickEven returns up to n indices, evenly spaced over [0, total).

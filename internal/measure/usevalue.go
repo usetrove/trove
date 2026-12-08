@@ -42,8 +42,8 @@ const RuleHookNetValue = "hook_net_value"
 // fetch-back rate waits for.
 const MinValuedUses = MinFetchBackSample
 
-// minValuedSessions is the fewest sessions those uses must come from, so one odd session cannot decide alone.
-const minValuedSessions = 2
+// MinValuedSessions is the fewest sessions those uses must come from, so one odd session cannot decide alone.
+const MinValuedSessions = 2
 
 // useSessionIdle is how long a session must have been quiet before its uses are valued: a session still running
 // has requests to come, which would change every value in it.
@@ -536,7 +536,7 @@ func evaluateNetValue(ctx context.Context, db *store.DB, v UseValuer, now time.T
 		if err != nil {
 			return events, err
 		}
-		if hv.Uses < MinValuedUses || hv.Sessions < minValuedSessions || hv.Net >= 0 {
+		if hv.Uses < MinValuedUses || hv.Sessions < MinValuedSessions || hv.Net >= 0 {
 			continue
 		}
 		ev := Event{At: now.UTC(), Optimizer: h, Rule: RuleHookNetValue, Observed: hv.Net, Threshold: 0,
