@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/usetrove/trove/internal/config"
+	"github.com/usetrove/trove/internal/features"
 	"github.com/usetrove/trove/internal/hooks"
 	"github.com/usetrove/trove/internal/measure"
 	"github.com/usetrove/trove/internal/pricing"
@@ -42,6 +43,7 @@ var replayGapReasons = map[string]string{
 // hookReplay accumulates the hook and guard results of every session.
 type hookReplay struct {
 	cfg      config.Config
+	salt     string // hashes working directories into repo keys; random per run and never output
 	valuer   measure.UseValuer
 	priced   bool
 	sessions []replaySession
@@ -49,7 +51,7 @@ type hookReplay struct {
 }
 
 func newHookReplay() *hookReplay {
-	h := &hookReplay{cfg: config.Default(), calls: map[string]int{}}
+	h := &hookReplay{cfg: config.Default(), calls: map[string]int{}, salt: runSalt()}
 	if tbl, err := pricing.Default(); err == nil {
 		h.valuer, h.priced = measure.UseValuer{Prices: tbl}, true
 	}
@@ -69,8 +71,11 @@ func overhead(name string) (perSession, perUse int64) {
 	return o.PerSession, o.PerUse
 }
 
-// session replays one session's tool calls and turns.
-func (h *hookReplay) session(index int, lg replayLog) {
+// session replays one session's tool calls and turns. tasks are its tasks in time order (at least one).
+func (h *hookReplay) session(index int, lg replayLog, tasks []taskSpan) {
+	if len(tasks) == 0 {
+		tasks = []taskSpan{{}}
+	}
 	var reqs []measure.ReplayRequest
 	var greqs []hooks.ReplayRequest
 	var last time.Time
@@ -90,7 +95,17 @@ func (h *hookReplay) session(index int, lg replayLog) {
 		last = t.at
 	}
 	sort.SliceStable(reqs, func(i, j int) bool { return reqs[i].At.Before(reqs[j].At) })
-	rs := replaySession{index: index, requests: len(reqs), hooks: map[string]replayHookSession{}, guards: map[string]replayGuardSession{}}
+	rs := replaySession{index: index, requests: len(reqs), hooks: map[string]replayHookSession{}, guards: map[string]replayGuardSession{},
+		start: lg.start, signals: readSignals(lg.calls, policyRules.Thresholds), tasks: tasks, items: map[string][]itemTask{}}
+	if lg.cwd != "" {
+		rs.repo = features.RepoKey(lg.cwd, h.salt)
+	}
+	// reqFrom[k] is the first request of task k; the requests of a task are contiguous because both are in time order.
+	reqFrom := make([]int, len(tasks)+1)
+	for k := 1; k < len(tasks); k++ {
+		reqFrom[k] = sort.Search(len(reqs), func(j int) bool { return !reqs[j].At.Before(tasks[k].start) })
+	}
+	reqFrom[len(tasks)] = len(reqs)
 
 	st := hooks.NewReplayState()
 	for _, name := range hooks.ReplayHooks {
@@ -100,6 +115,12 @@ func (h *hookReplay) session(index int, lg replayLog) {
 			cost.Fixed(perSession)
 		}
 		var hs replayHookSession
+		perTask := newTaskLedgers(reqs, len(tasks))
+		if perSession > 0 {
+			for k := range tasks {
+				perTask.cost[k].FixedRange(reqFrom[k], reqFrom[k+1], perSession)
+			}
+		}
 		for _, c := range lg.calls {
 			res, err := hooks.ReplayEstimate(name, st, c)
 			if err != nil {
@@ -113,13 +134,21 @@ func (h *hookReplay) session(index int, lg replayLog) {
 			hs.bytes += res.Bytes
 			hs.tokens += res.Tokens
 			saved.Use(c.At, res.Tokens)
+			k := taskAt(tasks, c.At)
+			perTask.saved[k].Use(c.At, res.Tokens)
 			if perUse > 0 {
 				cost.Use(c.At, perUse)
+				perTask.cost[k].Use(c.At, perUse)
 			}
 		}
+		rs.items[name] = perTask.tokens()
 		hs.carriedW, hs.carriedR = saved.Tokens()
 		hs.saved, hs.overhead = h.value(saved, last), h.value(cost, last)
 		rs.hooks[name] = hs
+	}
+	guardTask := map[string]*taskLedgers{}
+	for _, name := range hooks.ReplayGuardNames {
+		guardTask[name] = newTaskLedgers(reqs, len(tasks))
 	}
 	for _, tr := range hooks.ReplayGuards(h.cfg, greqs, lg.prompts, lg.compacts) {
 		gs := rs.guards[tr.Guard]
@@ -129,10 +158,38 @@ func (h *hookReplay) session(index int, lg replayLog) {
 			cost := measure.NewReplayLedger(reqs)
 			cost.Use(tr.At, perUse)
 			gs.overhead += h.value(cost, last)
+			if tl := guardTask[tr.Guard]; tl != nil {
+				tl.cost[taskAt(tasks, tr.At)].Use(tr.At, perUse)
+			}
 		}
 		rs.guards[tr.Guard] = gs
 	}
+	for name, tl := range guardTask {
+		rs.items[name] = tl.tokens()
+	}
 	h.sessions = append(h.sessions, rs)
+}
+
+// taskLedgers are one item's saved and paid tokens in one session, a ledger per task.
+type taskLedgers struct {
+	saved, cost []*measure.ReplayLedger
+}
+
+func newTaskLedgers(reqs []measure.ReplayRequest, n int) *taskLedgers {
+	t := &taskLedgers{}
+	for range n {
+		t.saved = append(t.saved, measure.NewReplayLedger(reqs))
+		t.cost = append(t.cost, measure.NewReplayLedger(reqs))
+	}
+	return t
+}
+
+func (t *taskLedgers) tokens() []itemTask {
+	out := make([]itemTask, len(t.saved))
+	for k := range t.saved {
+		out[k] = itemTask{saved: t.saved[k].ByModel(), overhead: t.cost[k].ByModel()}
+	}
+	return out
 }
 
 func (h *hookReplay) value(l *measure.ReplayLedger, at time.Time) float64 {

@@ -150,6 +150,82 @@ Each hook is replayed on its own, so the hook figures overlap and do not add up.
 as unchanged when both reads returned the same text. A model switch is read from consecutive requests, and Claude Code
 also switches models by itself.
 
+## Policy replay
+
+```
+trove bench replay-policies --replay-dir ~/.claude/projects
+trove bench replay-policies --replay-dir ~/.claude/projects --json
+```
+
+It answers the source plan's week 1 question: is switching items on and off by rule worth it, compared with leaving
+them on? It runs the same hook and guard replay as above (code: `internal/stress/policy.go`), skips the gateway
+optimizers, and compares three policies over every replayed hook and guard:
+
+- **always_on:** every item on in every session.
+- **switching:** each item decided once, at session start, by the rules in
+  [`internal/stress/policy_rules.toml`](../internal/stress/policy_rules.toml), from the same repo's earlier sessions
+  only. That keeps PRINCIPLES.md rule 5 (optimizers change only at session boundaries) and follows owner decision D2.
+  The repo is the log's working directory hashed under a salt made for the run, in memory; neither the directory nor
+  the hash is ever output. A repo's first session has every item on, and so does a session whose log has no working
+  directory.
+- **hindsight:** an item is on in a session only when it saved net tokens in that session. It needs the session's
+  own outcome, so it is an **upper bound** that no policy could ship, and it is labeled as one.
+
+Guards are on in every policy: they change no request, so a replay sees only their cost.
+
+### The rules
+
+| Rule | Items | On when, over the repo's last 3 sessions |
+| --- | --- | --- |
+| output_heavy | output_preview, output_dedup, output_trimmer, noise_normalizer, large_output | an average of at least 1 tool result over 6,000 bytes per 20 tool calls |
+| big_reads | read_outline, read_limit | at least 1 Read result over 40,000 bytes |
+| repeat_reads | repeat_read | at least 2 repeat reads (same Read input and text as an earlier Read of the session) |
+| noisy_commands | quiet_commands | at least 1 command on the quiet-commands allowlist |
+| guards | cold_resume, model_switch, cold_compact | always |
+
+The source plan gates all tool-output shrinking on heavy output, so the trimmer, the noise normalizer and the
+large-output hint follow the preview's rule. The table is data: a test refuses a table that leaves an item out,
+names one twice, or uses an unknown signal. Thresholds are a first guess, not measured values. The report counts
+each rule's decisions: on (and how many of those were a repo's first session) and off.
+
+### What it reports
+
+Per policy, all estimated: tokens saved, overhead paid and the net, as cache writes and reads over the rest of each
+session (the replay's valuation); the net per closed task and over open tasks, reported apart (tasks are the session
+record's, [session-record.md](session-record.md#tasks)); and how often items were off, in total and per item. Then the
+share of always-on's saving (and of its net) that switching keeps, and the share of its overhead it avoids.
+
+When Trove has a usable limit fit (`limitfit.json`, [limit-fit.md](limit-fit.md)), each policy's net is also shown
+as a share of the 5-hour and weekly limits, with the fit's 90% interval, by the same math Autopilot's limit weigher
+uses. The interval is wider than the exact one: models are added, and the saving's low end is netted against the
+overhead's high end. With no usable fit, the report shows tokens only and says why.
+
+Output holds counts, token totals and percentages only: no session key, repo hash, path or text. A canary test
+covers the JSON and the text.
+
+### The decision line
+
+From the source plan's rule, checked in this order:
+
+1. always-on nets at least as much as switching: **ship always-on, skip rules**.
+2. hindsight nets more than switching by over twice always-on's net (always-on's net positive):
+   **a richer policy may pay**.
+3. switching keeps at least 90% of always-on's saving and avoids over half its overhead: **keep rules simple**.
+4. otherwise, or when no hook kept anything out: **no decision**, with the figures.
+
+### What policy replay cannot show
+
+Everything under [What replay cannot see](#what-replay-cannot-see) applies. Above all, replay cannot show behaviour
+change: the later turns are the ones the agent took with every item off. So only T1 items (lossless or recoverable)
+are compared. T2 and T3 items change what the model does, and need live sessions. Also:
+
+- A policy's total adds items replayed one at a time, so where two act on the same output it is counted more than
+  once. Every policy shares that bias.
+- A use counts toward the task it happened in, although what it keeps out is carried into later tasks of the
+  session. Per-session overhead is split over tasks by their requests.
+- Switching reads the logs' sessions in the order they started. It cannot see what a hook being on would have
+  changed in the signals of later sessions.
+
 ## Cost rule: visible tokens
 
 The cost-bound invariant compares *visible* tokens, not JSON bytes. Visible text is every string in the request

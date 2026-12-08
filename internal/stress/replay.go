@@ -120,6 +120,20 @@ type replaySession struct {
 	requests int
 	hooks    map[string]replayHookSession
 	guards   map[string]replayGuardSession
+
+	// For the policy replay (policy.go). repo is the session's working directory hashed under the run's salt ("" when
+	// the log has none); signals are what the switching rules read; items holds, per hook and guard, the tokens each
+	// task saved and paid, in tasks order.
+	start   time.Time
+	repo    string
+	signals sessionSignals
+	tasks   []taskSpan
+	items   map[string][]itemTask
+}
+
+// itemTask is what one item saved and paid in one task, as cache writes and reads by model (estimated).
+type itemTask struct {
+	saved, overhead tokTable
 }
 
 type replayHookSession struct {
@@ -162,7 +176,8 @@ var replayTargets = []replayTarget{
 	{"output_trimmer", config.StateShadow},
 }
 
-// replayLogs replays every session log under dir. perSession requests are sampled evenly from each session.
+// replayLogs replays every session log under dir. perSession requests are sampled evenly from each session for
+// the gateway optimizers; 0 skips them (the policy replay only needs the hooks and guards).
 func replayLogs(dir string, perSession int) (ReplaySummary, error) {
 	st, err := os.Stat(dir)
 	if err != nil {
@@ -206,7 +221,7 @@ func replayLogs(dir string, perSession int) (ReplaySummary, error) {
 		if len(turns) == 0 {
 			continue
 		}
-		hr.session(out.Sessions, lg)
+		hr.session(out.Sessions, lg, replayTasks(p, lg.cwd))
 		out.Sessions++
 		out.Turns += len(turns)
 		sessKey := shortHash(p)
@@ -290,6 +305,7 @@ type replayEntry struct {
 	IsSidechain bool            `json:"isSidechain"`
 	Timestamp   string          `json:"timestamp"`
 	Subtype     string          `json:"subtype"`
+	Cwd         string          `json:"cwd"`
 	Message     json.RawMessage `json:"message"`
 	// compactMetadata.trigger ("manual" or "auto") is observed on compact_boundary lines, not documented.
 	CompactMetadata *struct {
@@ -338,6 +354,10 @@ type replayTurn struct {
 
 // replayLog is what one session log holds for the replay, in memory only.
 type replayLog struct {
+	// cwd is the session's working directory, held only until the replay hashes it into a repo key; start is its
+	// first timestamp. Neither leaves memory.
+	cwd      string
+	start    time.Time
 	turns    []replayTurn
 	calls    []hooks.ReplayCall // main-thread tool calls paired with their results, in order
 	prompts  []time.Time        // typed prompts
@@ -374,6 +394,12 @@ func readReplayLog(path string) (replayLog, error) {
 			var e replayEntry
 			if json.Unmarshal(line, &e) == nil && !e.IsSidechain {
 				at, _ := time.Parse(time.RFC3339Nano, e.Timestamp)
+				if lg.cwd == "" {
+					lg.cwd = e.Cwd
+				}
+				if !at.IsZero() && (lg.start.IsZero() || at.Before(lg.start)) {
+					lg.start = at
+				}
 				if e.Type == "system" && e.Subtype == "compact_boundary" {
 					compacted, boundAt = true, at
 					if e.CompactMetadata != nil && e.CompactMetadata.Trigger == "manual" && !at.IsZero() {

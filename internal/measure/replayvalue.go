@@ -56,6 +56,29 @@ func (l *ReplayLedger) Use(at time.Time, n int64) {
 // Fixed adds n tokens carried by every request of the session.
 func (l *ReplayLedger) Fixed(n int64) { carryFixed(l.reqs, n, l.led) }
 
+// FixedRange adds the part of Fixed(n) that falls on requests [from, to): what a span of the session (a task)
+// pays for fixed text. The spans of a session add up to Fixed exactly.
+func (l *ReplayLedger) FixedRange(from, to int, n int64) {
+	from, to = max(0, from), min(len(l.reqs), to)
+	for j := from; j < to; j++ {
+		r := l.reqs[j]
+		typ := limitfit.TCacheRead
+		if j == 0 || r.cold() {
+			typ = r.writeType()
+		}
+		l.led.add(r.model, typ, n)
+	}
+}
+
+// ByModel is what the ledger holds, by model and token type (a copy).
+func (l *ReplayLedger) ByModel() map[string][limitfit.NTypes]int64 {
+	out := make(map[string][limitfit.NTypes]int64, len(l.led))
+	for m, t := range l.led {
+		out[m] = *t
+	}
+	return out
+}
+
 // Tokens is what the ledger holds, as cache writes and cache reads.
 func (l *ReplayLedger) Tokens() (writes, reads int64) {
 	for _, t := range l.led {

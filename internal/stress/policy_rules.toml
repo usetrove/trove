@@ -1,0 +1,61 @@
+# Policy B ("switching") for `trove bench replay-policies`: which items are on in a session, decided once at
+# its start from the repo's earlier sessions only (PRINCIPLES.md rule 5: optimizers change only at session
+# boundaries; owner decision D2). A repo's first session has no earlier sessions and has every item on.
+#
+# Every replayed hook and guard must be in exactly one rule (TestPolicyRulesCoverEveryItem). Thresholds are a
+# first guess from the source plan, not measured values.
+
+# window is how many of the repo's most recent earlier sessions a rule reads (fewer when it has fewer).
+window = 3
+
+[thresholds]
+# A tool result over this many bytes is a large result (the same bound as sessrec.LargeResultBytes).
+large_result_bytes = 6000
+# A Read result over this many bytes is a big read.
+big_read_bytes = 40000
+
+# signal is what a rule reads from each earlier session; over says how the window's sessions are combined
+# ("mean" of the per-session figures, or their "sum"); the items are on when that is at least at_least.
+#
+# Signals:
+#   large_results_per_20_calls  tool results over large_result_bytes per 20 tool calls (0 with no calls)
+#   big_reads                   Read results over big_read_bytes
+#   repeat_reads                Reads whose input and text match an earlier Read of the same session
+#   quiet_commands              Bash commands on the quiet-commands allowlist (optimize.QuietRules)
+#   always                      no signal: always on
+
+[[rule]]
+name = "output_heavy"
+# The source plan gates all tool-output shrinking on heavy output, so the trimmer, the noise normalizer and the
+# large-output hint follow the preview and dedup rule.
+items = ["hook_output_preview", "hook_output_dedup", "output_trimmer", "noise_normalizer", "hook_large_output"]
+signal = "large_results_per_20_calls"
+over = "mean"
+at_least = 1
+
+[[rule]]
+name = "big_reads"
+items = ["hook_read_outline", "hook_read_limit"]
+signal = "big_reads"
+over = "sum"
+at_least = 1
+
+[[rule]]
+name = "repeat_reads"
+items = ["hook_repeat_read"]
+signal = "repeat_reads"
+over = "sum"
+at_least = 2
+
+[[rule]]
+name = "noisy_commands"
+items = ["hook_quiet_commands"]
+signal = "quiet_commands"
+over = "sum"
+at_least = 1
+
+[[rule]]
+name = "guards"
+# Guards change no request and cost nothing unless they fire.
+items = ["hook_cold_resume", "hook_model_switch", "hook_cold_compact"]
+signal = "always"
