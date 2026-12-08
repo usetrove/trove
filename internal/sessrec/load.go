@@ -103,10 +103,11 @@ func Load(ctx context.Context, db *store.DB, w Window) ([]Session, error) {
 		return nil, err
 	}
 
-	err = query(ctx, db, `SELECT session_key, exit_code FROM test_runs ORDER BY ts, id`, nil, func(r *sql.Rows) error {
-		var key string
+	err = query(ctx, db, `SELECT ts, session_key, cmd_hash, exit_code FROM test_runs ORDER BY ts, id`, nil, func(r *sql.Rows) error {
+		var ts int64
+		var key, cmd string
 		var code int
-		if err := r.Scan(&key, &code); err != nil {
+		if err := r.Scan(&ts, &key, &cmd, &code); err != nil {
 			return err
 		}
 		each(key, func(s *Session, o Observes) {
@@ -117,6 +118,7 @@ func Load(ctx context.Context, db *store.DB, w Window) ([]Session, error) {
 				s.Tests = &Tests{}
 			}
 			s.Tests.Runs++
+			s.Tests.List = append(s.Tests.List, TestRun{TS: ts, Cmd: cleanHash(cmd), Passed: code == 0})
 			if code == 0 {
 				s.Tests.Passed++
 			} else {

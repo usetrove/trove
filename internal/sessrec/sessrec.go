@@ -90,9 +90,17 @@ type Session struct {
 
 // Tests counts allowlisted test runs and their outcome.
 type Tests struct {
-	Runs   int `json:"runs"`
-	Passed int `json:"passed"` // exit code 0
-	Failed int `json:"failed"`
+	Runs   int       `json:"runs"`
+	Passed int       `json:"passed"` // exit code 0
+	Failed int       `json:"failed"`
+	List   []TestRun `json:"list"` // each run, in time order
+}
+
+// TestRun is one allowlisted test run the hook recorded.
+type TestRun struct {
+	TS     int64  `json:"ts"`     // unix ms, when the hook saw the result
+	Cmd    string `json:"cmd"`    // hash of the allowlisted argument list (test_runs.cmd_hash)
+	Passed bool   `json:"passed"` // exit code 0
 }
 
 // MeterReading is one plan-usage meter reading. A nil field was not sent.
@@ -200,23 +208,29 @@ func FromEvents(events []logs.Event, obs Observes) []Session {
 	out := make([]Session, 0, len(groups))
 	for _, g := range groups {
 		evs := g.evs
-		sort.SliceStable(evs, func(i, j int) bool {
-			a, b := evs[i], evs[j]
-			if a.TS != b.TS {
-				return a.TS < b.TS
-			}
-			if a.Turn != b.Turn {
-				return a.Turn < b.Turn
-			}
-			if a.AgentKey != b.AgentKey {
-				return a.AgentKey < b.AgentKey
-			}
-			return a.RequestKey < b.RequestKey
-		})
+		sortEvents(evs)
 		out = append(out, build(g.source, g.key, evs, obs))
 	}
 	sortSessions(out)
 	return out
+}
+
+// sortEvents puts one session's events in turn order: TS, then Turn, then agent and request key, so
+// ties never depend on input order. Turn N of a record is position i+1 in this order.
+func sortEvents(evs []logs.Event) {
+	sort.SliceStable(evs, func(i, j int) bool {
+		a, b := evs[i], evs[j]
+		if a.TS != b.TS {
+			return a.TS < b.TS
+		}
+		if a.Turn != b.Turn {
+			return a.Turn < b.Turn
+		}
+		if a.AgentKey != b.AgentKey {
+			return a.AgentKey < b.AgentKey
+		}
+		return a.RequestKey < b.RequestKey
+	})
 }
 
 func sortSessions(ss []Session) {

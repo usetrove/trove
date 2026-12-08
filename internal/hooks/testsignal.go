@@ -76,21 +76,41 @@ func isTestName(name string) bool {
 // lists split on whitespace. It returns a 16-character hash of the argument list. A missing or
 // invalid commands.toml matches nothing.
 func matchTestCommand(cwd, command string) (string, bool) {
+	return TestMatcher(cwd)(command)
+}
+
+// TestMatcher reads the project's allowlisted test commands once and returns a matcher that works
+// as matchTestCommand does: it gives the same hash the test_runs table keeps (cmd_hash), so a run
+// found in history and one the hook recorded have the same id. A missing or invalid commands.toml
+// gives a matcher that matches nothing. The command text is only compared, never kept.
+func TestMatcher(cwd string) func(command string) (string, bool) {
+	none := func(string) (string, bool) { return "", false }
 	r, err := root.New(cwd)
 	if err != nil {
-		return "", false
+		return none
 	}
 	cmds, err := mcp.LoadCommands(r)
 	if err != nil {
-		return "", false
+		return none
 	}
-	fields := strings.Fields(command)
+	var runs [][]string
 	for name, c := range cmds {
-		if isTestName(name) && sameArgs(c.Run, fields) {
-			return commandHash(c.Run), true
+		if isTestName(name) {
+			runs = append(runs, c.Run)
 		}
 	}
-	return "", false
+	if len(runs) == 0 {
+		return none
+	}
+	return func(command string) (string, bool) {
+		fields := strings.Fields(command)
+		for _, run := range runs {
+			if sameArgs(run, fields) {
+				return commandHash(run), true
+			}
+		}
+		return "", false
+	}
 }
 
 func sameArgs(a, b []string) bool {

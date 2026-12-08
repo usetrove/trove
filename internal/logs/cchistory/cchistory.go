@@ -287,6 +287,34 @@ func bashCommand(b block) string {
 	return in.Command
 }
 
+// editPath returns the file path of an Edit, MultiEdit, Write or NotebookEdit tool_use, or "" when there
+// is none or it is longer than logs.MaxPathBytes.
+func editPath(b block) string {
+	switch b.Name {
+	case "Edit", "MultiEdit", "Write", "NotebookEdit":
+	default:
+		return ""
+	}
+	if len(b.Input) == 0 {
+		return ""
+	}
+	var in struct {
+		FilePath     string `json:"file_path"`
+		NotebookPath string `json:"notebook_path"`
+	}
+	if json.Unmarshal(b.Input, &in) != nil {
+		return ""
+	}
+	p := in.FilePath
+	if p == "" {
+		p = in.NotebookPath
+	}
+	if len(p) > logs.MaxPathBytes {
+		return ""
+	}
+	return p
+}
+
 // pending is an event being assembled, with where it started in the file so a
 // pass can rewind to it.
 type pending struct {
@@ -511,7 +539,7 @@ func (s *Source) assistant(ps *pass, l *line, start, lineNo int64, st *logs.Stat
 				ps.byTool[b.ID] = &toolRef{p: p, idx: len(p.ev.Tools)}
 				p.open++
 			}
-			p.ev.Tools = append(p.ev.Tools, logs.ToolCall{Name: b.Name, InputBytes: int64(len(b.Input)), Command: bashCommand(b)})
+			p.ev.Tools = append(p.ev.Tools, logs.ToolCall{Name: b.Name, InputBytes: int64(len(b.Input)), Command: bashCommand(b), Path: editPath(b)})
 		}
 	}
 }

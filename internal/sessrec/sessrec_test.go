@@ -7,6 +7,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -261,7 +262,7 @@ func loadFixtureDB(t *testing.T) *store.DB {
 	exec(`INSERT INTO subagent_runs (session_key, agent_key, agent_type, started_at) VALUES (?, ?, 'Explore', ?), (?, ?, 'user', ?)`,
 		key, logs.Hash("cc-agent", "agent-x"), base, key, logs.Hash("cc-agent", "agent-gone"), base)
 	exec(`INSERT INTO subagent_spawns (session_key, tool_key, ts, agent_type, type_key) VALUES (?, 'a', ?, 'Explore', ''), (?, 'b', ?, 'user', '')`, key, base, key, base)
-	exec(`INSERT INTO test_runs (ts, session_key, cmd_hash, exit_code) VALUES (?, ?, 'h', 1), (?, ?, 'h', 0)`, base+2000, key, base+400_000, key+"~1")
+	exec(`INSERT INTO test_runs (ts, session_key, cmd_hash, exit_code) VALUES (?, ?, 'ab12', 1), (?, ?, 'zz', 0)`, base+2000, key, base+400_000, key+"~1")
 	week := base + 5*86_400_000
 	exec(`INSERT INTO limit_samples (ts, session_key, five_hour_pct, five_hour_resets_at, seven_day_pct, seven_day_resets_at)
 		VALUES (?, ?, 12.5, ?, 40, ?), (?, 'c-other', 13, ?, 40.5, ?), (?, ?, 99, ?, 99, ?)`,
@@ -298,8 +299,12 @@ func TestLoad(t *testing.T) {
 	if s.SpawnsHooked == nil || *s.SpawnsHooked != 2 {
 		t.Errorf("spawns hooked = %v, want 2", deref32(s.SpawnsHooked))
 	}
-	if s.Tests == nil || *s.Tests != (sessrec.Tests{Runs: 2, Passed: 1, Failed: 1}) {
-		t.Errorf("tests = %+v, want 2 runs, 1 passed, 1 failed (the ~1 key joins)", s.Tests)
+	base := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC).UnixMilli() // as in loadFixtureDB
+	wantTests := sessrec.Tests{Runs: 2, Passed: 1, Failed: 1, List: []sessrec.TestRun{
+		{TS: base + 2000, Cmd: "ab12"}, {TS: base + 400_000, Cmd: "", Passed: true}, // "zz" is not a hash
+	}}
+	if s.Tests == nil || !reflect.DeepEqual(*s.Tests, wantTests) {
+		t.Errorf("tests = %+v, want %+v (the ~1 key joins)", s.Tests, wantTests)
 	}
 	if len(s.Meter) != 2 || !s.Meter[0].SameSession || s.Meter[1].SameSession || s.Meter[1].SevenDayPct == nil || *s.Meter[1].SevenDayPct != 40.5 {
 		t.Errorf("meter = %+v, want the two readings inside the session, the first its own", s.Meter)

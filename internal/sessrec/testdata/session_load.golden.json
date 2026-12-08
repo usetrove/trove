@@ -149,7 +149,19 @@
     "tests": {
       "runs": 2,
       "passed": 1,
-      "failed": 1
+      "failed": 1,
+      "list": [
+        {
+          "ts": 1796119202000,
+          "cmd": "ab12",
+          "passed": false
+        },
+        {
+          "ts": 1796119600000,
+          "cmd": "",
+          "passed": true
+        }
+      ]
     },
     "cache_hit_rate": 0.5354252272444279,
     "meter": [

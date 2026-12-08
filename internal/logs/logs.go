@@ -99,10 +99,17 @@ type ToolCall struct {
 	// never stored: ingest writes tool names, sizes and counts only.
 	// It is never marshalled.
 	Command string `json:"-"`
+	// Path is the file path an Edit, MultiEdit, Write or NotebookEdit call names (Claude Code only, at
+	// most MaxPathBytes). Like Command it is held in memory for one run, never stored or marshalled;
+	// internal/sessrec compares its hash to find a file edited again.
+	Path string `json:"-"`
 }
 
 // MaxCommandBytes bounds the command text a parser keeps per Bash call.
 const MaxCommandBytes = 16 << 10
+
+// MaxPathBytes bounds the file path a parser keeps per edit call.
+const MaxPathBytes = 4 << 10
 
 // Source finds and parses one agent's history.
 type Source interface {
