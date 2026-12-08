@@ -240,6 +240,7 @@ func TestNoCommandTextInTasks(t *testing.T) {
 		t.Fatalf("command text reached a task: %s", b)
 	}
 	v := sessrec.NewEventView(evs, matchGoTest)
+	//nolint:staticcheck // SA9005 is the point: a view has no exported fields, so it must marshal without its text.
 	if vb, _ := json.Marshal(v); strings.Contains(string(vb), canary) {
 		t.Errorf("view marshals its text: %s", vb)
 	}

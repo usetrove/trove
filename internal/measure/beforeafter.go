@@ -46,7 +46,7 @@ type BeforeAfter struct {
 // Before/after metric names.
 const (
 	BACostPerSession     = "cost_per_session"
-	BATokensPerRequest   = "tokens_sent_per_request"
+	BATokensPerRequest   = "tokens_sent_per_request" //nolint:gosec // a metric name, not a credential
 	BARequestsPerSession = "requests_per_session"
 	BAErrorsPerSession   = "tool_errors_per_session"
 )
@@ -189,7 +189,7 @@ func baSessionOf(ctx context.Context, db *store.DB, v UseValuer, key string, now
 
 // BeforeAfterText is how one before/after metric reads.
 func BeforeAfterText(m SettingsMetric, costMetric string) string {
-	name := map[string]string{
+	name := map[string]string{ //nolint:gosec // G101: metric labels with "Tokens" in them, not credentials
 		BACostPerSession:     "Cost per session",
 		BATokensPerRequest:   "Tokens sent per request",
 		BARequestsPerSession: "Requests per session",
@@ -204,10 +204,10 @@ func BeforeAfterText(m SettingsMetric, costMetric string) string {
 		}
 		return fmt.Sprintf("%.0f", x)
 	}
-	clear := "within chance"
+	chance := "within chance"
 	if m.Clear {
-		clear = "beyond chance at 95%"
+		chance = "beyond chance at 95%"
 	}
 	return fmt.Sprintf("%s: %s before, %s after (%+.0f%%, %s; %d and %d sessions, %s)",
-		name, val(m.Before), val(m.After), m.Percent, clear, m.NBefore, m.NAfter, m.Label)
+		name, val(m.Before), val(m.After), m.Percent, chance, m.NBefore, m.NAfter, m.Label)
 }

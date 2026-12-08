@@ -265,17 +265,6 @@ func hookRow(t *testing.T, sum ReplaySummary, name string) ReplayHook {
 	return ReplayHook{}
 }
 
-func guardRow(t *testing.T, sum ReplaySummary, name string) ReplayGuard {
-	t.Helper()
-	for _, g := range sum.Guards {
-		if g.Name == name {
-			return g
-		}
-	}
-	t.Fatalf("no guard row for %s", name)
-	return ReplayGuard{}
-}
-
 func TestReplayHooksAndGuards(t *testing.T) {
 	logs := t.TempDir()
 	_, fileText := writeHookFixtureLog(t, logs, "hooks.jsonl")
