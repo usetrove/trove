@@ -262,8 +262,10 @@ func loadFixtureDB(t *testing.T) *store.DB {
 		key, logs.Hash("cc-agent", "agent-x"), base, key, logs.Hash("cc-agent", "agent-gone"), base)
 	exec(`INSERT INTO subagent_spawns (session_key, tool_key, ts, agent_type, type_key) VALUES (?, 'a', ?, 'Explore', ''), (?, 'b', ?, 'user', '')`, key, base, key, base)
 	exec(`INSERT INTO test_runs (ts, session_key, cmd_hash, exit_code) VALUES (?, ?, 'h', 1), (?, ?, 'h', 0)`, base+2000, key, base+400_000, key+"~1")
-	exec(`INSERT INTO limit_samples (ts, session_key, five_hour_pct, five_hour_resets_at) VALUES (?, ?, 12.5, ?), (?, 'c-other', 13, ?), (?, ?, 99, ?)`,
-		base+1000, key, base+3_600_000, base+5000, base+3_600_000, base-86_400_000, key, base)
+	week := base + 5*86_400_000
+	exec(`INSERT INTO limit_samples (ts, session_key, five_hour_pct, five_hour_resets_at, seven_day_pct, seven_day_resets_at)
+		VALUES (?, ?, 12.5, ?, 40, ?), (?, 'c-other', 13, ?, 40.5, ?), (?, ?, 99, ?, 99, ?)`,
+		base+1000, key, base+3_600_000, week, base+5000, base+3_600_000, week, base-86_400_000, key, base, base)
 	return db
 }
 
@@ -299,7 +301,7 @@ func TestLoad(t *testing.T) {
 	if s.Tests == nil || *s.Tests != (sessrec.Tests{Runs: 2, Passed: 1, Failed: 1}) {
 		t.Errorf("tests = %+v, want 2 runs, 1 passed, 1 failed (the ~1 key joins)", s.Tests)
 	}
-	if len(s.Meter) != 2 || !s.Meter[0].SameSession || s.Meter[1].SameSession || s.Meter[0].SevenDayPct != nil {
+	if len(s.Meter) != 2 || !s.Meter[0].SameSession || s.Meter[1].SameSession || s.Meter[1].SevenDayPct == nil || *s.Meter[1].SevenDayPct != 40.5 {
 		t.Errorf("meter = %+v, want the two readings inside the session, the first its own", s.Meter)
 	}
 	if s.CacheHitRate == nil || *s.CacheHitRate != *fromEvents.CacheHitRate {
@@ -320,13 +322,33 @@ func mustLoad(t *testing.T, db *store.DB, w sessrec.Window) []sessrec.Session {
 	return out
 }
 
+// TestGolden pins the record FromEvents builds from history alone; the hook, test and meter fields
+// stay empty there because only Load can read them.
 func TestGolden(t *testing.T) {
-	got, err := json.MarshalIndent(sessrec.FromEvents(fixture(t), sessrec.ClaudeCode), "", "  ")
+	checkGolden(t, "testdata/session.golden.json", sessrec.FromEvents(fixture(t), sessrec.ClaudeCode))
+}
+
+// TestLoadGolden pins the full record Load builds from a scanned database plus hook, test and
+// status line rows, so every session field is populated. result_hash is empty: the database keeps none.
+func TestLoadGolden(t *testing.T) {
+	ss := mustLoad(t, loadFixtureDB(t), wholeFixture)
+	s := oneSession(t, ss)
+	if s.SpawnsHooked == nil || s.Tests == nil || len(s.Meter) == 0 {
+		t.Fatal("fixture check: the loaded record should have every session field populated")
+	}
+	got := checkGolden(t, "testdata/session_load.golden.json", ss)
+	if strings.Contains(string(got), canary) {
+		t.Fatal("loaded golden record contains message or tool text")
+	}
+}
+
+func checkGolden(t *testing.T, golden string, v any) []byte {
+	t.Helper()
+	got, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
 	got = append(got, '\n')
-	golden := "testdata/session.golden.json"
 	if *update {
 		if err := os.WriteFile(golden, got, 0o644); err != nil {
 			t.Fatal(err)
@@ -337,8 +359,9 @@ func TestGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got, want) {
-		t.Errorf("golden mismatch (run with -update to refresh)\n got: %s", got)
+		t.Errorf("%s mismatch (run with -update to refresh)\n got: %s", golden, got)
 	}
+	return got
 }
 
 func ptr(v int64) *int64 { return &v }
