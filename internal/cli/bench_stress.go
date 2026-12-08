@@ -72,7 +72,7 @@ func newStress(a *App) *cobra.Command {
 	f.StringSliceVar(&layers, "layers", nil, "run only these layers: realism, fuzz, invariants, load, faults (default all)")
 	f.DurationVar(&soak, "soak", 0, "soak duration for the load layer (0 uses the mode default: 5s smoke, 15m full)")
 	f.IntVar(&sample, "samples", 0, "realism sessions to sample (0 uses the mode default)")
-	f.StringVar(&replay, "replay-dir", "", "folder of Claude Code session logs to replay (not implemented in this build; reported as skipped)")
+	f.StringVar(&replay, "replay-dir", "", "folder of Claude Code session logs (JSONL) to replay in the realism layer: read-only, reports aggregates only, all figures estimated")
 	f.StringVar(&outDir, "out", "", "write stress.json and stress.md into this folder")
 	f.BoolVar(&strict, "strict", false, "also fail when any check was skipped (CI uses this)")
 	return c
