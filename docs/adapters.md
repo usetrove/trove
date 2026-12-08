@@ -88,6 +88,9 @@ spool counts. It keeps the session journal as storage for the engine's read ledg
 **Plugins** (`trove engine serve`, `internal/adapter/plugin`). For harness plugins that are not written in Go. The
 plugin starts one long-lived child process and speaks JSON lines over stdin and stdout.
 
+What each agent's history and hooks let Trove see, as one record per session and per turn in the same shape for
+every agent, is in [session-record.md](session-record.md).
+
 ### Plugin protocol
 
 One JSON object per line in each direction, replies in order. This is protocol version 1.
