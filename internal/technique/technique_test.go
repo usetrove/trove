@@ -2,6 +2,7 @@ package technique
 
 import (
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -437,5 +438,168 @@ func TestSharedOverheadIsDeclaredAlikeByEverySharer(t *testing.T) {
 	want := []string{"hook_output_dedup", "hook_output_preview", "hook_read_outline", "output_trimmer"}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Errorf("%s is shared by %v, want %v", SharedMCPToolDefs, names, want)
+	}
+}
+
+// W8 (ccusage) reads usage logs after a session ends; nothing of it reaches the agent, so it has no apply method and
+// no checkpoint. Every other entry says how and when it acts.
+var actsOnNothing = map[string]string{"W8": "reads logs after the session; applies nothing"}
+
+func TestEveryEntryDeclaresHowAndWhenItActs(t *testing.T) {
+	validApply := map[ApplyMethod]bool{ApplyHook: true, ApplySetting: true, ApplySubagentFile: true, ApplyContextText: true, ApplyWrappedTool: true, ApplyGateway: true}
+	validCP := map[Checkpoint]bool{CheckpointSessionStart: true, CheckpointPromptSubmit: true, CheckpointPreCompaction: true,
+		CheckpointSubagentSpawn: true, CheckpointToolCall: true, CheckpointModelSwitch: true}
+	for _, x := range registry {
+		if _, exempt := actsOnNothing[x.ID]; exempt {
+			if len(x.Apply) > 0 || len(x.Checkpoints) > 0 {
+				t.Errorf("%s is listed as acting on nothing but declares %v at %v", x.ID, x.Apply, x.Checkpoints)
+			}
+			continue
+		}
+		if len(x.Apply) == 0 {
+			t.Errorf("%s: no apply method", x.ID)
+		}
+		if len(x.Checkpoints) == 0 {
+			t.Errorf("%s: no checkpoint", x.ID)
+		}
+		seenA, seenC := map[ApplyMethod]bool{}, map[Checkpoint]bool{}
+		for _, a := range x.Apply {
+			if !validApply[a] || seenA[a] {
+				t.Errorf("%s: apply method %q is unknown or repeated", x.ID, a)
+			}
+			seenA[a] = true
+		}
+		for _, c := range x.Checkpoints {
+			if !validCP[c] || seenC[c] {
+				t.Errorf("%s: checkpoint %q is unknown or repeated", x.ID, c)
+			}
+			seenC[c] = true
+		}
+		// The apply methods agree with the facts the entry already records.
+		if x.Gateway && !seenA[ApplyGateway] {
+			t.Errorf("%s: needs the gateway but does not apply through it", x.ID)
+		}
+		if len(x.HookNeeds) > 0 && !seenA[ApplyHook] {
+			t.Errorf("%s: needs hook capabilities but does not apply through a hook", x.ID)
+		}
+		if x.Route == RouteWrap && !seenA[ApplyWrappedTool] {
+			t.Errorf("%s: a wrapped tool that does not apply as one", x.ID)
+		}
+		// A tool rewrite happens at a tool call; init derives it from HookNeeds.
+		if len(x.HookNeeds) > 0 && !seenC[CheckpointToolCall] {
+			t.Errorf("%s: needs %v but has no tool_call checkpoint", x.ID, x.HookNeeds)
+		}
+		seenG := map[string]bool{}
+		for _, g := range x.Guardrails {
+			if g == "" || seenG[g] {
+				t.Errorf("%s: guardrail %q is empty or repeated", x.ID, g)
+			}
+			seenG[g] = true
+		}
+	}
+}
+
+var versionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+
+func TestAgentSupportIsWellFormed(t *testing.T) {
+	validAgent := map[string]bool{AgentClaudeCode: true, AgentCodex: true, AgentCursor: true, AgentGemini: true, AgentOpenCode: true}
+	validStatus := map[SupportStatus]bool{SupportTested: true, SupportDocumented: true, SupportNone: true}
+	for _, x := range registry {
+		if !x.Status.Selectable() && len(x.Agents) > 0 {
+			t.Errorf("%s is %s, so nothing runs it on any agent, but it lists %v", x.ID, x.Status, x.Agents)
+		}
+		if x.Status.Selectable() && len(x.Agents) == 0 {
+			t.Errorf("%s can be turned on but names no agent", x.ID)
+		}
+		for _, a := range x.Agents {
+			if !validAgent[a.Agent] || !validStatus[a.Status] {
+				t.Errorf("%s: agent %q or status %q is unknown", x.ID, a.Agent, a.Status)
+			}
+			for _, v := range []string{a.MinVersion, a.MaxVersion} {
+				if v != "" && !versionRE.MatchString(v) {
+					t.Errorf("%s: %s version %q is not x.y.z", x.ID, a.Agent, v)
+				}
+			}
+			// A test names the version it ran.
+			if a.Status == SupportTested && (a.MinVersion == "" || a.MaxVersion == "") {
+				t.Errorf("%s: tested on %s without the version that was run", x.ID, a.Agent)
+			}
+		}
+	}
+}
+
+// Only Claude Code 2.1.319 has a recorded run (launch-3), and only the techniques launch-3 had on are tested.
+func TestOnlyWhatLaunch3RanIsTested(t *testing.T) {
+	want := map[string]bool{"B1": true, "B2": true, "B3": true, "B6": true, "B7": true, "B8": true, "B15": true,
+		"B17": true, "B18": true, "B20": true, "C8": true}
+	for _, x := range registry {
+		got := false
+		for _, a := range x.Agents {
+			if a.Status != SupportTested {
+				continue
+			}
+			got = true
+			if a.Agent != AgentClaudeCode || a.MinVersion != "2.1.319" || a.MaxVersion != "2.1.319" {
+				t.Errorf("%s: tested on %+v; the only recorded run is Claude Code 2.1.319", x.ID, a)
+			}
+		}
+		if got != want[x.ID] {
+			t.Errorf("%s: tested = %v, want %v", x.ID, got, want[x.ID])
+		}
+	}
+}
+
+// RTK, ZTK and hook_quiet_commands all rewrite the Bash command to shorten its output, so only one may own a Bash
+// call: no two of them can be on together (plan 9.1).
+func TestOnlyOneTechniqueOwnsTheBashOutputSlot(t *testing.T) {
+	ctx := Context{Login: LoginSubscription, HookCaps: []string{"Bash:input"}}
+	r := Check([]string{"rtk", "ztk", "hook_quiet_commands"}, ctx)
+	for _, p := range [][2]string{{"W1", "W10"}, {"W1", "B15"}, {"B15", "W10"}} {
+		if !hasConflict(r, p[0], p[1]) {
+			t.Errorf("%s and %s must not be on together: %v", p[0], p[1], r.Reasons())
+		}
+	}
+	for _, n := range []string{"rtk", "ztk"} {
+		if got := CanAdd([]string{"hook_quiet_commands"}, n, ctx); got.OK() {
+			t.Errorf("adding %s beside hook_quiet_commands was allowed", n)
+		}
+	}
+}
+
+func TestAgentsTextShowsVersionsAndStatus(t *testing.T) {
+	x := Technique{Agents: []AgentSupport{claudeTested, openCodeRequest, {Agent: AgentCursor, MaxVersion: "1.2.3", Status: SupportNone},
+		{Agent: AgentGemini, MinVersion: "1.0.0", MaxVersion: "2.0.0", Status: SupportDocumented}}}
+	want := "claude_code 2.1.319: tested; opencode 2.0.0+: documented; cursor ≤1.2.3: none; gemini 1.0.0–2.0.0: documented"
+	if got := x.AgentsText(); got != want {
+		t.Errorf("AgentsText = %q, want %q", got, want)
+	}
+	if got := (Technique{}).AgentsText(); got != "—" {
+		t.Errorf("no agents: %q", got)
+	}
+	if got := (Technique{Apply: []ApplyMethod{ApplyHook, ApplyGateway}}).ApplyText(); got != "`hook`, `gateway`" {
+		t.Errorf("ApplyText = %q", got)
+	}
+}
+
+func TestPriorOfLooksUpEveryNameOfTheTechnique(t *testing.T) {
+	saved := priorLookup
+	defer func() { priorLookup = saved }()
+	priorLookup = nil
+	if _, ok := PriorOf("noise_normalizer"); ok {
+		t.Error("a prior was found with no priors loaded")
+	}
+	priorLookup = func(name string) (BenchPrior, bool) {
+		if name == "model_default" {
+			return BenchPrior{CostChange: -0.1, Pairs: 30, Source: "bench:x"}, true
+		}
+		return BenchPrior{}, false
+	}
+	for _, n := range []string{"B10", "b10", "mcp_prune", "model_default"} {
+		if p, ok := PriorOf(n); !ok || p.Pairs != 30 {
+			t.Errorf("PriorOf(%q) = %+v, %v; want B10's prior, found under model_default", n, p, ok)
+		}
+	}
+	if _, ok := PriorOf("noise_normalizer"); ok {
+		t.Error("noise_normalizer has no prior")
 	}
 }

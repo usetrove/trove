@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/usetrove/trove/internal/technique"
 )
 
 //go:embed priors.toml
@@ -97,6 +99,19 @@ func DefaultPriors() Priors {
 		return Priors{} // an unreadable embedded file means no prior, never a wrong one
 	}
 	return p
+}
+
+// init hands the shipped priors to technique.PriorOf, so the technique registry declares a prior by name without a
+// copy. The conversion to technique.BenchPrior compiles only while the two structs have the same fields.
+func init() {
+	p := DefaultPriors()
+	technique.SetPriorLookup(func(name string) (technique.BenchPrior, bool) {
+		x, ok := p.Optimizers[name]
+		if !ok {
+			return technique.BenchPrior{}, false
+		}
+		return technique.BenchPrior(x), true
+	})
 }
 
 // sd is the prior's standard deviation for the effect on one user: the

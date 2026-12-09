@@ -226,6 +226,188 @@ type Technique struct {
 	Licence   string   `json:"licence"`
 	Source    string   `json:"source,omitempty"`
 	Note      string   `json:"note,omitempty"`
+	// Agents says, per agent, what is known about the technique there: tested where
+	// docs/supported-agents.md records a real run with it on, documented where it was built from the agent's
+	// documentation and not yet run, none where the agent's adapter cannot express it. Empty for a technique
+	// nothing runs yet (a candidate, a tool studied for ideas, an excluded one).
+	Agents []AgentSupport `json:"agents,omitempty"`
+	// Apply is how the technique reaches the agent.
+	Apply []ApplyMethod `json:"apply"`
+	// Checkpoints are the moments in a session at which it acts. A hook technique's follow from the agent events
+	// its handlers run on (internal/hooks.HandlersOf and the plugin's hooks.json); a test checks them.
+	Checkpoints []Checkpoint `json:"checkpoints"`
+	// Guardrails names the rules in guardrail_events (internal/measure) that can roll it back.
+	Guardrails []string `json:"guardrails,omitempty"`
+}
+
+// The agents a technique can declare support for: the ones `trove hook --agent` serves, and OpenCode's plugin.
+const (
+	AgentClaudeCode = "claude_code"
+	AgentCodex      = "codex"
+	AgentCursor     = "cursor"
+	AgentGemini     = "gemini"
+	AgentOpenCode   = "opencode"
+)
+
+// SupportStatus is what is known about a technique on one agent.
+type SupportStatus string
+
+// The support statuses.
+const (
+	SupportTested     SupportStatus = "tested"     // docs/supported-agents.md records a real run with it on
+	SupportDocumented SupportStatus = "documented" // built from the agent's documentation; not run on it yet
+	SupportNone       SupportStatus = "none"       // the agent's adapter cannot express it
+)
+
+// AgentSupport is a technique's status on one agent, for the versions from MinVersion to MaxVersion (both
+// inclusive; empty means unbounded on that side).
+type AgentSupport struct {
+	Agent      string        `json:"agent"`
+	MinVersion string        `json:"min_version,omitempty"`
+	MaxVersion string        `json:"max_version,omitempty"`
+	Status     SupportStatus `json:"status"`
+}
+
+// ApplyMethod is how a technique reaches the agent.
+type ApplyMethod string
+
+// The apply methods.
+const (
+	ApplyHook         ApplyMethod = "hook"          // a hook handler around a tool call or a session event
+	ApplySetting      ApplyMethod = "setting"       // a setting, variable or registration in the agent's own config
+	ApplySubagentFile ApplyMethod = "subagent_file" // a subagent or skill definition file
+	ApplyContextText  ApplyMethod = "context_text"  // text in the agent's context: CLAUDE.md, rules, a skill
+	ApplyWrappedTool  ApplyMethod = "wrapped_tool"  // another project's tool, through `trove external`
+	ApplyGateway      ApplyMethod = "gateway"       // the API request, through a proxy at the agent's endpoint
+)
+
+// Checkpoint is a moment in a session at which a technique acts.
+type Checkpoint string
+
+// The checkpoints. CheckpointModelSwitch is one more than the five the plan names: hook_model_switch acts on
+// Claude Code's PreModelSwitch, which is none of the others.
+const (
+	CheckpointSessionStart  Checkpoint = "session_start"
+	CheckpointPromptSubmit  Checkpoint = "prompt_submit"
+	CheckpointPreCompaction Checkpoint = "pre_compaction"
+	CheckpointSubagentSpawn Checkpoint = "subagent_spawn"
+	CheckpointToolCall      Checkpoint = "tool_call"
+	CheckpointModelSwitch   Checkpoint = "model_switch"
+)
+
+// CheckpointOfHookEvent returns the checkpoint a Claude Code hook event is, or false for an event at which nothing
+// can be changed (SessionEnd, PostModelSwitch, SubagentStop).
+func CheckpointOfHookEvent(event string) (Checkpoint, bool) {
+	switch event {
+	case "SessionStart":
+		return CheckpointSessionStart, true
+	case "UserPromptSubmit":
+		return CheckpointPromptSubmit, true
+	case "PreCompact":
+		return CheckpointPreCompaction, true
+	case "SubagentStart":
+		return CheckpointSubagentSpawn, true
+	case "PreToolUse", "PostToolUse", "PostToolUseFailure":
+		return CheckpointToolCall, true
+	case "PreModelSwitch":
+		return CheckpointModelSwitch, true
+	}
+	return "", false
+}
+
+// hookNeedCheckpoint is the checkpoint every hook capability need implies: rewriting a tool's input or output
+// happens at PreToolUse or PostToolUse.
+const hookNeedCheckpoint = CheckpointToolCall
+
+// BenchPrior is a technique's benchmark-lab prior as priors.toml records it. It has internal/experiment.Prior's
+// fields, which experiment converts to this type, so the two cannot drift apart without a compile error.
+type BenchPrior struct {
+	CostChange   float64
+	CostCILow    float64
+	CostCIHigh   float64
+	SuccessDiff  float64
+	SuccessCILow float64
+	Pairs        int
+	Source       string
+}
+
+// priorLookup finds a prior by optimizer name. internal/experiment owns priors.toml and sets it when it loads; this
+// package cannot import that one, which depends on it through optimize and measure.
+var priorLookup func(name string) (BenchPrior, bool)
+
+// SetPriorLookup is how internal/experiment hands its shipped priors to PriorOf. Call it only from an init.
+func SetPriorLookup(f func(name string) (BenchPrior, bool)) { priorLookup = f }
+
+// PriorOf returns the benchmark prior of the technique called name (an ID or any of its names), looked up in the
+// shipped priors under each of its names, or false when it has none or the priors are not loaded. The registry
+// declares a prior this way, by name, and keeps no copy of it.
+func PriorOf(name string) (BenchPrior, bool) {
+	if priorLookup == nil {
+		return BenchPrior{}, false
+	}
+	t, ok := Get(name)
+	if !ok {
+		return priorLookup(name)
+	}
+	for _, n := range t.Names {
+		if p, ok := priorLookup(n); ok {
+			return p, true
+		}
+	}
+	return BenchPrior{}, false
+}
+
+// AgentsText is the Agents column of docs/techniques.md.
+func (t Technique) AgentsText() string {
+	if len(t.Agents) == 0 {
+		return "—"
+	}
+	parts := make([]string, 0, len(t.Agents))
+	for _, a := range t.Agents {
+		s := a.Agent
+		switch {
+		case a.MinVersion != "" && a.MinVersion == a.MaxVersion:
+			s += " " + a.MinVersion
+		case a.MinVersion != "" && a.MaxVersion != "":
+			s += " " + a.MinVersion + "–" + a.MaxVersion
+		case a.MinVersion != "":
+			s += " " + a.MinVersion + "+"
+		case a.MaxVersion != "":
+			s += " ≤" + a.MaxVersion
+		}
+		parts = append(parts, s+": "+string(a.Status))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// ApplyText is the Apply column of docs/techniques.md.
+func (t Technique) ApplyText() string { return joinOrDash(t.Apply) }
+
+// CheckpointsText is the Checkpoint column of docs/techniques.md.
+func (t Technique) CheckpointsText() string { return joinOrDash(t.Checkpoints) }
+
+// GuardrailsText is the Guardrails column of docs/techniques.md.
+func (t Technique) GuardrailsText() string { return joinOrDash(t.Guardrails) }
+
+func joinOrDash[S ~string](xs []S) string {
+	if len(xs) == 0 {
+		return "—"
+	}
+	parts := make([]string, len(xs))
+	for i, x := range xs {
+		parts[i] = "`" + string(x) + "`"
+	}
+	return strings.Join(parts, ", ")
+}
+
+// hasCheckpoint reports whether the technique declares c.
+func (t Technique) hasCheckpoint(c Checkpoint) bool {
+	for _, x := range t.Checkpoints {
+		if x == c {
+			return true
+		}
+	}
+	return false
 }
 
 // Has reports whether the technique goes by name (an ID or one of its Names).
