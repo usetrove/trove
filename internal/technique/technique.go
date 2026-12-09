@@ -207,9 +207,13 @@ type Technique struct {
 	// NoSavingEstimate is true when the technique's shadow mode counts what it would have done but
 	// cannot say how many tokens that would have saved (how much a flag or a hint removes depends on
 	// the command). Such a technique has no evidence a saving threshold can be judged against.
-	NoSavingEstimate bool     `json:"no_saving_estimate,omitempty"`
-	UseNetted        bool     `json:"overhead_netted_in_estimate,omitempty"`
-	Requires         []string `json:"requires,omitempty"`
+	NoSavingEstimate bool `json:"no_saving_estimate,omitempty"`
+	UseNetted        bool `json:"overhead_netted_in_estimate,omitempty"`
+	// OverheadShared names what Overhead pays for when other techniques rely on the same thing (the Trove MCP
+	// server's tool definitions). Each technique still declares the cost in full, as if it were the only one on;
+	// a session that runs several of them pays it once.
+	OverheadShared string   `json:"overhead_shared_as,omitempty"`
+	Requires       []string `json:"requires,omitempty"`
 	// HookNeeds lists the hook capabilities the technique relies on when it runs in the plugin's
 	// hooks, as "Tool:kind" with kind input or output (for example "Bash:output"). They are required
 	// only when it does not run through the gateway: a technique with a request layer is satisfied
@@ -542,6 +546,9 @@ type Overhead struct {
 	PerSession int64 // tokens every session that runs it pays
 	PerUse     int64 // tokens each time it acts
 	Netted     bool  // its own estimate already subtracts PerUse
+	// Shared names what PerSession pays for when other techniques rely on it too ("" when it is the technique's
+	// own). A session that runs several techniques with the same Shared pays PerSession once.
+	Shared string
 }
 
 // OverheadOf returns the declared overhead of the named technique. ok is false when the name is unknown
@@ -561,5 +568,6 @@ func OverheadOf(name string) (o Overhead, ok bool) {
 		o.PerUse = int64(*t.UseOverhead)
 	}
 	o.Netted = t.UseNetted
+	o.Shared = t.OverheadShared
 	return o, true
 }

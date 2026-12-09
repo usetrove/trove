@@ -2,6 +2,7 @@ package technique
 
 import (
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -352,6 +353,9 @@ func TestOverheadOfReadsTheRegistry(t *testing.T) {
 	if o, ok := OverheadOf("output_trimmer"); !ok || o.PerSession != trimmerToolDefTokens || o.PerUse != 0 || !o.Netted {
 		t.Errorf("output_trimmer: %+v %v", o, ok)
 	}
+	if o, _ := OverheadOf("hook_repeat_read"); o.Shared != "" {
+		t.Errorf("hook_repeat_read's denial is its own, not shared: %+v", o)
+	}
 	// A technique that adds text without declaring numbers must still be refused by the Auto check.
 	if autoProblem(Technique{AddsText: true, Auto: true, Status: StatusBuilt, Effect: tierLossless, Tier: T1}) == "" {
 		t.Error("an undeclared text adder must not pass the Auto check")
@@ -403,5 +407,35 @@ func TestClassOfKnowsRoutingNamesInsideAConfigEntry(t *testing.T) {
 	}
 	if _, _, ok := ClassOf("nope"); ok {
 		t.Error("unknown name reported as known")
+	}
+}
+
+// The techniques that share the MCP server's tool definitions each declare the same per-session cost, so a session
+// that runs any of them pays one known figure; a key used by a single technique shares nothing.
+func TestSharedOverheadIsDeclaredAlikeByEverySharer(t *testing.T) {
+	by := map[string][]Technique{}
+	for _, x := range All() {
+		if x.OverheadShared != "" {
+			by[x.OverheadShared] = append(by[x.OverheadShared], x)
+		}
+	}
+	for key, xs := range by {
+		if len(xs) < 2 {
+			t.Errorf("%s: only %s uses it; a cost nobody else pays is not shared", key, xs[0].ID)
+		}
+		for _, x := range xs {
+			if x.Overhead == nil || *x.Overhead != *xs[0].Overhead || *x.Overhead == 0 {
+				t.Errorf("%s: %s declares %v, %s declares %v", key, x.ID, x.Overhead, xs[0].ID, xs[0].Overhead)
+			}
+		}
+	}
+	var names []string
+	for _, x := range by[SharedMCPToolDefs] {
+		names = append(names, x.Names...)
+	}
+	sort.Strings(names)
+	want := []string{"hook_output_dedup", "hook_output_preview", "hook_read_outline", "output_trimmer"}
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Errorf("%s is shared by %v, want %v", SharedMCPToolDefs, names, want)
 	}
 }

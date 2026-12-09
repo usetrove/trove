@@ -129,6 +129,9 @@ type replaySession struct {
 	signals sessionSignals
 	tasks   []taskSpan
 	items   map[string][]itemTask
+	// shared holds, per shared overhead (technique.Overhead.Shared), the tokens it costs each task when any item
+	// that relies on it is on. Those items' own entries in items leave it out.
+	shared map[string][]itemTask
 }
 
 // itemTask is what one item saved and paid in one task, as cache writes and reads by model (estimated).

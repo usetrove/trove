@@ -13,6 +13,7 @@ import (
 
 	"github.com/usetrove/trove/internal/config"
 	"github.com/usetrove/trove/internal/measure/limitfit"
+	"github.com/usetrove/trove/internal/technique"
 )
 
 func TestPolicyRulesCoverEveryItem(t *testing.T) {
@@ -367,6 +368,10 @@ func TestReplayPoliciesOnLogs(t *testing.T) {
 	if !strings.Contains(string(js), `"label":"estimated"`) {
 		t.Fatal("the report is not labeled estimated")
 	}
+	// The shared tool definitions are charged once per session here, so the hook replay's per-hook line is left out.
+	if !strings.Contains(text, "charged once per session") || strings.Contains(text, limitToolDefsPerHook) {
+		t.Fatalf("the limits do not say how the shared tool definitions are charged:\n%s", text)
+	}
 	if after := snapshotDir(t, dir); after != before {
 		t.Fatal("the replay changed the logs")
 	}
@@ -408,4 +413,76 @@ func snapshotDir(t *testing.T, dir string) string {
 		fmt.Fprintf(&b, "%s %d %s\n", e.Name(), len(data), shortHash(string(data)))
 	}
 	return b.String()
+}
+
+// The replay keeps the shared tool definitions apart: the four hooks that rely on them carry none of their cost in
+// their own per-task entries, and each session holds the cost once, equal to the hook replay's standalone charge.
+func TestReplayKeepsTheSharedToolDefinitionsApart(t *testing.T) {
+	dir := t.TempDir()
+	writePolicyLogs(t, dir)
+	sum, err := replayLogs(dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sharers := []string{config.OptimizerOutputTrimmer, config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline, config.OptimizerHookOutputPreview}
+	for _, s := range sum.sessions {
+		cost := -itemNet(s.shared[technique.SharedMCPToolDefs])
+		if cost <= 0 || len(s.shared) != 1 {
+			t.Fatalf("session %d: shared costs %v", s.index, s.shared)
+		}
+		for _, it := range sharers {
+			for _, x := range s.items[it] {
+				if tokTotal(x.overhead) != 0 {
+					t.Fatalf("session %d: %s carries %d overhead tokens of its own; its only overhead is the shared definitions", s.index, it, tokTotal(x.overhead))
+				}
+			}
+		}
+	}
+}
+
+// sharedSession is handSession with the preview's saving given per task and the shared tool definitions costing
+// cost tokens in each task.
+func sharedSession(index, start int, saved, cost []int64) replaySession {
+	light := sessionSignals{calls: 20}
+	closed := make([]bool, len(saved))
+	for k := range closed {
+		closed[k] = true
+	}
+	s := handSession(index, "r", start, light, closed, nil, nil)
+	s.shared = map[string][]itemTask{}
+	for k := range saved {
+		s.items[config.OptimizerHookOutputPreview][k] = itemTask{saved: reads(saved[k]), overhead: tokTable{}}
+		s.shared[technique.SharedMCPToolDefs] = append(s.shared[technique.SharedMCPToolDefs], itemTask{saved: tokTable{}, overhead: reads(cost[k])})
+	}
+	return s
+}
+
+// Worked by hand. S1 is the repo's first session, so switching has everything on; S2 reads S1 (no large results),
+// so switching turns the output items and the outline off, and with them every hook that needs the definitions.
+//
+//	always_on  S1 saved 1000, the definitions once: 300 (not four times 300); S2 saved 100, overhead 300.
+//	           saved 1100, overhead 600, net 500.
+//	switching  S1 as always-on; S2 nothing on that needs the definitions, so nothing paid. saved 1000, overhead
+//	           300, net 700.
+//	hindsight  S1: the preview saves 1000 > 300, so it stays on. S2: the preview's 100 does not cover 300, so the
+//	           group is off. saved 1000, overhead 300, net 700.
+func TestSharedOverheadIsPaidOncePerSession(t *testing.T) {
+	ss := []replaySession{sharedSession(0, 1, []int64{1000}, []int64{300}), sharedSession(1, 2, []int64{100}, []int64{300})}
+	r := comparePolicies(ss, policyRules, nil, time.Now())
+	want := [][3]int64{{1100, 600, 500}, {1000, 300, 700}, {1000, 300, 700}}
+	for i, p := range r.Policies {
+		if got := [3]int64{p.SavedTokens, p.OverheadTokens, p.NetTokens}; got != want[i] {
+			t.Errorf("%s: saved, overhead, net = %v, want %v", p.Name, got, want[i])
+		}
+	}
+	// Hindsight's S2: the preview's own net is positive, but the group is off because together it cannot pay.
+	var off int
+	for _, o := range r.Policies[2].Off {
+		if o.Item == config.OptimizerHookOutputPreview {
+			off = o.SessionsOff
+		}
+	}
+	if off != 1 {
+		t.Errorf("hindsight has the preview off in %d sessions, want 1", off)
+	}
 }

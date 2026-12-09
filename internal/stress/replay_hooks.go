@@ -18,6 +18,10 @@ import (
 // session's turns through the rebuild guards, and each use valued over the rest of its session. Same privacy rules
 // as replay.go: in memory only, aggregates out, per-session results by index.
 
+// limitToolDefsPerHook is the hook replay's limit on the shared tool definitions. The policy replay charges them
+// once per session instead, so it leaves this line out.
+const limitToolDefsPerHook = "Trove's MCP tool definitions are charged in full to each hook that needs them, as if it were the only one on, so these per-hook figures do not add up."
+
 // unsizedHooks act without an estimate of what they keep out: a hint, a quieter command.
 var unsizedHooks = map[string]bool{config.OptimizerHookLargeOutput: true, config.OptimizerHookQuietCommands: true}
 
@@ -71,6 +75,13 @@ func overhead(name string) (perSession, perUse int64) {
 	return o.PerSession, o.PerUse
 }
 
+// sharedKey names what a technique's per-session overhead pays for when other techniques rely on it too ("" when
+// it is the technique's own).
+func sharedKey(name string) string {
+	o, _ := technique.OverheadOf(name)
+	return o.Shared
+}
+
 // session replays one session's tool calls and turns. tasks are its tasks in time order (at least one).
 func (h *hookReplay) session(index int, lg replayLog, tasks []taskSpan) {
 	if len(tasks) == 0 {
@@ -96,7 +107,8 @@ func (h *hookReplay) session(index int, lg replayLog, tasks []taskSpan) {
 	}
 	sort.SliceStable(reqs, func(i, j int) bool { return reqs[i].At.Before(reqs[j].At) })
 	rs := replaySession{index: index, requests: len(reqs), hooks: map[string]replayHookSession{}, guards: map[string]replayGuardSession{},
-		start: lg.start, signals: readSignals(lg.calls, policyRules.Thresholds), tasks: tasks, items: map[string][]itemTask{}}
+		start: lg.start, signals: readSignals(lg.calls, policyRules.Thresholds), tasks: tasks, items: map[string][]itemTask{},
+		shared: map[string][]itemTask{}}
 	if lg.cwd != "" {
 		rs.repo = features.RepoKey(lg.cwd, h.salt)
 	}
@@ -116,9 +128,19 @@ func (h *hookReplay) session(index int, lg replayLog, tasks []taskSpan) {
 		}
 		var hs replayHookSession
 		perTask := newTaskLedgers(reqs, len(tasks))
-		if perSession > 0 {
+		// The hook's own figure charges a shared cost in full, as if it were the only one on. The policy replay
+		// pays a shared cost once per session, so its per-task copy is kept apart from the hook's own ledgers.
+		key := sharedKey(name)
+		if perSession > 0 && (key == "" || rs.shared[key] == nil) {
+			fixed := perTask
+			if key != "" {
+				fixed = newTaskLedgers(reqs, len(tasks))
+			}
 			for k := range tasks {
-				perTask.cost[k].FixedRange(reqFrom[k], reqFrom[k+1], perSession)
+				fixed.cost[k].FixedRange(reqFrom[k], reqFrom[k+1], perSession)
+			}
+			if key != "" {
+				rs.shared[key] = fixed.tokens()
 			}
 		}
 		for _, c := range lg.calls {
@@ -244,7 +266,8 @@ func (h *hookReplay) finish(out *ReplaySummary) {
 		"Behaviour change is not seen: the later turns are the ones the agent took without the hook. A denied read, a hint or a quieter command would have changed them.",
 		"A Read is described by the text the log recorded, so a repeat read counts as unchanged when both reads returned the same text.",
 		"hook_large_output and hook_quiet_commands act without a size estimate: only their uses and overhead are counted.",
-		"A use is valued as one cache write and a cache read on every later request of its session, at API list prices for every session, subscription ones included. Declared overhead is charged the same way; Trove's MCP tool definitions are charged in full to each hook that needs them.",
+		"A use is valued as one cache write and a cache read on every later request of its session, at API list prices for every session, subscription ones included. Declared overhead is charged the same way.",
+		limitToolDefsPerHook,
 		"Guards: the cold-resume guard's resume case and the plan-limit share are not in the logs, so only the idle case and the token threshold are used. A model switch is read from consecutive requests' models, which also change when Claude Code switches by itself.",
 	)
 	if !h.priced {

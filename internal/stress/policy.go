@@ -153,7 +153,8 @@ func ReplayPolicies(dir string, fit *limitfit.Result, now time.Time) (PolicyRepo
 	r := comparePolicies(sum.sessions, policyRules, fit, now)
 	r.LogFiles, r.FilesUnreadable = sum.LogFiles, sum.FilesUnreadable
 	for _, l := range sum.Limits {
-		if !strings.HasPrefix(l, "Requests are sampled") { // the gateway optimizers are not run here
+		// The gateway optimizers are not run here, and shared tool definitions are charged once per session.
+		if !strings.HasPrefix(l, "Requests are sampled") && l != limitToolDefsPerHook {
 			r.Limits = append(r.Limits, l)
 		}
 	}
@@ -207,6 +208,40 @@ func isGuard(item string) bool {
 		}
 	}
 	return false
+}
+
+// add counts one item's (or one shared cost's) tokens per task into the policy's totals.
+func (acc *policyAcc) add(s replaySession, ts []itemTask) {
+	for k, t := range ts {
+		tokAdd(acc.saved, t.saved)
+		tokAdd(acc.overhead, t.overhead)
+		if k < len(s.tasks) && s.tasks[k].closed {
+			tokAdd(acc.savedClosed, t.saved)
+			tokAdd(acc.overheadClosed, t.overhead)
+		}
+	}
+}
+
+// hindsightShared turns off, in hindsight, every item of a shared cost whose items on do not together save more
+// than it costs. Each item is already on only when it saved net of its own overhead, so keeping the group's
+// positive items and paying the shared cost once, or dropping the group, is the best hindsight can do.
+func hindsightShared(s replaySession, items []string, on map[string]bool) {
+	gain := map[string]int64{}
+	for _, it := range items {
+		if key := sharedKey(it); key != "" && on[it] && !isGuard(it) {
+			gain[key] += itemNet(s.items[it])
+		}
+	}
+	for key, g := range gain {
+		if g > -itemNet(s.shared[key]) { // a shared cost saves nothing: its net is minus what it costs
+			continue
+		}
+		for _, it := range items {
+			if sharedKey(it) == key && !isGuard(it) {
+				on[it] = false
+			}
+		}
+	}
 }
 
 // itemNet is what an item saved net of its overhead over a whole session, in tokens.
@@ -281,28 +316,33 @@ func comparePolicies(sessions []replaySession, tbl policyTable, fit *limitfit.Re
 
 		for _, n := range names {
 			acc := accs[n]
+			on := map[string]bool{}
 			for _, it := range items {
-				ts := s.items[it]
-				on := true
 				switch n {
+				case PolicyAlwaysOn:
+					on[it] = true
 				case PolicySwitching:
-					on = switching[it]
+					on[it] = switching[it]
 				case PolicyHindsight:
-					on = isGuard(it) || itemNet(ts) > 0
+					on[it] = isGuard(it) || itemNet(s.items[it]) > 0
 				}
+			}
+			if n == PolicyHindsight {
+				hindsightShared(s, items, on)
+			}
+			paid := map[string]bool{}
+			for _, it := range items {
 				acc.pairs++
-				if !on {
+				if !on[it] {
 					acc.pairsOff++
 					acc.off[it]++
 					continue
 				}
-				for k, t := range ts {
-					tokAdd(acc.saved, t.saved)
-					tokAdd(acc.overhead, t.overhead)
-					if k < len(s.tasks) && s.tasks[k].closed {
-						tokAdd(acc.savedClosed, t.saved)
-						tokAdd(acc.overheadClosed, t.overhead)
-					}
+				acc.add(s, s.items[it])
+				// A shared cost is paid once per session, by the first item on that relies on it.
+				if key := sharedKey(it); key != "" && !paid[key] {
+					paid[key] = true
+					acc.add(s, s.shared[key])
 				}
 			}
 		}
@@ -482,6 +522,7 @@ func policyLimits() []string {
 		"Tokens are cache writes and reads over the rest of each session, added as tokens. A use counts toward the task it happened in, although the tokens it keeps out are carried into later tasks of the session.",
 		"Switching reads each repo's earlier sessions in the order they started. A session with no working directory in its log is treated as a repo's first and has every item on.",
 		"Hindsight turns an item on in a session only when it saved net tokens there. It is an upper bound, not a policy that could ship.",
+		"Trove's MCP tool definitions, which four hooks rely on, are charged once per session in which any of those hooks is on. Hindsight keeps those hooks only where together they save more than the definitions cost.",
 		"Guards are on in every policy: they change no request, so the replay sees only their cost.",
 		"Tasks are the session record's: a task ends at a passing allowlisted test run or a git commit; the rest of a session is an open task, reported apart.",
 	}

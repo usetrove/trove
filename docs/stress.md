@@ -87,7 +87,9 @@ compaction boundary, such as a warning on the prompt typed after a `/compact`, i
 after it. Declared overhead from the technique registry is charged the same way:
 
 - The 351 tokens of Trove's MCP tool definitions are charged on every request, for each hook that needs the server
-  (`output_trimmer`, `hook_output_dedup`, `hook_read_outline`, `hook_output_preview`).
+  (`output_trimmer`, `hook_output_dedup`, `hook_read_outline`, `hook_output_preview`). Each hook's figure is
+  charged in full, as if it were the only one on, so the per-hook figures do not add up. The policy replay below
+  charges them once per session.
 - Per-use text (`hook_repeat_read`'s denial, `hook_large_output`'s hint) is charged on each use, unless the hook's
   own estimate already nets it out.
 
@@ -172,6 +174,11 @@ optimizers, and compares three policies over every replayed hook and guard:
   own outcome, so it is an **upper bound** that no policy could ship, and it is labeled as one.
 
 Guards are on in every policy: they change no request, so a replay sees only their cost.
+
+Trove's MCP tool definitions are loaded once in a session, however many hooks need them, so a policy pays their
+351 tokens once in each session where any of those four hooks is on, and nothing where all four are off. The
+registry marks the shared cost (`overhead_shared_as` in `internal/technique`). Hindsight keeps those hooks in a
+session only where together they save more than the definitions cost.
 
 ### The rules
 

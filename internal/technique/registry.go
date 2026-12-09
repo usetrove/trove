@@ -24,6 +24,10 @@ func use(n int) *int { return &n }
 // on a saving the definitions already ate. A test in internal/mcp keeps it equal to `trove mcp schema-size`.
 const trimmerToolDefTokens = 351
 
+// SharedMCPToolDefs is the OverheadShared key of the techniques that rely on the Trove MCP server's tool
+// definitions. Each declares trimmerToolDefTokens in full; a session that runs several pays it once.
+const SharedMCPToolDefs = "trove_mcp_tool_definitions"
+
 // mcpSnippetTokens is the estimated size of the MCP tool-preference snippet, sent with every request once it is in
 // CLAUDE.md. A test in internal/fixer keeps it equal to mcp.SnippetTokens().
 const mcpSnippetTokens = 70
@@ -93,7 +97,7 @@ var registry = []Technique{
 		Licence: "Trove project", Note: "deterministic, so a resent history gives the same bytes"},
 	{ID: "B3", Class: ClassRecoverable, Title: "Keep failures and the first and last lines of long test and build output", Names: []string{"output_trimmer"},
 		Layers: []Layer{LayerToolBoundary, LayerRequest}, Route: RouteNative, Status: StatusBuilt, Effect: tierRecover,
-		Subscription: true, AddsText: true, Overhead: use(trimmerToolDefTokens), UseOverhead: none(), UseNetted: true,
+		Subscription: true, AddsText: true, Overhead: use(trimmerToolDefTokens), UseOverhead: none(), UseNetted: true, OverheadShared: SharedMCPToolDefs,
 		OverheadNote: noticeInCount + "; the four MCP tool definitions it relies on (about 351 tokens, `trove mcp schema-size`) are charged to it as a per-session cost, although the server is also B9's",
 		HookNeeds:    []string{"Bash:output"},
 		Requires:     []string{CapMCPServer, CapRecoveryStore}, Claims: []Claim{{ResourceShellCompressor, ownerTrove}},
@@ -127,21 +131,21 @@ var registry = []Technique{
 		Note: "rewrites the Bash command the way RTK and ZTK do, so it holds the shell-compressor slot: one owner per Bash call (plan 9.1)"},
 	{ID: "B17", Class: ClassRecoverable, Title: "Replace a repeated identical tool output with a pointer at the hook", Names: []string{"hook_output_dedup"},
 		Layers: []Layer{LayerToolBoundary}, Route: RouteNative, Status: StatusBuilt, Effect: tierRecover,
-		Subscription: true, AddsText: true, Overhead: use(trimmerToolDefTokens), UseOverhead: none(), UseNetted: true,
+		Subscription: true, AddsText: true, Overhead: use(trimmerToolDefTokens), UseOverhead: none(), UseNetted: true, OverheadShared: SharedMCPToolDefs,
 		OverheadNote: noticeInCount + "; the four MCP tool definitions it relies on (about 351 tokens) are charged to it as a per-session cost, as they are to B3",
 		HookNeeds:    []string{"Bash:output"},
 		Requires:     []string{CapMCPServer, CapRecoveryStore},
 		Licence:      "Trove project", Note: "the full output is kept locally and can be fetched back; Bash, Grep and Glob; no time-based expiry"},
 	{ID: "B18", Class: ClassRecoverable, Title: "Show the outline of a very large file read instead of the whole file", Names: []string{"hook_read_outline"},
 		Layers: []Layer{LayerToolBoundary}, Route: RouteNative, Status: StatusBuilt, Effect: tierRecover,
-		Subscription: true, AddsText: true, Overhead: use(trimmerToolDefTokens), UseOverhead: none(), UseNetted: true,
+		Subscription: true, AddsText: true, Overhead: use(trimmerToolDefTokens), UseOverhead: none(), UseNetted: true, OverheadShared: SharedMCPToolDefs,
 		OverheadNote: noticeInCount + "; the four MCP tool definitions it relies on (about 351 tokens) are charged to it as a per-session cost, as they are to B3",
 		HookNeeds:    []string{"Read:output"},
 		Requires:     []string{CapMCPServer, CapRecoveryStore},
 		Licence:      "Trove project", Note: "full reads of 40 KB or more of a file the outliner knows; the full text is kept locally and a second full Read goes through; stays in shadow until a live probe sees Read honour updatedToolOutput"},
 	{ID: "B30", Class: ClassRecoverable, Title: "Replace a long tool output with a short preview; the whole output stays fetchable", Names: []string{"hook_output_preview"},
 		Layers: []Layer{LayerToolBoundary}, Route: RouteNative, Status: StatusBuilt, Effect: tierRecover,
-		Subscription: true, AddsText: true, Overhead: use(trimmerToolDefTokens), UseOverhead: none(), UseNetted: true,
+		Subscription: true, AddsText: true, Overhead: use(trimmerToolDefTokens), UseOverhead: none(), UseNetted: true, OverheadShared: SharedMCPToolDefs,
 		OverheadNote: noticeInCount + "; the four MCP tool definitions it relies on (about 351 tokens) are charged to it as a per-session cost, as they are to B3",
 		HookNeeds:    []string{"Bash:output"},
 		Requires:     []string{CapMCPServer, CapRecoveryStore},
