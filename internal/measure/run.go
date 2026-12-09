@@ -17,8 +17,9 @@ const notifyWithin = time.Hour
 // beside the gateway, never on the request path. Errors go to onErr (may be
 // nil); a failure never stops the loop. onReceipt (may be nil) is called for
 // each new receipt of a session that just ended, when the user has turned
-// desktop notifications on.
-func Run(ctx context.Context, db *store.DB, cfg func() config.Config, idle, interval time.Duration, onErr func(error), onReceipt func(Receipt)) {
+// desktop notifications on. guard (may be nil) gives what the task cost rule can price with, read
+// afresh at every step so a newer limit fit is used.
+func Run(ctx context.Context, db *store.DB, cfg func() config.Config, guard func() GuardOptions, idle, interval time.Duration, onErr func(error), onReceipt func(Receipt)) {
 	step := func() {
 		c := cfg()
 		fail := func(err error) {
@@ -29,7 +30,11 @@ func Run(ctx context.Context, db *store.DB, cfg func() config.Config, idle, inte
 		now := time.Now()
 		_, err := RollupSessions(ctx, db, c.Measure, now, idle)
 		fail(err)
-		_, _, err = Evaluate(ctx, db, c.Measure, now)
+		var opts GuardOptions
+		if guard != nil {
+			opts = guard()
+		}
+		_, _, err = EvaluateWith(ctx, db, c.Measure, now, opts)
 		fail(err)
 		rs, err := SweepReceipts(ctx, db, idle, now)
 		fail(err)

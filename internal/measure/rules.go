@@ -8,7 +8,7 @@ import (
 
 // SessionRules are the rules Check applies, and Evaluate rolls back on, for every optimizer pinned "on" in a session
 // the gateway recorded: the request pipeline's optimizers and the third-party tools pinned beside them.
-var SessionRules = []string{RuleRetries, RuleToolErrors, RuleTurns, RuleRefetch}
+var SessionRules = []string{RuleRetries, RuleToolErrors, RuleTurns, RuleRefetch, RuleRedoRate, RuleTaskCost}
 
 // OptimizerRules returns the rules, beyond SessionRules, that can roll the named optimizer back: its hook guardrail,
 // the net-value rule (for hooks whose value has complete coverage), the code-write rules and the session-checkpoint
@@ -42,7 +42,7 @@ func RuleNames() []string {
 		RuleHookReread, RuleHookRerun, RuleHookFetchBack, RuleHookExtraRead, RuleHookUnusedAdvice,
 		RuleColdResumeOverride, RuleModelSwitchOverride, RuleColdCompactOverride,
 		RuleHookNetValue, RuleCodeWriteRetry, RuleCodeEditFailures, RuleCodeTestsAfter,
-		RuleCheckpointWindows, RuleCheckpointTestsAfter, RuleNetCost,
+		RuleCheckpointWindows, RuleCheckpointTestsAfter, RuleNetCost, RuleRedoRate, RuleTaskCost,
 	}
 	sort.Strings(out)
 	return out

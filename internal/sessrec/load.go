@@ -26,10 +26,27 @@ func stored(o Observes) Observes {
 // (subagent_runs, subagent_spawns, test_runs) and plan-meter readings (limit_samples). Hook rows are
 // joined on the session key with any "~N" idle suffix removed. Numbers, hashes and codes only.
 func Load(ctx context.Context, db *store.DB, w Window) ([]Session, error) {
+	out, _, err := LoadWithView(ctx, db, w)
+	return out, err
+}
+
+// LoadWithView is Load, plus a view of the task facts history_tool_calls keeps (edit keys and commit flags, never
+// text), so SplitTasks can split the loaded sessions into tasks. Test runs come from the hook (test_runs) only: the
+// view recognizes no test command, because the database keeps none.
+func LoadWithView(ctx context.Context, db *store.DB, w Window) ([]Session, *EventView, error) {
 	events, err := loadEvents(ctx, db, w)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	out, err := sessionsOf(ctx, db, events)
+	if err != nil {
+		return nil, nil, err
+	}
+	return out, NewEventView(events, nil), nil
+}
+
+func sessionsOf(ctx context.Context, db *store.DB, events []logs.Event) ([]Session, error) {
+	var err error
 	bySource := map[string][]logs.Event{}
 	for _, e := range events {
 		bySource[e.Source] = append(bySource[e.Source], e)
@@ -210,7 +227,8 @@ func loadEvents(ctx context.Context, db *store.DB, w Window) ([]logs.Event, erro
 	if err != nil || len(events) == 0 {
 		return events, err
 	}
-	err = query(ctx, db, `SELECT t.request_key, t.tool_name, t.input_bytes, COALESCE(t.result_bytes, 0), t.error
+	err = query(ctx, db, `SELECT t.request_key, t.tool_name, t.input_bytes, COALESCE(t.result_bytes, 0), t.error,
+		COALESCE(t.edit_key, ''), t.git_commit
 		FROM history_tool_calls t
 		WHERE t.request_key IN (SELECT r.request_key FROM history_requests r
 			WHERE r.session_key IN (SELECT DISTINCT session_key FROM history_requests WHERE ts >= ? AND ts < ?))
@@ -218,10 +236,15 @@ func loadEvents(ctx context.Context, db *store.DB, w Window) ([]logs.Event, erro
 		var key string
 		var tc logs.ToolCall
 		var errFlag int
-		if err := r.Scan(&key, &tc.Name, &tc.InputBytes, &tc.ResultBytes, &errFlag); err != nil {
+		var commit sql.NullInt64
+		if err := r.Scan(&key, &tc.Name, &tc.InputBytes, &tc.ResultBytes, &errFlag, &tc.EditKey, &commit); err != nil {
 			return err
 		}
 		tc.Error = errFlag != 0
+		if commit.Valid {
+			c := commit.Int64 != 0
+			tc.Commit = &c
+		}
 		if i, ok := at[key]; ok {
 			events[i].Tools = append(events[i].Tools, tc)
 		}

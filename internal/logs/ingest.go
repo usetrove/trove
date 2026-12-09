@@ -305,7 +305,7 @@ func (in *Ingester) store(ctx context.Context, r result, prevSkipped int64) erro
 	}
 	defer func() { _ = delTools.Close() }()
 	addTool, err := tx.PrepareContext(ctx, `INSERT INTO history_tool_calls
-		(request_key, idx, ts, tool_name, input_bytes, result_bytes, error) VALUES (?,?,?,?,?,?,?)`)
+		(request_key, idx, ts, tool_name, input_bytes, result_bytes, error, edit_key, git_commit) VALUES (?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
 		return err
 	}
@@ -331,7 +331,8 @@ func (in *Ingester) store(ctx context.Context, r result, prevSkipped int64) erro
 			if c.ResultHash != "" { // a result was seen (an empty result still has a hash)
 				result = c.ResultBytes
 			}
-			if _, err := addTool.ExecContext(ctx, x.RequestKey, i, x.TS, c.Name, c.InputBytes, result, boolInt(c.Error)); err != nil {
+			edit, commit := taskFacts(x.SessionKey, c)
+			if _, err := addTool.ExecContext(ctx, x.RequestKey, i, x.TS, c.Name, c.InputBytes, result, boolInt(c.Error), edit, commit); err != nil {
 				return err
 			}
 		}

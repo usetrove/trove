@@ -2,7 +2,6 @@ package sessrec
 
 import (
 	"math"
-	"path"
 	"strings"
 
 	"github.com/usetrove/trove/internal/features"
@@ -86,7 +85,11 @@ type EventView struct {
 	match func(string) (string, bool)
 }
 
-type callText struct{ cmd, path string }
+type callText struct {
+	cmd, path string
+	editKey   string // the stored stand-in for path (logs.EditKey), for calls loaded from the database
+	commit    *bool  // the stored commit flag; nil when no command text was seen
+}
 
 // NewEventView indexes the command text and edit paths of events, in the turn order FromEvents gives
 // the same events. match recognizes allowlisted test commands (hooks.TestMatcher); nil matches none.
@@ -103,7 +106,7 @@ func NewEventView(events []logs.Event, match func(string) (string, bool)) *Event
 		for i, e := range evs {
 			turns[i] = make([]callText, len(e.Tools))
 			for j, c := range e.Tools {
-				turns[i][j] = callText{cmd: c.Command, path: c.Path}
+				turns[i][j] = callText{cmd: c.Command, path: c.Path, editKey: c.EditKey, commit: c.Commit}
 			}
 		}
 		v.calls[k] = turns
@@ -127,6 +130,13 @@ func (v *EventView) Command(agent, session string, n, tool int) string {
 // Path implements CommandView.
 func (v *EventView) Path(agent, session string, n, tool int) string {
 	return v.call(agent, session, n, tool).path
+}
+
+// stored returns the task facts kept in place of a call's text: its edit key ("" for none) and its commit flag (nil
+// when no command text was seen).
+func (v *EventView) stored(agent, session string, n, tool int) (string, *bool) {
+	c := v.call(agent, session, n, tool)
+	return c.editKey, c.commit
 }
 
 // TestCommand implements CommandView.
@@ -285,6 +295,11 @@ func redid(f turnFacts, edits map[uint64]bool, tests map[string]bool) bool {
 	return false
 }
 
+// storedFacts is implemented by a view that also holds the task facts the database keeps in place of text.
+type storedFacts interface {
+	stored(agent, session string, n, tool int) (editKey string, commit *bool)
+}
+
 // readFacts reads each turn's commits, test runs and edits through the view. The text it reads is
 // dropped as soon as each call is looked at. hasText is false when no call had command text or an
 // edit path.
@@ -299,7 +314,7 @@ func readFacts(s Session, cmds CommandView) ([]turnFacts, bool) {
 			}
 			if cmd := cmds.Command(s.Agent, s.Key, t.N, j); strings.TrimSpace(cmd) != "" {
 				hasText = true
-				if !tc.Error && f.commitAt < 0 && isGitCommit(cmd) {
+				if !tc.Error && f.commitAt < 0 && logs.IsGitCommit(cmd) {
 					f.commitAt = j
 				}
 				if id, ok := cmds.TestCommand(cmd); ok {
@@ -310,6 +325,22 @@ func readFacts(s Session, cmds CommandView) ([]turnFacts, bool) {
 				hasText = true
 				if !tc.Error {
 					f.edits = append(f.edits, features.HashPath(p))
+				}
+			}
+			// A call loaded from the database has no text, only the facts ingest kept of it.
+			if sv, ok := cmds.(storedFacts); ok {
+				edit, commit := sv.stored(s.Agent, s.Key, t.N, j)
+				if edit != "" {
+					hasText = true
+					if !tc.Error {
+						f.edits = append(f.edits, features.HashPath(edit))
+					}
+				}
+				if commit != nil {
+					hasText = true
+					if *commit && !tc.Error && f.commitAt < 0 {
+						f.commitAt = j
+					}
 				}
 			}
 		}
@@ -331,128 +362,4 @@ func readFacts(s Session, cmds CommandView) ([]turnFacts, bool) {
 		}
 	}
 	return facts, hasText
-}
-
-// isGitCommit says whether a shell command line runs `git commit` as one of its simple commands. It
-// splits the line into words the way a shell does for plain cases (quotes, backslashes, and ; & | ( )
-// and newlines between commands) and never matches text inside a quoted argument, so
-// `echo "git commit"` is not a commit. Leading VAR=value assignments and git's global options
-// (-C <dir>, -c <key=value>, --no-pager, ...) are skipped.
-func isGitCommit(cmd string) bool {
-	for _, words := range shellCommands(cmd) {
-		i := 0
-		for i < len(words) && isAssignment(words[i]) {
-			i++
-		}
-		if i >= len(words) || path.Base(words[i]) != "git" {
-			continue
-		}
-		for i++; i < len(words); i++ {
-			w := words[i]
-			if gitOptWithArg[w] {
-				i++
-				continue
-			}
-			if strings.HasPrefix(w, "-") {
-				continue
-			}
-			if w == "commit" {
-				return true
-			}
-			break
-		}
-	}
-	return false
-}
-
-// gitOptWithArg are git's global options that take the next word as their value.
-var gitOptWithArg = map[string]bool{
-	"-C": true, "-c": true, "--git-dir": true, "--work-tree": true, "--namespace": true,
-	"--config-env": true, "--super-prefix": true,
-}
-
-func isAssignment(w string) bool {
-	name, _, ok := strings.Cut(w, "=")
-	if !ok || name == "" {
-		return false
-	}
-	for i, r := range name {
-		if r != '_' && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (i == 0 || r < '0' || r > '9') {
-			return false
-		}
-	}
-	return true
-}
-
-// shellCommands splits a command line into simple commands, each a list of words. A line with an
-// unclosed quote gives nothing: it would not have run as written.
-func shellCommands(line string) [][]string {
-	var out [][]string
-	var words []string
-	var cur strings.Builder
-	inWord := false
-	endWord := func() {
-		if inWord {
-			words = append(words, cur.String())
-			cur.Reset()
-			inWord = false
-		}
-	}
-	endCmd := func() {
-		endWord()
-		if len(words) > 0 {
-			out = append(out, words)
-			words = nil
-		}
-	}
-	rs := []rune(line)
-	for i := 0; i < len(rs); i++ {
-		r := rs[i]
-		switch {
-		case r == '\'':
-			j := i + 1
-			for j < len(rs) && rs[j] != '\'' {
-				j++
-			}
-			if j >= len(rs) {
-				return nil
-			}
-			cur.WriteString(string(rs[i+1 : j]))
-			inWord, i = true, j
-		case r == '"':
-			j := i + 1
-			for ; j < len(rs) && rs[j] != '"'; j++ {
-				if rs[j] == '\\' && j+1 < len(rs) {
-					j++
-				}
-				cur.WriteRune(rs[j])
-			}
-			if j >= len(rs) {
-				return nil
-			}
-			inWord, i = true, j
-		case r == '\\':
-			if i+1 < len(rs) {
-				i++
-				if rs[i] != '\n' {
-					cur.WriteRune(rs[i])
-					inWord = true
-				}
-			}
-		case r == '#' && !inWord:
-			for i < len(rs) && rs[i] != '\n' {
-				i++
-			}
-			endCmd()
-		case r == ' ' || r == '\t':
-			endWord()
-		case strings.ContainsRune(";&|()\n\r", r):
-			endCmd()
-		default:
-			cur.WriteRune(r)
-			inWord = true
-		}
-	}
-	endCmd()
-	return out
 }

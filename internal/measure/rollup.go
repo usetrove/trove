@@ -46,6 +46,9 @@ type SessionSignals struct {
 	On       []string `json:"on"`
 	Acted    []string `json:"acted"`
 	PinnedAt int64    `json:"pinned_at"` // ms; 0 if the session had no pin
+	// Tasks is the session's closed tasks, from its scanned history; nil when the history did not cover the session
+	// when it was rolled up. The task rules (redo_rate, task_cost) leave such sessions out.
+	Tasks *TaskSignal `json:"tasks,omitempty"`
 }
 
 // RollupSessions summarises sessions that have been idle for longer than idle
@@ -92,6 +95,9 @@ func rollupSessions(ctx context.Context, db *store.DB, m config.Measure, now tim
 		}
 		sig.Turns, sig.Tokens, sig.DurationS = s.turns, s.tokens, (s.end-s.start)/1000
 		if sig.Tests, err = testSignal(ctx, db, s.key); err != nil {
+			return done, err
+		}
+		if sig.Tasks, err = taskSignal(ctx, db, s.key, s.start, s.end); err != nil {
 			return done, err
 		}
 		if m.GitSignals && m.GitRepo != "" {

@@ -164,8 +164,14 @@ func has(list []string, s string) bool {
 }
 
 // Check compares every optimizer that has run "on" against its reference and
-// returns the verdicts. It changes nothing.
+// returns the verdicts. It changes nothing. Task cost is judged in tokens; CheckWith
+// can judge it as a share of the plan limit.
 func Check(ctx context.Context, db *store.DB, m config.Measure) ([]OptimizerCheck, error) {
+	return CheckWith(ctx, db, m, GuardOptions{})
+}
+
+// CheckWith is Check with what the task cost rule can price with.
+func CheckWith(ctx context.Context, db *store.DB, m config.Measure, opts GuardOptions) ([]OptimizerCheck, error) {
 	all, err := loadFinished(ctx, db)
 	if err != nil {
 		return nil, err
@@ -193,12 +199,12 @@ func Check(ctx context.Context, db *store.DB, m config.Measure) ([]OptimizerChec
 			return nil, err
 		}
 		_, rolled := active[name]
-		out = append(out, checkOne(name, all, m, cleared, rolled))
+		out = append(out, checkOne(name, all, m, cleared, rolled, opts))
 	}
 	return out, nil
 }
 
-func checkOne(name string, all []finishedSession, m config.Measure, clearedAtMS int64, rolled bool) OptimizerCheck {
+func checkOne(name string, all []finishedSession, m config.Measure, clearedAtMS int64, rolled bool, opts GuardOptions) OptimizerCheck {
 	var firstOn int64
 	for _, s := range all {
 		if has(s.On, name) && (firstOn == 0 || s.PinnedAt < firstOn) {
@@ -279,6 +285,18 @@ func checkOne(name string, all []finishedSession, m config.Measure, clearedAtMS 
 		what string
 	}{RuleRefetch, compareRateToLimit(k, n, minN, float64(m.RefetchRatePercent)/100), "sessions that re-fetched a result an optimizer removed"})
 
+	// The task rules: redos per closed task, and what a closed task cost.
+	costCmp, costSignal := compareTaskCost(treated, ref, opts)
+	rules = append(rules, struct {
+		name string
+		c    Comparison
+		what string
+	}{RuleRedoRate, compareRedo(treated, ref, relRetry), signalRedo}, struct {
+		name string
+		c    Comparison
+		what string
+	}{RuleTaskCost, costCmp, costSignal})
+
 	chk.Verdict = NotEnoughData
 	for _, r := range rules {
 		rr := RuleResult{Rule: r.name, Comparison: r.c, Text: describe(r.name, r.what, r.c, kind, m), Signal: r.what}
@@ -306,6 +324,9 @@ func checkOne(name string, all []finishedSession, m config.Measure, clearedAtMS 
 }
 
 func describe(rule, what string, c Comparison, kind string, m config.Measure) string {
+	if rule == RuleRedoRate || rule == RuleTaskCost {
+		return describeTask(rule, what, c, kind)
+	}
 	if c.Verdict == NotEnoughData {
 		return fmt.Sprintf("%s: %s (%d on, %d %s)", what, TextNotEnough, c.NTreated, c.NRef, kind)
 	}
@@ -338,7 +359,12 @@ type Event struct {
 // new sessions. Sessions already running keep their pinned state (PRINCIPLES.md
 // rule 5). It is safe to call repeatedly.
 func Evaluate(ctx context.Context, db *store.DB, m config.Measure, now time.Time) ([]OptimizerCheck, []Event, error) {
-	checks, err := Check(ctx, db, m)
+	return EvaluateWith(ctx, db, m, now, GuardOptions{})
+}
+
+// EvaluateWith is Evaluate with what the task cost rule can price with.
+func EvaluateWith(ctx context.Context, db *store.DB, m config.Measure, now time.Time, opts GuardOptions) ([]OptimizerCheck, []Event, error) {
+	checks, err := CheckWith(ctx, db, m, opts)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -356,8 +382,12 @@ func Evaluate(ctx context.Context, db *store.DB, m config.Measure, now time.Time
 		}
 		threshold := float64(m.RetryIncreasePercent) / 100
 		observed := trip.Comparison.Change
-		if trip.Rule == RuleRefetch {
+		switch trip.Rule {
+		case RuleRefetch:
 			threshold, observed = float64(m.RefetchRatePercent)/100, trip.Comparison.Treated
+		case RuleTaskCost:
+			// No margin: any rise whose interval is clear of zero. Observed is the rise per task, in the signal's unit.
+			threshold, observed = 0, trip.Comparison.Treated-trip.Comparison.Ref
 		}
 		reason := fmt.Sprintf("Trove set %s back to shadow because %s. This is a local, statistical signal; review it with `trove report`, and re-enable it deliberately if you disagree.", c.Optimizer, trip.Text)
 		ev := Event{At: now.UTC(), Optimizer: c.Optimizer, Rule: trip.Rule, Observed: observed, Threshold: threshold,

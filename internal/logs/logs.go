@@ -103,6 +103,11 @@ type ToolCall struct {
 	// most MaxPathBytes). Like Command it is held in memory for one run, never stored or marshalled;
 	// internal/sessrec compares its hash to find a file edited again.
 	Path string `json:"-"`
+	// EditKey and Commit are the task facts history_tool_calls keeps in place of Path and Command (see EditKey and
+	// IsGitCommit). Ingest derives them from the text; internal/sessrec reads them back from the database for calls
+	// whose text is gone. EditKey "" means no edit path; a nil Commit means no command text was seen.
+	EditKey string `json:"-"`
+	Commit  *bool  `json:"-"`
 }
 
 // MaxCommandBytes bounds the command text a parser keeps per Bash call.

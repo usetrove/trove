@@ -56,6 +56,7 @@ type seed struct {
 	refetches int
 	noTools   bool
 	turns     int // 0 means the default of 10
+	tasks     *TaskSignal
 }
 
 // insertFinished stores a session row with its roll-up, as RollupSessions would.
@@ -64,7 +65,7 @@ func insertFinished(t *testing.T, db *store.DB, s seed) {
 	sig := SessionSignals{
 		Turns: 10, Tokens: 1000, DurationS: 600, HasTools: !s.noTools, ToolCalls: 10 + s.repeats,
 		Repeats: s.repeats, ToolErrors: s.toolErrs, Collapsed: s.collapsed, Refetches: s.refetches,
-		On: s.on, Acted: s.on, PinnedAt: s.pinnedAt.UnixMilli(),
+		On: s.on, Acted: s.on, PinnedAt: s.pinnedAt.UnixMilli(), Tasks: s.tasks,
 	}
 	if s.turns > 0 {
 		sig.Turns = s.turns

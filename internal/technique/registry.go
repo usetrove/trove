@@ -63,9 +63,11 @@ const (
 	gNetCost        = "net_cost"
 	gCodeEditFails  = "code_edit_failures"
 	gCodeTestsAfter = "code_tests_after"
+	gRedoRate       = "redo_rate"
+	gTaskCost       = "task_cost"
 )
 
-var sessionRules = []string{gRetries, gToolErrors, gTurns, gRefetch}
+var sessionRules = []string{gRetries, gToolErrors, gTurns, gRefetch, gRedoRate, gTaskCost}
 
 func rules(extra ...string) []string { return append(append([]string{}, sessionRules...), extra...) }
 

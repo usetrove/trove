@@ -115,9 +115,17 @@ ever on).
 | retries | Repeated identical tool calls per session are up by at least 30% (`retry_increase_percent`) **and** the rise is larger than chance would explain. |
 | tool errors | Tool errors per session are up by the same margin and are beyond chance. |
 | re-fetch | Of sessions where something was collapsed, the share that re-fetched is above 25% (`refetch_rate_percent`) beyond chance. |
+| redo rate | Redos per closed task are up by the same margin as retries and beyond chance. A task ends at a passing allowlisted test run or a successful `git commit`; a redo is another edit to a file the task edited, or another run of a test it ran, within 5 turns of its end or of the agent handing back. Needs at least 10 sessions with a closed task on each side (`RedoMinSessions`, a placeholder until a benchmark sets it). |
+| task cost | What a closed task cost is higher with the optimizer on, and the always-valid interval of the difference is clear of zero (no margin). It is measured as a share of the 5-hour plan limit when your limit fit can price every task (estimated), otherwise in tokens (measured). Same floor as redo rate. |
 
 If the reference average is zero, a relative rise is meaningless, so the rule
 needs a rise of at least half a call (or error) per session instead.
+
+The task rules read the history Trove scanned: it keeps, per tool call, a hash of
+the edited file's path salted with the session key and a flag for `git commit`,
+never the path or the command. A session whose history was not scanned up to its
+end when it was rolled up has no tasks and is left out of both task rules, so
+without history scanning they report "not enough data yet" rather than guess.
 
 **Sequential rollback checks.** These rules run every 5 minutes while the
 gateway is up and again at every session end (`hooks.Maintain`), so the same
