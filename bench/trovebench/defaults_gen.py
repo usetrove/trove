@@ -5,6 +5,11 @@ The output is a pure function of two inputs: the seed rules (bench/defaults_seed
 evidence = "benchmark" only when a pre-registered study's pooled result clears the ship rule and no
 effort level contradicts it; a rule the results contradict is dropped. Simulated and fake-agent
 results are refused outright.
+
+Priors (internal/experiment/priors.toml) come only from a condition that changes one thing against the
+baseline: alone_<optimizer>, alone_<hook> or default_model (the prior `model_default`). A bundle such as
+trove_full or passthrough_plugin measures several optimizers at once, so its result is no one optimizer's
+prior (PRINCIPLES.md rule 9): it is reported, with the reason, and written nowhere.
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ try:
 except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib
 
+from .conditions import ConditionError, parse_condition
 from .study import StudyError, load_study
 from .studyreport import ALL, ship_rule_for
 
@@ -30,6 +36,11 @@ INCONCLUSIVE = "inconclusive"
 GO_MIN_COST_REDUCTION_PCT = 5.0
 GO_SUCCESS_MARGIN_PTS = 5.0
 GO_MIN_PAIRS = 30
+# Mirrors internal/experiment/prior.go (AuthAPIKey, AuthSubscription).
+AUTHS = ("api_key", "subscription")
+# The lab runs only on the operator's API key (bench/tests/test_no_subscription_login.py), so a result folder
+# that does not say otherwise was measured with one.
+LAB_AUTH = "api_key"
 
 
 class DefaultsError(ValueError):
@@ -55,13 +66,48 @@ class Finding:
     success_ci_low: float
 
 
+@dataclass(frozen=True)
+class PriorFinding:
+    """What one non-baseline condition of a study contributes to priors.toml."""
+    condition: str
+    name: str            # the one optimizer the condition changes; "" for a bundle or a condition that changes none
+    written: bool
+    why: str
+    source: str
+    results_dir: str
+    agent: str
+    agent_version: str
+    auth: str
+    pairs: int = 0
+    cost_change: float = 0.0
+    cost_ci: tuple[float, float] = (0.0, 0.0)
+    success_diff: float = 0.0
+    success_ci_low: float = 0.0
+
+
+def single_item(condition: str, agent: str, route_to: str = "") -> tuple[str, str]:
+    """(name, "") when the condition changes exactly one optimizer against the baseline, else ("", why not)."""
+    try:
+        c = parse_condition(condition, agent, route_to)
+    except ConditionError as e:
+        return "", f"it is not a condition this version of the lab knows ({e})"
+    if c.feature:
+        return "", f"it installs a Trove feature ({c.feature}), not an optimizer, and priors.toml holds optimizers only"
+    items = sorted(set(c.on) | set(c.hooks_on) | ({"model_default"} if c.model else set()))
+    if not items:
+        return "", "it changes no optimizer against the baseline"
+    if len(items) > 1:
+        return "", (f"it is a bundle of {len(items)} items ({', '.join(items)}); a bundle's result is not any one "
+                    "optimizer's prior (PRINCIPLES.md rule 9)")
+    return items[0], ""
+
+
 def _read_csv(path: Path) -> list[dict]:
     with open(path, encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
 
 
-def evaluate(results_dir: Path, *, allow_simulated: bool = False) -> list[Finding]:
-    """Findings for every condition a study registered a recommendation for."""
+def _load(results_dir: Path, allow_simulated: bool):
     lock_p, cfg_p, ver_p, cmp_p = (results_dir / n for n in ("study.lock.json", "config.used.yaml", "versions.json", "comparisons.csv"))
     missing = [p.name for p in (lock_p, cfg_p, ver_p, cmp_p) if not p.exists()]
     if missing:
@@ -79,34 +125,74 @@ def evaluate(results_dir: Path, *, allow_simulated: bool = False) -> list[Findin
     rule = ship_rule_for(study)
     strict = (rule.min_cost_reduction_pct >= GO_MIN_COST_REDUCTION_PCT and rule.success_margin_pts <= GO_SUCCESS_MARGIN_PTS
               and rule.min_pairs >= GO_MIN_PAIRS)
-    rows = _read_csv(cmp_p)
+    source = f"bench:{study.id}@{lock['study_sha256'][:12]}"
+    where = f"{results_dir.resolve().parent.name}/{results_dir.resolve().name}"
+    return study, versions, _read_csv(cmp_p), strict, source, where
+
+
+def _classify(rows: list[dict], cond: str, strict: bool) -> tuple[str, str, dict]:
+    """(status, why, numbers) for one condition's pooled comparison."""
+    mine = [r for r in rows if r["condition"] == cond]
+    pooled = next((r for r in mine if r["effort"] == ALL), None)
+    if pooled is None:
+        return INCONCLUSIVE, "no pooled comparison was produced", dict(pairs=0, cost_change=0.0, cost_ci=(0.0, 0.0),
+                                                                        success_diff=0.0, success_ci_low=0.0)
+    nums = dict(pairs=int(pooled["n_pairs"]), cost_change=float(pooled["rule_cost_change_pct"]) / 100,
+                cost_ci=(float(pooled["rule_cost_ci_lo"]) / 100, float(pooled["rule_cost_ci_hi"]) / 100),
+                success_diff=float(pooled["rule_success_diff_pts"]) / 100, success_ci_low=float(pooled["rule_success_ci_lo"]) / 100)
+    bad_levels = [r["effort"] for r in mine if r["effort"] != ALL and r["verdict"] == "dont_ship"]
+    if pooled["verdict"] == "dont_ship":
+        status, why = CONTRADICTED, "the pooled result is a registered 'don't ship'"
+    elif pooled["verdict"] != "ship":
+        status, why = INCONCLUSIVE, f"the pooled verdict is {pooled['verdict']}"
+    elif not strict:
+        status, why = INCONCLUSIVE, ("the study's registered rule is weaker than the one Trove enforces "
+                                     f"({GO_MIN_COST_REDUCTION_PCT:g}% reduction, {GO_SUCCESS_MARGIN_PTS:g}-point margin, {GO_MIN_PAIRS} pairs)")
+    elif bad_levels:
+        status, why = INCONCLUSIVE, f"the effect is contradicted at effort level(s) {', '.join(bad_levels)}"
+    else:
+        status, why = SUPPORTED, "the pooled result clears the registered ship rule and no effort level contradicts it"
+    return status, why, nums
+
+
+def evaluate(results_dir: Path, *, allow_simulated: bool = False) -> list[Finding]:
+    """Findings for every condition a study registered a recommendation for."""
+    study, _, rows, strict, source, where = _load(results_dir, allow_simulated)
     out = []
     for cond, rec in sorted(study.recommends.items()):
-        mine = [r for r in rows if r["condition"] == cond]
-        pooled = next((r for r in mine if r["effort"] == ALL), None)
-        source = f"bench:{study.id}@{lock['study_sha256'][:12]}"
-        base = dict(condition=cond, rule_id=rec["rule_id"], kind=rec["kind"], name=rec["name"], reason=rec.get("reason", ""),
-                    source=source, study_id=study.id, results_dir=f"{results_dir.resolve().parent.name}/{results_dir.resolve().name}")
-        if pooled is None:
-            out.append(Finding(**base, status=INCONCLUSIVE, why="no pooled comparison was produced", pairs=0,
-                               cost_change=0.0, cost_ci=(0.0, 0.0), success_diff=0.0, success_ci_low=0.0))
+        status, why, nums = _classify(rows, cond, strict)
+        out.append(Finding(condition=cond, rule_id=rec["rule_id"], kind=rec["kind"], name=rec["name"], reason=rec.get("reason", ""),
+                           source=source, study_id=study.id, results_dir=where, status=status, why=why, **nums))
+    return out
+
+
+def evaluate_priors(results_dir: Path, *, allow_simulated: bool = False) -> list[PriorFinding]:
+    """What every non-baseline condition of a study contributes to priors.toml, with the reason.
+
+    A prior is written only for a condition that changes one optimizer and whose pooled result is SUPPORTED, the
+    same bar a recommender rule must clear (internal/experiment checks it again with Prior.Supports).
+    """
+    study, versions, rows, strict, source, where = _load(results_dir, allow_simulated)
+    agent = str(versions.get("agent") or study.agent)
+    agent_version = str(versions.get("agent_version_pinned") or "")
+    auth = str(versions.get("auth") or LAB_AUTH)
+    if auth not in AUTHS:
+        raise DefaultsError(f"{results_dir}: versions.json says auth = {auth!r}; it must be one of {', '.join(AUTHS)}.")
+    out = []
+    for cond, _ in study.comparisons:
+        base = dict(condition=cond, source=source, results_dir=where, agent=agent, agent_version=agent_version, auth=auth)
+        name, refused = single_item(cond, study.agent, study.route_to)
+        if refused:
+            out.append(PriorFinding(**base, name="", written=False, why=refused))
             continue
-        nums = dict(pairs=int(pooled["n_pairs"]), cost_change=float(pooled["rule_cost_change_pct"]) / 100,
-                    cost_ci=(float(pooled["rule_cost_ci_lo"]) / 100, float(pooled["rule_cost_ci_hi"]) / 100),
-                    success_diff=float(pooled["rule_success_diff_pts"]) / 100, success_ci_low=float(pooled["rule_success_ci_lo"]) / 100)
-        bad_levels = [r["effort"] for r in mine if r["effort"] != ALL and r["verdict"] == "dont_ship"]
-        if pooled["verdict"] == "dont_ship":
-            status, why = CONTRADICTED, "the pooled result is a registered 'don't ship'"
-        elif pooled["verdict"] != "ship":
-            status, why = INCONCLUSIVE, f"the pooled verdict is {pooled['verdict']}"
-        elif not strict:
-            status, why = INCONCLUSIVE, ("the study's registered rule is weaker than the one Trove enforces "
-                                         f"({GO_MIN_COST_REDUCTION_PCT:g}% reduction, {GO_SUCCESS_MARGIN_PTS:g}-point margin, {GO_MIN_PAIRS} pairs)")
-        elif bad_levels:
-            status, why = INCONCLUSIVE, f"the effect is contradicted at effort level(s) {', '.join(bad_levels)}"
+        status, why, nums = _classify(rows, cond, strict)
+        if status != SUPPORTED:
+            out.append(PriorFinding(**base, name=name, written=False, why=why, **nums))
+        elif not agent_version:
+            out.append(PriorFinding(**base, name=name, written=False,
+                                    why="versions.json does not record the pinned agent version", **nums))
         else:
-            status, why = SUPPORTED, "the pooled result clears the registered ship rule and no effort level contradicts it"
-        out.append(Finding(**base, status=status, why=why, **nums))
+            out.append(PriorFinding(**base, name=name, written=True, why=why, **nums))
     return out
 
 
@@ -139,10 +225,19 @@ def _rule_text(r: dict) -> str:
 
 def generate(seed_text: str, result_dirs: list[Path], *, allow_simulated: bool = False) -> tuple[str, str, list[Finding]]:
     """Returns (defaults.toml text, priors.toml text, every finding)."""
+    defaults, priors, findings, _ = generate_all(seed_text, result_dirs, allow_simulated=allow_simulated)
+    return defaults, priors, findings
+
+
+def generate_all(seed_text: str, result_dirs: list[Path], *, allow_simulated: bool = False
+                 ) -> tuple[str, str, list[Finding], list[PriorFinding]]:
+    """Returns (defaults.toml text, priors.toml text, every rule finding, every prior finding)."""
     seed = tomllib.loads(seed_text)
     if seed.get("version") != 1:
         raise DefaultsError("the seed file must be schema version 1.")
-    findings = [f for d in sorted(result_dirs, key=lambda p: str(p.resolve())) for f in evaluate(d, allow_simulated=allow_simulated)]
+    dirs = sorted(result_dirs, key=lambda p: str(p.resolve()))
+    findings = [f for d in dirs for f in evaluate(d, allow_simulated=allow_simulated)]
+    prior_findings = [f for d in dirs for f in evaluate_priors(d, allow_simulated=allow_simulated)]
     rules = [dict(r) for r in seed.get("rule", [])]
     for r in rules:
         if r.get("evidence") != "none":
@@ -194,15 +289,20 @@ def generate(seed_text: str, result_dirs: list[Path], *, allow_simulated: bool =
     defaults_text = "\n".join(head) + "\n\n" + "\n\n".join(_rule_text(r) for r in out_rules) + "\n"
 
     pri = ["# GENERATED by `python -m trovebench defaults`. Do not edit by hand. Version 1.",
-           "# Each table is one optimizer's result from a pre-registered, real benchmark study, as fractions (-0.08 = 8% cheaper).",
+           "# Each table is one optimizer's result from a pre-registered, real benchmark study that changed that optimizer alone,",
+           "# as fractions (-0.08 = 8% cheaper). Bundles (trove_full, passthrough_plugin, hooks, ...) never become a prior.",
+           "# auth says how the study's agent was signed in; an api_key prior is widened when it seeds a subscriber's belief.",
            "version = 1"]
-    for (kind, name), f in sorted(best.items()):
-        if kind not in ("optimizer", "prior"):
-            continue
+    best_prior: dict[str, PriorFinding] = {}
+    for f in prior_findings:      # per optimizer, the study with the most pairs wins
+        if f.written and (f.name not in best_prior or f.pairs > best_prior[f.name].pairs):
+            best_prior[f.name] = f
+    for name, f in sorted(best_prior.items()):
         pri += ["", f"[optimizers.{name}]", f"cost_change = {_v(f.cost_change)}", f"cost_ci_low = {_v(f.cost_ci[0])}",
                 f"cost_ci_high = {_v(f.cost_ci[1])}", f"success_diff = {_v(f.success_diff)}", f"success_ci_low = {_v(f.success_ci_low)}",
-                f"pairs = {f.pairs}", f"source = {_v(f.source)}"]
-    return defaults_text, "\n".join(pri) + "\n", findings
+                f"pairs = {f.pairs}", f"source = {_v(f.source)}", f"agent = {_v(f.agent)}", f"agent_version = {_v(f.agent_version)}",
+                f"auth = {_v(f.auth)}"]
+    return defaults_text, "\n".join(pri) + "\n", findings, prior_findings
 
 
 def _release_stamp(dirs: list[str]) -> str:

@@ -329,6 +329,9 @@ type BenchPrior struct {
 	SuccessCILow float64
 	Pairs        int
 	Source       string
+	Agent        string
+	AgentVersion string
+	Auth         string
 }
 
 // priorLookup finds a prior by optimizer name. internal/experiment owns priors.toml and sets it when it loads; this

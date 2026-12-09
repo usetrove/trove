@@ -375,13 +375,20 @@ def _cmd_prereg(args) -> int:
 
 
 def _cmd_defaults(args) -> int:
-    from .defaults_gen import generate
+    from .defaults_gen import generate_all
 
-    defaults, priors, findings = generate(args.seed.read_text(encoding="utf-8"), args.results)
+    defaults, priors, findings, prior_findings = generate_all(args.seed.read_text(encoding="utf-8"), args.results)
     for f in findings:
         print(f"{f.status.upper():12} {f.name} ({f.results_dir}, {f.pairs} pairs): {f.why}")
-    if not findings:
+    for p in prior_findings:
+        label = "PRIOR" if p.written else "NO PRIOR"
+        print(f"{label:12} {p.condition}{' -> ' + p.name if p.name else ''} ({p.results_dir}): {p.why}")
+    if not args.results:
         print("No result folders given: the output is the seed rules unchanged.")
+    elif not findings:
+        print("No study registered a recommender rule: the rules are the seed rules unchanged.")
+    if args.results and not any(p.written for p in prior_findings):
+        print("No condition changed a single optimizer and cleared the ship rule: priors.toml has no entries.")
     if args.dry_run:
         return 0
     for path, text in ((args.out, defaults), (args.priors_out, priors)):

@@ -226,8 +226,8 @@ func TestPriorShrinksNoisyEstimateAndGatesPromotion(t *testing.T) {
 	if ok, _ := p.Supports(); !ok {
 		t.Fatal("prior should clear the ship rule")
 	}
-	noisy := combine(0.20, -0.30, 0.70, p) // wide data: should land near the prior
-	sharp := combine(0.20, 0.18, 0.22, p)  // narrow data: should stay near the data
+	noisy := combine(0.20, -0.30, 0.70, p, false) // wide data: should land near the prior
+	sharp := combine(0.20, 0.18, 0.22, p, false)  // narrow data: should stay near the data
 	if noisy.Value > 0 || sharp.Value < 0.15 {
 		t.Fatalf("noisy %+v sharp %+v", noisy, sharp)
 	}
@@ -240,7 +240,7 @@ func TestPriorShrinksNoisyEstimateAndGatesPromotion(t *testing.T) {
 			t.Fatalf("%+v should not support promotion", bad)
 		}
 	}
-	pr, err := LoadPriors([]byte("version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"bench:s@abc\"\n"))
+	pr, err := LoadPriors([]byte("version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"bench:s@abc\"\nagent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"api_key\"\n"))
 	if err != nil || pr.Optimizers["x"].Pairs != 40 {
 		t.Fatalf("%+v %v", pr, err)
 	}
@@ -265,7 +265,8 @@ func TestShippedPriorsAreSourcedAndHonest(t *testing.T) {
 }
 
 func TestLoadPriorsRejectsUnsourcedOrDishonest(t *testing.T) {
-	const ok = "cost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\nsuccess_diff=0\nsuccess_ci_low=-0.02\npairs=40\n"
+	const ok = "cost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\nsuccess_diff=0\nsuccess_ci_low=-0.02\npairs=40\n" +
+		"agent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"api_key\"\n"
 	good := func(extra string) []byte {
 		return []byte("version = 1\n[optimizers.x]\n" + ok + extra)
 	}
@@ -286,6 +287,49 @@ func TestLoadPriorsRejectsUnsourcedOrDishonest(t *testing.T) {
 	}
 }
 
+func TestPriorRecordsAgentAndAuth(t *testing.T) {
+	base := "version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"bench:s@abc\"\n"
+	pr, err := LoadPriors([]byte(base + "agent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"api_key\"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x := pr.Optimizers["x"]; x.Agent != "claude_code" || x.AgentVersion != "2.1.319" || x.Auth != AuthAPIKey {
+		t.Fatalf("agent, agent_version and auth not read: %+v", x)
+	}
+	for _, c := range []struct{ extra, want string }{
+		{"agent_version=\"2.1.319\"\nauth=\"api_key\"\n", "agent"},
+		{"agent=\"claude_code\"\nauth=\"api_key\"\n", "agent version"},
+		{"agent=\"claude_code\"\nagent_version=\"2.1.319\"\n", "signed in"},
+		{"agent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"oauth\"\n", "signed in"},
+	} {
+		if _, err := LoadPriors([]byte(base + c.extra)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: want an error about %q, got %v", c.extra, c.want, err)
+		}
+	}
+}
+
+func TestAPIKeyPriorIsWidenedForASubscriber(t *testing.T) {
+	key := Prior{CostChange: -0.20, CostCILow: -0.25, CostCIHigh: -0.15, SuccessCILow: 0, Pairs: 60,
+		Source: "bench:s@abc", Agent: "claude_code", AgentVersion: "2.1.319", Auth: AuthAPIKey}
+	sub := key
+	sub.Auth = AuthSubscription
+	if got, want := key.sd(true), key.sd(false); got <= want {
+		t.Fatalf("an api_key prior on a plan-share headline must be wider: %v vs %v", got, want)
+	}
+	if key.sd(false) != sub.sd(true) || sub.sd(true) != sub.sd(false) {
+		t.Fatal("only an api_key prior seeding a plan-share headline is widened")
+	}
+	// The wider prior pulls a noisy subscriber estimate less, and leaves a wider range.
+	apiUser := combine(0.10, -0.30, 0.50, key, false)
+	subscriber := combine(0.10, -0.30, 0.50, key, true)
+	if subscriber.Value <= apiUser.Value {
+		t.Errorf("subscriber %+v should stay nearer their own data than api-key user %+v", subscriber, apiUser)
+	}
+	if subscriber.High-subscriber.Low <= apiUser.High-apiUser.Low {
+		t.Errorf("subscriber range %+v should be wider than %+v", subscriber, apiUser)
+	}
+}
+
 func TestPriorNeverHidesAMeasuredLoss(t *testing.T) {
 	p := Prior{CostChange: -0.15, CostCILow: -0.20, CostCIHigh: -0.10, SuccessCILow: 0, Pairs: 60, Source: "bench:s@abc"}
 	// The user's own range is wholly above zero: their sessions got more expensive.
@@ -295,13 +339,13 @@ func TestPriorNeverHidesAMeasuredLoss(t *testing.T) {
 		{0.30, 0.01, 0.59},   // clearly worse, very noisy: shrinkage would otherwise cross zero
 		{0.04, 0.035, 0.045}, // clearly worse, tight
 	} {
-		got := combine(c.est, c.lo, c.hi, p)
+		got := combine(c.est, c.lo, c.hi, p, false)
 		if got.Value != c.est || got.Low != c.lo || got.High != c.hi {
 			t.Errorf("combine(%v,%v,%v) = %+v; a measured loss must be shown unchanged", c.est, c.lo, c.hi, got)
 		}
 	}
 	// A range that includes zero still gets shrunk, so the prior still helps there.
-	if got := combine(0.05, -0.30, 0.40, p); got.Value >= 0.05 {
+	if got := combine(0.05, -0.30, 0.40, p, false); got.Value >= 0.05 {
 		t.Errorf("an inconclusive estimate should still move toward the prior: %+v", got)
 	}
 }

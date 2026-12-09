@@ -146,6 +146,16 @@ is hand-written. It starts from `bench/defaults_seed.toml` (rules of thumb, `evi
   never raise a rule's evidence;
 - a result folder whose study file no longer matches its lock is refused.
 
+Priors follow the study's conditions, not its `recommends`. Each non-baseline condition that changes exactly
+one optimizer (`alone_<optimizer>`, `alone_<hook>`, or `default_model` for the `model_default` prior) and
+whose pooled result clears the same bar gives one `[optimizers.<name>]` table, with `agent`, `agent_version`
+(the pinned version from `versions.json`) and `auth` (`api_key` unless `versions.json` says otherwise; the lab
+runs only on an API key). A bundle (`trove_full`, `passthrough_plugin`, `hooks`, ...) changes several at once,
+so its result is no one optimizer's prior (PRINCIPLES.md rule 9): the generator prints why and writes nothing.
+When an `api_key` prior seeds a subscriber's belief (a plan-limit headline), `internal/experiment` widens the
+between-user spread by `planShareWidening`, a placeholder factor until subscription-arm results can be compared
+with API-key ones.
+
 The generated file starts with a header naming its inputs, and CI loads it with the real Go loader.
 
 ## 7. Studies

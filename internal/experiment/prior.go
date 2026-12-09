@@ -27,7 +27,24 @@ const (
 // move it.
 const heterogeneity = 0.05
 
-// Prior is one optimizer's benchmark-lab result.
+// planShareWidening multiplies heterogeneity when a prior measured on API-key
+// traffic (a relative change in dollars) seeds a subscriber's belief, whose
+// headline is a share of the plan limit. The two units are not the same: the
+// plan meter weighs tokens in ways list prices do not, so a dollar saving need
+// not be the same share-of-limit saving. PLACEHOLDER: 3 is a judgement, not a
+// measurement. Replace it once subscription-arm results (recorded by hand, see
+// docs/decisions/subscription-bench-runs.md) can be compared with API-key
+// results on the same tasks.
+const planShareWidening = 3.0
+
+// Auth values: how the benchmark's agent was signed in.
+const (
+	AuthAPIKey       = "api_key"
+	AuthSubscription = "subscription"
+)
+
+// Prior is one optimizer's benchmark-lab result, from a study that changed
+// that optimizer alone (never from a bundle of several).
 type Prior struct {
 	CostChange   float64 `toml:"cost_change"`
 	CostCILow    float64 `toml:"cost_ci_low"`
@@ -36,6 +53,11 @@ type Prior struct {
 	SuccessCILow float64 `toml:"success_ci_low"`
 	Pairs        int     `toml:"pairs"`
 	Source       string  `toml:"source"`
+	// Agent and AgentVersion are the agent the study ran (claude_code) and its pinned version.
+	Agent        string `toml:"agent"`
+	AgentVersion string `toml:"agent_version"`
+	// Auth is how that agent was signed in: AuthAPIKey or AuthSubscription.
+	Auth string `toml:"auth"`
 }
 
 // Priors maps optimizer name to its benchmark prior.
@@ -89,6 +111,15 @@ func (p Prior) validate(name string) error {
 	if p.SuccessDiff < p.SuccessCILow {
 		return fmt.Errorf("benchmark prior for %q has a success_diff below its own success_ci_low, so its success range is wrong", name)
 	}
+	if strings.TrimSpace(p.Agent) == "" {
+		return fmt.Errorf("benchmark prior for %q must name the agent it was measured with", name)
+	}
+	if strings.HasPrefix(src, "bench:") && strings.TrimSpace(p.AgentVersion) == "" {
+		return fmt.Errorf("benchmark prior for %q comes from a study, so it must name the agent version the study pinned", name)
+	}
+	if p.Auth != AuthAPIKey && p.Auth != AuthSubscription {
+		return fmt.Errorf("benchmark prior for %q must say how the agent was signed in: auth = %q or %q", name, AuthAPIKey, AuthSubscription)
+	}
 	return nil
 }
 
@@ -115,10 +146,17 @@ func init() {
 }
 
 // sd is the prior's standard deviation for the effect on one user: the
-// benchmark's own uncertainty plus the spread between users.
-func (p Prior) sd() float64 {
+// benchmark's own uncertainty plus the spread between users. For a subscriber
+// (planShare: the user's headline is a share of the plan limit) a prior
+// measured with an API key is in a different unit, so the spread between users
+// is widened by planShareWidening.
+func (p Prior) sd(planShare bool) float64 {
 	se := (p.CostCIHigh - p.CostCILow) / (2 * 1.96)
-	return math.Sqrt(se*se + heterogeneity*heterogeneity)
+	h := heterogeneity
+	if planShare && p.Auth == AuthAPIKey {
+		h *= planShareWidening
+	}
+	return math.Sqrt(se*se + h*h)
 }
 
 // Supports reports whether the benchmark evidence alone clears the ship rule:
@@ -150,7 +188,10 @@ type Combined struct {
 // A prior never hides a loss: if the user's own range is wholly above zero (their
 // sessions measurably cost more), it is shown unchanged, however good the
 // benchmark looked.
-func combine(est, lo, hi float64, p Prior) Combined {
+//
+// planShare is true when the user's headline is a share of the plan limit (a
+// subscriber); see Prior.sd.
+func combine(est, lo, hi float64, p Prior, planShare bool) Combined {
 	if lo > 0 {
 		return Combined{Value: est, Low: lo, High: hi}
 	}
@@ -158,7 +199,7 @@ func combine(est, lo, hi float64, p Prior) Combined {
 	if se < 1e-6 {
 		se = 1e-6
 	}
-	ps := p.sd()
+	ps := p.sd(planShare)
 	wd, wp := 1/(se*se), 1/(ps*ps)
 	mean := (est*wd + p.CostChange*wp) / (wd + wp)
 	half := 1.96 / math.Sqrt(wd+wp)

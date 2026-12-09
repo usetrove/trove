@@ -1,3 +1,4 @@
+import json
 import re
 import tomllib
 from pathlib import Path
@@ -7,7 +8,7 @@ import yaml
 
 from trovebench.cli import main
 from trovebench.defaults_gen import (CONTRADICTED, GO_MIN_COST_REDUCTION_PCT, GO_MIN_PAIRS, GO_SUCCESS_MARGIN_PTS, INCONCLUSIVE,
-                                     SUPPORTED, DefaultsError, evaluate, generate)
+                                     SUPPORTED, DefaultsError, evaluate, evaluate_priors, generate, generate_all, single_item)
 
 REPO = Path(__file__).resolve().parents[2]
 SEED = (REPO / "bench" / "defaults_seed.toml").read_text(encoding="utf-8")
@@ -44,6 +45,11 @@ def run_study(tmp_path, study=STUDY, effects=EFFECTS, name="opt-sim"):
     batch = tmp_path / "2026-11-06" / name
     assert main(["prereg", str(sp)]) == 0
     assert main(["run", "--study", str(sp), "--tasks", str(tasks), "--batch", str(batch), "--simulate", str(ep)]) == 0
+    # A simulated run records no real agent. Name one, as a real run's versions.json does, so a prior can say which
+    # agent and version it was measured with; the simulated flag stays, so only allow_simulated reads it.
+    vp = batch / "versions.json"
+    v = json.loads(vp.read_text(encoding="utf-8"))
+    vp.write_text(json.dumps({**v, "agent": "claude_code", "agent_version_pinned": "2.1.319"}), encoding="utf-8")
     return batch
 
 
@@ -84,13 +90,15 @@ def test_generation_upgrades_adds_and_removes(batch):
     assert new["evidence"] == "benchmark" and new["action"] == "shadow" and "{repeat_reads}" in new["reason"]
     assert d["release"] == "bench-2026-11-06"
     assert sum(r["evidence"] == "benchmark" for r in d["rule"]) == 2
+    # Priors follow the conditions, not the recommends names: each single-optimizer condition that cleared the rule
+    # gives its own optimizer's prior; the hooks bundle and passthrough give none.
     p = tomllib.loads(priors)["optimizers"]
-    assert set(p) == {"hook_repeat_read", "duplicate_result_collapser"}
+    assert set(p) == {"noise_normalizer", "duplicate_result_collapser"}
     for v in p.values():                                                 # consistent with Go Prior.Supports and Prior.validate
         assert v["source"].startswith("bench:") and v["success_diff"] >= v["success_ci_low"]
         assert v["pairs"] >= GO_MIN_PAIRS and v["cost_ci_high"] <= -GO_MIN_COST_REDUCTION_PCT / 100
         assert v["success_ci_low"] >= -GO_SUCCESS_MARGIN_PTS / 100 and v["cost_ci_low"] <= v["cost_change"] <= v["cost_ci_high"]
-    assert p["hook_repeat_read"]["cost_change"] == pytest.approx(-0.2, abs=0.03)
+    assert p["noise_normalizer"]["cost_change"] == pytest.approx(-0.2, abs=0.03)
 
 
 def test_generation_is_deterministic(batch):
@@ -135,15 +143,93 @@ def test_cli_refuses_simulated_results(batch, tmp_path, capsys):
     assert "simulated" in capsys.readouterr().err and not out.exists()
 
 
-def test_a_prior_kind_writes_a_prior_and_never_a_rule(tmp_path):
-    # kind "prior" (for example model_default, which `trove optimize suggest` reads) feeds priors.toml only.
+def test_a_prior_kind_never_writes_a_rule_and_cannot_rename_a_prior(tmp_path):
+    # kind "prior" never becomes a recommender rule. Nor can it file one condition's result under another name:
+    # the prior is named after what the condition changed (duplicate_result_collapser), never after `recommends`.
     study = {**STUDY, "recommends": {"alone_duplicate_result_collapser": {"rule_id": "cheaper-default", "kind": "prior", "name": "model_default"}}}
     b = run_study(tmp_path, study=study)
     defaults, priors, findings = generate(SEED, [b], allow_simulated=True)
     f = next(x for x in findings if x.name == "model_default")
-    assert f.kind == "prior"
+    assert f.kind == "prior" and f.status == SUPPORTED
     assert "cheaper-default" not in defaults and "model_default" not in defaults
-    if f.status == SUPPORTED:
-        assert "[optimizers.model_default]" in priors
-    else:
-        assert "model_default" not in priors
+    assert "model_default" not in priors and "[optimizers.duplicate_result_collapser]" in priors
+
+
+@pytest.mark.parametrize("cond,want", [
+    ("alone_noise_normalizer", "noise_normalizer"),
+    ("alone_hook_repeat_read", "hook_repeat_read"),
+    ("alone_hook_output_dedup", "hook_output_dedup"),         # registers the MCP server, but changes one optimizer
+    ("alone_verbosity_steer", "verbosity_steer"),
+    ("alone_model_router", "model_router"),
+    ("default_model", "model_default"),                       # the prior `trove optimize suggest` reads
+])
+def test_single_item_conditions_name_their_one_optimizer(cond, want):
+    assert single_item(cond, "claude_code", "claude-haiku-5-5") == (want, "")
+
+
+@pytest.mark.parametrize("cond,why", [
+    ("trove_full", "bundle"), ("passthrough_plugin", "bundle"), ("hooks", "bundle"), ("all_safe", "bundle"),
+    ("hooks_gateway", "bundle"), ("passthrough", "changes no optimizer"), ("task_scout", "feature"),
+    ("profile_quick_fix", "feature"),
+])
+def test_bundles_and_non_optimizers_have_no_single_item(cond, why):
+    name, reason = single_item(cond, "claude_code", "claude-haiku-5-5")
+    assert name == "" and why in reason
+    if why == "bundle":
+        assert "rule 9" in reason
+
+
+def test_alone_condition_writes_one_prior_with_agent_and_auth(batch):
+    _, priors, _, pf = generate_all(SEED, [batch], allow_simulated=True)
+    got = {f.condition: f for f in pf}
+    nn = got["alone_noise_normalizer"]
+    assert nn.written and nn.name == "noise_normalizer" and nn.source.startswith("bench:opt-sim@")
+    v = tomllib.loads(priors)["optimizers"]["noise_normalizer"]
+    assert set(v) == {"cost_change", "cost_ci_low", "cost_ci_high", "success_diff", "success_ci_low", "pairs", "source",
+                      "agent", "agent_version", "auth"}
+    assert (v["agent"], v["agent_version"], v["auth"]) == ("claude_code", "2.1.319", "api_key")
+    assert v["pairs"] == nn.pairs and v["cost_change"] == pytest.approx(nn.cost_change)
+    assert v["source"] == nn.source and v["success_ci_low"] == pytest.approx(nn.success_ci_low)
+
+
+def test_bundle_condition_writes_no_prior_and_says_why(batch):
+    _, priors, _, pf = generate_all(SEED, [batch], allow_simulated=True)
+    hooks = next(f for f in pf if f.condition == "hooks")
+    assert not hooks.written and hooks.name == "" and "bundle" in hooks.why and "rule 9" in hooks.why
+    for item in ("hook_repeat_read", "hook_read_limit", "hook_quiet_commands"):
+        assert f"[optimizers.{item}]" not in priors
+    # Every left-out condition carries its reason, which the CLI prints.
+    assert any(not f.written and "changes no optimizer" in f.why for f in evaluate_priors(batch, allow_simulated=True))
+
+
+def test_subscription_auth_is_carried_and_unknown_auth_refused(tmp_path):
+    b = run_study(tmp_path)
+    vp = b / "versions.json"
+    v = json.loads(vp.read_text(encoding="utf-8"))
+    vp.write_text(json.dumps({**v, "auth": "subscription"}), encoding="utf-8")
+    assert tomllib.loads(generate(SEED, [b], allow_simulated=True)[1])["optimizers"]["noise_normalizer"]["auth"] == "subscription"
+    vp.write_text(json.dumps({**v, "auth": "oauth"}), encoding="utf-8")
+    with pytest.raises(DefaultsError, match="auth"):
+        evaluate_priors(b, allow_simulated=True)
+
+
+def test_a_prior_needs_the_pinned_agent_version(tmp_path):
+    b = run_study(tmp_path)
+    vp = b / "versions.json"
+    v = json.loads(vp.read_text(encoding="utf-8"))
+    del v["agent_version_pinned"]
+    vp.write_text(json.dumps(v), encoding="utf-8")
+    nn = next(f for f in evaluate_priors(b, allow_simulated=True) if f.condition == "alone_noise_normalizer")
+    assert not nn.written and "agent version" in nn.why
+    assert "optimizers" not in tomllib.loads(generate(SEED, [b], allow_simulated=True)[1])
+
+
+def test_published_launch_studies_give_no_prior():
+    # launch-1 and launch-3 ran only bundles (passthrough_plugin, trove_full) against passthrough.
+    dirs = [REPO / "bench" / "published" / n for n in ("launch-1", "launch-3")]
+    _, priors, _, pf = generate_all(SEED, dirs)
+    assert tomllib.loads(priors) == {"version": 1}
+    assert pf and all(not f.written and "bundle" in f.why for f in pf)
+    assert {f.condition for f in pf} == {"passthrough_plugin", "trove_full"}
+    shipped = (REPO / "internal" / "experiment" / "priors.toml").read_text(encoding="utf-8")
+    assert shipped == priors
