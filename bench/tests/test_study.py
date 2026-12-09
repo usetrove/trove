@@ -134,3 +134,18 @@ def test_colon_condition_names_are_rejected_with_the_fix(tmp_path):
     from trovebench.conditions import parse_condition
 
     assert parse_condition("alone_noise_normalizer", "claude_code").name == "alone_noise_normalizer"
+
+
+def test_cost_per_pass_primary_and_turns_secondary(tmp_path):
+    s = load_study(write(tmp_path, primary_metric="cost_per_pass_usd", secondary_metrics=["success_rate", "turns", "latency_s"]))
+    assert s.primary_metric == "cost_per_pass_usd" and "turns" in s.secondary_metrics
+    with pytest.raises(StudyError, match="primary_metric"):
+        load_study(write(tmp_path, primary_metric="turns"))     # reported, never tested
+
+
+def test_task_explore_needs_the_override_model(tmp_path):
+    with pytest.raises(StudyError, match="route_to"):
+        load_study(write(tmp_path, baseline_condition="passthrough", conditions=["passthrough", "task_explore"]))
+    s = load_study(write(tmp_path, baseline_condition="passthrough", conditions=["passthrough", "task_explore"],
+                         route_to="claude-haiku-5-5"))
+    assert s.comparisons == (("task_explore", "passthrough"),)

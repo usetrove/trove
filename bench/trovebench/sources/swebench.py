@@ -31,7 +31,7 @@ from typing import Callable
 from urllib.parse import quote
 
 from ..manifest import Task
-from .common import apply_patch_step, split_diff, write_task
+from .common import apply_patch_step, is_test_path, split_diff, write_task
 
 DATASET = "princeton-nlp/SWE-bench_Verified"
 HF_API = f"https://huggingface.co/api/datasets/{DATASET}"
@@ -152,11 +152,22 @@ def row_task(row: dict, revision: str, *, image: str | None = None, arch: str = 
     return task, row["patch"]
 
 
+def source_files_changed(row: dict) -> int:
+    """How many non-test files the upstream fix (the gold patch) changes: a fixed, pre-run measure of how spread out
+    the work is, used to pick tasks where finding the code matters."""
+    return len({p for p, _ in split_diff(row.get("patch") or "") if not is_test_path(p)})
+
+
 def generate(rows: list[dict], revision: str, out_dir: Path, *, n: int, seed: int, image: str | None = None,
-             arch: str = "x86_64") -> list[Task]:
-    eligible = sorted((r for r in rows if r["repo"] in PYTEST_REPOS), key=lambda r: r["instance_id"])
+             arch: str = "x86_64", min_files: int = 0) -> list[Task]:
+    """A seeded sample of n pytest-repo tasks. min_files keeps only tasks whose gold patch changes at least that many
+    non-test files; 0 (the default) filters nothing, so earlier selections are unchanged."""
+    eligible = sorted((r for r in rows if r["repo"] in PYTEST_REPOS and source_files_changed(r) >= min_files),
+                      key=lambda r: r["instance_id"])
     if not eligible:
-        raise ValueError("No SWE-bench rows use a pytest-based repo; the dataset layout may have changed.")
+        raise ValueError("No SWE-bench rows use a pytest-based repo"
+                         + (f" with a fix touching {min_files}+ source files" if min_files else "")
+                         + "; the dataset layout may have changed.")
     chosen = random.Random(seed).sample(eligible, min(n, len(eligible)))
     tasks = []
     for row in sorted(chosen, key=lambda r: r["instance_id"]):

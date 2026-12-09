@@ -12,7 +12,9 @@ from pathlib import Path
 
 import yaml
 
-PRIMARY_METRICS = ("billed_cost_usd", "success_rate", "latency_s")
+PRIMARY_METRICS = ("billed_cost_usd", "success_rate", "latency_s", "cost_per_pass_usd")
+# Secondary metrics are reported, never tested: turns is shown per condition (mean agent turns per run).
+SECONDARY_METRICS = PRIMARY_METRICS + ("turns",)
 EFFORTS = ("low", "medium", "high")
 _TOP = {"id", "title", "hypothesis", "primary_metric", "secondary_metrics", "baseline_condition", "conditions",
         "efforts", "tasks", "repeats", "order_seed", "analysis", "ship_rule", "budget", "agent", "model", "cost_basis", "parity", "claims", "recommends",
@@ -119,9 +121,9 @@ def _validate(s: Study, path: Path) -> None:
         raise StudyError(f"{path}: id '{s.id}' must be non-empty and use only letters, digits, - and _ (it names a folder).")
     if s.primary_metric not in PRIMARY_METRICS:
         raise StudyError(f"{path}: primary_metric '{s.primary_metric}' must be one of {', '.join(PRIMARY_METRICS)}.")
-    bad = [m for m in s.secondary_metrics if m not in PRIMARY_METRICS or m == s.primary_metric]
+    bad = [m for m in s.secondary_metrics if m not in SECONDARY_METRICS or m == s.primary_metric]
     if bad:
-        raise StudyError(f"{path}: secondary_metrics {bad} must be different from the primary metric and one of {', '.join(PRIMARY_METRICS)}.")
+        raise StudyError(f"{path}: secondary_metrics {bad} must be different from the primary metric and one of {', '.join(SECONDARY_METRICS)}.")
     colon = [c for c in s.conditions if ":" in c]
     if colon:
         raise StudyError(f"{path}: write {colon[0]!r} as {colon[0].replace(':', '_')!r}. Studies name conditions the way records "
@@ -136,7 +138,7 @@ def _validate(s: Study, path: Path) -> None:
         raise StudyError(f"{path}: repeats must be at least 1.")
     if s.staged and s.repeats < 2:
         raise StudyError(f"{path}: a staged study looks at the data after each repeat, so it needs repeats of at least 2.")
-    routed = [c for c in s.conditions if c in ("trove_full", "alone_model_router", "default_model")]
+    routed = [c for c in s.conditions if c in ("trove_full", "alone_model_router", "default_model", "task_explore")]
     if routed and not s.route_to:
         raise StudyError(f"{path}: condition {routed[0]} uses the cheaper model, so the study must name it in route_to.")
     bad = [e for e in s.efforts if e not in EFFORTS]

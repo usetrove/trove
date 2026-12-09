@@ -89,6 +89,8 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("-n", type=int, default=10, help="how many tasks")
     f.add_argument("--seed", type=int, default=1, help="seed for the random subset")
     f.add_argument("--commit", help="polyglot: exact commit to check out and record")
+    f.add_argument("--min-files", type=int, default=0,
+                   help="swebench: only tasks whose upstream fix changes at least this many non-test files")
     f.add_argument("--image", default=None,
                    help="swebench: build our own environment on this base image (for example python:3.9-slim) instead "
                         "of using the official prebuilt SWE-bench image (the default; recommended)")
@@ -328,7 +330,7 @@ def _cmd_fetch(args) -> int:
               "Exercise text is copyright Exercism: keep these local.")
     else:
         rows, rev = swebench.fetch_rows(lambda u: http_get(u))
-        tasks = swebench.generate(rows, rev, out, n=args.n, seed=args.seed, image=args.image)
+        tasks = swebench.generate(rows, rev, out, n=args.n, seed=args.seed, image=args.image, min_files=args.min_files)
         print(f"Wrote {len(tasks)} SWE-bench Verified task(s) to {out}, dataset revision {rev[:10]}. "
               "Run `validate` next. The first run downloads each task's official image (these are large), so check free disk first.")
     return 0

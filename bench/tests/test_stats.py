@@ -128,3 +128,36 @@ def test_interval_resamples_whole_tasks_not_runs():
     assert five.n_pairs == 200 and one.n_pairs == 40
     assert five.cost_ci == pytest.approx(one.cost_ci)
     assert five.verdict == one.verdict
+
+
+# ---- cost per passing task (primary metric cost_per_pass_usd) ----------------------------------------------------
+
+def test_per_pass_change_pct_edges():
+    import math
+
+    from trovebench.stats import per_pass_change_pct
+    assert per_pass_change_pct(10, 10, 8, 10) == pytest.approx(-20.0)
+    assert per_pass_change_pct(10, 10, 8, 5) == pytest.approx(60.0)     # cheaper in total, dearer per pass
+    assert math.isnan(per_pass_change_pct(10, 0, 8, 5))                 # no reference pass: undefined
+    assert per_pass_change_pct(10, 5, 8, 0) == math.inf                 # treated never passes
+
+
+def test_per_pass_rule_does_not_count_giving_up_as_a_saving():
+    per_pass = ShipRule(bootstrap_resamples=2000, cost_metric="per_pass")
+    # 20% cheaper and as good: a saving either way.
+    assert verdict(paired_runs(40, 1.0, 0.8), per_pass).verdict == SHIP
+    # 10% cheaper in total but passes only half the tasks against all of them: per pass it costs 80% more.
+    runs = paired_runs(40, 1.0, 0.9, tr_pass=lambda i: (i // 2) % 2 == 0)
+    total, pp = verdict(runs), verdict(runs, per_pass)
+    assert total.cost_change_pct == pytest.approx(-10.0)
+    assert pp.cost_change_pct == pytest.approx(80.0) and pp.verdict == DONT_SHIP
+    assert pp.reason.startswith("Even the best case")
+    with pytest.raises(ValueError, match="cost_metric"):
+        ShipRule.from_dict({"cost_metric": "median"})
+
+
+def test_per_pass_rule_needs_reference_passes():
+    rule = ShipRule(bootstrap_resamples=2000, cost_metric="per_pass")
+    # The reference passes in only 2 of 40 runs, so most resamples have no reference pass.
+    c = verdict(paired_runs(40, 1.0, 0.8, ref_pass=lambda i: i == 0), rule)
+    assert c.verdict == NEED_MORE_DATA and "undefined" in c.reason

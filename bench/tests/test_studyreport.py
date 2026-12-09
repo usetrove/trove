@@ -139,3 +139,28 @@ def test_report_shows_the_rule_figure_and_the_true_cost_source(tmp_path, basis, 
     assert "Total cost change, est. (rule CI)" in md
     assert source in md
     assert "-30.0%" in md      # all_safe costs 0.70 of direct in total: the rule's figure is in the table
+
+
+def test_cost_per_pass_study_decides_on_cost_per_passing_task(tmp_path):
+    from trovebench.studyreport import ship_rule_for
+    p, s = study(tmp_path, primary_metric="cost_per_pass_usd", secondary_metrics=["success_rate", "turns"], efforts=[],
+                 baseline_condition="passthrough", conditions=["passthrough", "task_explore"], route_to="claude-haiku-5-5",
+                 parity={}, claims=[], ship_rule={"min_pairs": 10})
+    assert ship_rule_for(s).cost_metric == "per_pass"
+    recs = []
+    for t in range(20):
+        for seed in range(2):
+            # task_explore is 10% cheaper per run but fails every other task: dearer per passing task.
+            for c, cost, ok in (("passthrough", 1.0, True), ("task_explore", 0.9, t % 2 == 0)):
+                r = rec(f"t{t}", seed, c, cost, ok)
+                recs.append(dataclasses.replace(r, run_id=run_id(f"t{t}", c, seed), agent_cost_usd=cost))
+    write_lock(p)
+    s, lock = verify_lock(p)
+    out = tmp_path / "out"
+    an = write_study_report(out, s, lock, recs, {"agent": "fake", "model": "m", "fake_agent": True}, p.read_text())
+    row = next(r for r in an.rows if r.stratum == "all")
+    assert row.ship.cost_change_pct == pytest.approx(80.0) and row.verdict == "dont_ship"
+    assert row.p_primary == row.inference.p_cost_per_pass
+    md = (out / "report.md").read_text(encoding="utf-8")
+    assert "Cost per passing task change" in md and "Mean turns" in md and "cost per passing task change*" in md
+    assert "cost_per_pass_change_pct" in (out / "comparisons.csv").read_text(encoding="utf-8")

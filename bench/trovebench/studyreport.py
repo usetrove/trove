@@ -70,6 +70,8 @@ class StudyAnalysis:
 def ship_rule_for(study: Study) -> ShipRule:
     d = {"confidence": 1 - study.look_alpha, "bootstrap_resamples": study.analysis.bootstrap_resamples,
          "bootstrap_seed": study.analysis.bootstrap_seed, **study.ship_rule, "reference": study.baseline_condition}
+    if study.primary_metric == "cost_per_pass_usd":
+        d["cost_metric"] = "per_pass"
     return ShipRule.from_dict(d)
 
 
@@ -87,7 +89,8 @@ def judge_claim(claimed_pct: float, ci: tuple[float, float] | None) -> str:
 
 
 def _primary_p(study: Study, i: inf.Inference) -> float:
-    return {"billed_cost_usd": i.p_wilcoxon, "success_rate": i.p_mcnemar, "latency_s": i.p_latency_wilcoxon}[study.primary_metric]
+    return {"billed_cost_usd": i.p_wilcoxon, "success_rate": i.p_mcnemar, "latency_s": i.p_latency_wilcoxon,
+            "cost_per_pass_usd": i.p_cost_per_pass}[study.primary_metric]
 
 
 def analyze_study(study: Study, records: Sequence[RunRecord]) -> StudyAnalysis:
@@ -175,7 +178,8 @@ def write_study_report(out: Path, study: Study, lock: dict, records: Sequence[Ru
          ["condition", "reference", "effort", "n_pairs", "n_tasks", "median_cost_change_pct", "ci_lo", "ci_hi",
           "median_cost_diff_usd", "success_diff_pts", "success_ci_lo", "success_ci_hi", "median_latency_diff_s",
           "p_wilcoxon", "p_permutation", "p_mcnemar", "p_primary", "p_adjusted", "effort_heterogeneity_p", "verdict",
-          "rule_cost_change_pct", "rule_cost_ci_lo", "rule_cost_ci_hi", "rule_success_diff_pts", "rule_success_ci_lo"],
+          "rule_cost_change_pct", "rule_cost_ci_lo", "rule_cost_ci_hi", "rule_success_diff_pts", "rule_success_ci_lo",
+          "cost_per_pass_change_pct", "cost_per_pass_ci_lo", "cost_per_pass_ci_hi", "p_cost_per_pass"],
          [_comp_csv(r) for r in an.rows if r.inference])
     if an.parity:
         _csv(out / "parity.csv", ["effort", "n_units", "gateway_saving_pct", "gateway_ci_lo", "gateway_ci_hi", "plugin_saving_pct",
@@ -205,7 +209,8 @@ def _comp_csv(r: CompRow) -> list:
             _f(i.p_wilcoxon, 4), _f(i.p_permutation, 4), _f(i.p_mcnemar, 4), _f(r.p_primary, 4), _f(r.p_adjusted, 4),
             "" if r.heterogeneity_p is None else _f(r.heterogeneity_p, 4), r.verdict,
             _f(r.ship.cost_change_pct, 2), _f(r.ship.cost_ci[0], 2), _f(r.ship.cost_ci[1], 2),
-            _f(r.ship.success_diff_pts, 2), _f(r.ship.success_ci[0], 2)]
+            _f(r.ship.success_diff_pts, 2), _f(r.ship.success_ci[0], 2),
+            _f(i.cost_per_pass_change_pct, 2), *(_f(x, 2) for x in i.cost_per_pass_change_ci), _f(i.p_cost_per_pass, 4)]
 
 
 def _ci(ci, nd=1, suffix="") -> str:
@@ -235,20 +240,25 @@ def _markdown(study: Study, lock: dict, an: StudyAnalysis, recs, versions: dict,
               else "the token counts the agent itself reported")
     a("**How to read the numbers.** Pass/fail, wall time and token counts are *measured*. Cost is *estimated*: list price applied to "
       f"{source}, using the same source for every condition (`{study.cost_basis}` basis). It is not an invoice. "
-      "Two cost changes are shown against the baseline. The *total cost change* (total treated cost over total baseline cost) is "
-      "the figure the decision rule uses, with its interval at the rule's confidence level. The *median cost change* is the typical "
-      "per-pair change, for context. Both intervals come from a bootstrap that resamples whole tasks, "
+      + ("Two cost changes are shown against the baseline. The *cost per passing task change* (total cost over the number of "
+         "passing runs, in each arm) is the figure the decision rule uses, with its interval at the rule's confidence level, so an "
+         "arm that is cheaper only because it fails more cannot count as a saving. The *median cost change* is the typical "
+         if study.primary_metric == "cost_per_pass_usd" else
+         "Two cost changes are shown against the baseline. The *total cost change* (total treated cost over total baseline cost) is "
+         "the figure the decision rule uses, with its interval at the rule's confidence level. The *median cost change* is the typical ")
+      + "per-pair change, for context. Both intervals come from a bootstrap that resamples whole tasks, "
       "because repeats of one task are not independent.\n")
     if an.incomplete_units:
         a(f"> {an.incomplete_units} of {an.total_units} unit(s) (a task, repeat and effort level) are missing a gradeable run in at least one condition. "
           "They are left out of every paired comparison.\n")
 
     a("## Decisions\n")
-    a(f"Rule: ship only if, over at least **{rule.min_pairs}** pairs against `{rule.reference}`, the {rule.confidence:.0%} interval of the cost change "
+    a(f"Rule: ship only if, over at least **{rule.min_pairs}** pairs against `{rule.reference}`, the {rule.confidence:.0%} interval of the "
+      f"{'cost per passing task change' if rule.cost_metric == 'per_pass' else 'cost change'} "
       f"is entirely at or below **-{rule.min_cost_reduction_pct:g}%**, success does not fall by more than **{rule.success_margin_pts:g} points** "
       f"(interval lower bound), and the primary p-value is below **{study.look_alpha:g}** after "
       f"{'Holm' if study.analysis.multiple_comparison == 'holm' else 'no'} correction.\n")
-    a(_table(an.rows, ALL))
+    a(_table(an.rows, ALL, rule.cost_metric == "per_pass"))
     for r in (x for x in an.rows if x.stratum == ALL and x.inference):
         a(f"- `{r.condition}`: {r.reason}")
     a("")
@@ -257,7 +267,7 @@ def _markdown(study: Study, lock: dict, an: StudyAnalysis, recs, versions: dict,
         a("Effort-level results are descriptive; each level has fewer pairs than the pooled result.\n")
         for lvl in study.efforts:
             a(f"### {lvl}\n")
-            a(_table(an.rows, lvl))
+            a(_table(an.rows, lvl, rule.cost_metric == "per_pass"))
         het = [(r.condition, r.heterogeneity_p) for r in an.rows if r.heterogeneity_p is not None]
         if het:
             a("Does the effect differ by effort? Permutation test of the spread between levels (small p suggests it does):\n")
@@ -289,11 +299,11 @@ def _markdown(study: Study, lock: dict, an: StudyAnalysis, recs, versions: dict,
           "below it (a bigger saving than claimed); 'overstated' means a saving exists but is smaller than claimed; 'not supported' means no saving was detected. "
           "A claim is about the vendor's own workload, so a mismatch here is about this task suite, not proof the vendor is wrong.\n")
     a("## Per condition\n")
-    a("| Condition | Runs | Excluded | Mean cost (est.) | Median cost (est.) | Success rate (95% CI) |")
-    a("|---|---:|---:|---:|---:|---|")
+    a("| Condition | Runs | Excluded | Mean cost (est.) | Median cost (est.) | Success rate (95% CI) | Mean turns |")
+    a("|---|---:|---:|---:|---:|---|---:|")
     for s in an.summaries:
         a(f"| `{s.condition}` | {s.n_runs} | {s.n_excluded} | ${s.mean_cost:.4f} | ${s.median_cost:.4f} | "
-          f"{s.success_rate:.0%} ({s.success_ci[0]:.0%}, {s.success_ci[1]:.0%}) |")
+          f"{s.success_rate:.0%} ({s.success_ci[0]:.0%}, {s.success_ci[1]:.0%}) | {s.mean_turns:.1f} |")
     a("")
     if charts:
         a("## Charts\n")
@@ -317,8 +327,9 @@ def _markdown(study: Study, lock: dict, an: StudyAnalysis, recs, versions: dict,
     return "\n".join(L)
 
 
-def _table(rows: Sequence[CompRow], stratum: str) -> str:
-    out = ["| Condition | Pairs | Total cost change, est. (rule CI) | Median cost change, est. (CI) | Success diff, pts (CI) | Median latency diff | p (primary, adj.) | Verdict |",
+def _table(rows: Sequence[CompRow], stratum: str, per_pass: bool = False) -> str:
+    rule_col = "Cost per passing task change" if per_pass else "Total cost change"
+    out = [f"| Condition | Pairs | {rule_col}, est. (rule CI) | Median cost change, est. (CI) | Success diff, pts (CI) | Median latency diff | p (primary, adj.) | Verdict |",
            "|---|---:|---|---|---|---|---|---|"]
     for r in rows:
         if r.stratum != stratum:

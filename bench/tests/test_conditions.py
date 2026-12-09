@@ -220,3 +220,21 @@ def test_default_model_runs_the_whole_session_on_the_cheaper_model():
     assert c.model == "claude-haiku-5-5" and c.uses_gateway and c.on == () and not c.route_to
     with pytest.raises(ConditionError, match="route_to"):
         parse_condition("default_model", "claude_code")
+
+
+def test_task_explore_installs_the_pinned_override_behind_a_passthrough_gateway():
+    from trovebench.conditions import feature_prompt, feature_setup
+    with pytest.raises(ConditionError, match="route_to"):
+        parse_condition("task_explore", "claude_code")
+    c = parse_condition("task_explore", "claude_code", route_to="claude-haiku-5-5")
+    assert c.uses_gateway and c.on == () and not c.uses_hooks and not c.uses_mcp and c.feature == "explore"
+    assert c.subagent_model == "claude-haiku-5-5" and not c.route_to and not c.model
+    cmds = feature_setup(c, "x")
+    assert cmds[0] == ("trove tasks apply explore --yes --project . --routine-model claude-haiku-5-5 "
+                       "--routine-effort low")
+    assert cmds[1] == "grep -qx 'model: claude-haiku-5-5' .claude/agents/trove-explore.md"
+    assert cmds[2] == "grep -qx 'effort: low' .claude/agents/trove-explore.md"
+    assert feature_prompt(c, "fix it") == "fix it"
+    # Everything else equal: the gateway config is passthrough's, line for line, apart from the name comment.
+    base = parse_condition("passthrough", "claude_code")
+    assert render_config_toml(c).splitlines()[1:] == render_config_toml(base).splitlines()[1:]

@@ -120,3 +120,16 @@ def test_parity_not_estimable_when_gateway_saves_nothing():
     assert not math.isnan(p.plugin_saving_pct)
     with pytest.raises(ValueError):
         parity([], resamples=100, seed=1, confidence=0.95)
+
+
+def test_cost_per_pass_inference():
+    from trovebench.inference import per_pass_permutation_test
+    clear = make_pairs(paired_runs(40, lambda i: 1.0 + 0.1 * (i % 3), lambda i: 0.7 + 0.1 * (i % 3)), "passthrough", "all_safe")
+    i = infer(clear, resamples=2000, seed=1, confidence=0.95)
+    assert i.cost_per_pass_change_pct < -20 and i.cost_per_pass_change_ci[1] < 0 and i.p_cost_per_pass < 0.01
+    same = make_pairs(paired_runs(40, lambda i: 1.0 + 0.1 * (i % 3), lambda i: 1.0 + 0.1 * (i % 3)), "passthrough", "all_safe")
+    assert per_pass_permutation_test(same, resamples=2000, seed=1) > 0.9
+    # Cheaper but fails half the time: cost per pass rises even though total cost falls.
+    worse = make_pairs(paired_runs(40, 1.0, 0.7, tr_pass=lambda i: i % 2 == 0), "passthrough", "all_safe")
+    w = infer(worse, resamples=2000, seed=1, confidence=0.95)
+    assert w.cost_per_pass_change_pct == pytest.approx(40.0) and w.p_cost_per_pass < 0.05

@@ -254,3 +254,16 @@ def test_gold_and_test_patches_apply_to_a_real_repo(tmp_path):
     for chunk in parts.values():
         run("git", "apply", "--whitespace=nowarn", "-", input=chunk)
     assert (r / "src" / "app.py").read_text() == "x = 2\n" and (r / "tests" / "test_app.py").read_text() == "b\n"
+
+
+def test_swebench_min_files_keeps_fixes_that_touch_many_source_files(tmp_path):
+    def patch(*paths):
+        return "".join(f"diff --git a/{q} b/{q}\n--- a/{q}\n+++ b/{q}\n@@ -1 +1 @@\n-a\n+b\n" for q in paths)
+    wide = {**swe_row(1), "patch": patch("src/a.py", "src/b.py", "src/c.py", "tests/test_a.py")}
+    narrow = {**swe_row(2), "patch": patch("src/a.py", "src/b.py", "tests/test_a.py", "tests/test_b.py")}
+    assert swebench.source_files_changed(wide) == 3 and swebench.source_files_changed(narrow) == 2
+    got = swebench.generate([wide, narrow], "rev", tmp_path / "a", n=10, seed=1, min_files=3)
+    assert [t.id for t in got] == ["swebench-psf__requests-1"]
+    assert len(swebench.generate([wide, narrow], "rev", tmp_path / "b", n=10, seed=1)) == 2   # default filters nothing
+    with pytest.raises(ValueError, match="3\\+ source files"):
+        swebench.generate([narrow], "rev", tmp_path / "c", n=10, seed=1, min_files=3)

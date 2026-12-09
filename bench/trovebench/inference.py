@@ -13,7 +13,7 @@ import statistics
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
-from .stats import Pair
+from .stats import Pair, per_pass_change_pct
 
 EXACT_WILCOXON_MAX_N = 25
 EXACT_PERMUTATION_MAX_N = 16
@@ -116,6 +116,33 @@ def sign_flip_permutation_test(diffs: Sequence[float], *, resamples: int, seed: 
     return (hits + 1) / (resamples + 1)
 
 
+def per_pass_permutation_test(pairs: Sequence[Pair], *, resamples: int, seed: int) -> float:
+    """Two-sided paired randomization test of "the condition makes no difference" for cost per passing task.
+    Under that null the two runs of a pair are exchangeable, so each draw swaps the arms of every pair with
+    probability 1/2 and recomputes |log(treated cost per pass / reference cost per pass)|. A draw where an arm has
+    no pass counts as at least as extreme as anything (infinite), and so does an observed ratio with no pass."""
+    def stat(swaps: Sequence[bool]) -> float:
+        rc = rp = tc = tp = 0.0
+        for p, s in zip(pairs, swaps):
+            r, t = (p.treated, p.ref) if s else (p.ref, p.treated)
+            rc += r.cost_usd
+            rp += r.passed
+            tc += t.cost_usd
+            tp += t.passed
+        if rp == 0 or tp == 0 or rc <= 0 or tc <= 0:
+            return math.inf
+        return abs(math.log((tc / tp) / (rc / rp)))
+
+    n = len(pairs)
+    if n == 0:
+        return 1.0
+    observed = stat([False] * n)
+    eps = 1e-12 * max(1.0, observed) if math.isfinite(observed) else 0.0
+    rng = random.Random(seed)
+    hits = sum(stat([rng.random() < 0.5 for _ in range(n)]) >= observed - eps for _ in range(resamples))
+    return (hits + 1) / (resamples + 1)
+
+
 def mcnemar_exact(only_treated_passed: int, only_reference_passed: int) -> float:
     """Two-sided exact McNemar p from the discordant pair counts."""
     b, c = only_treated_passed, only_reference_passed
@@ -158,6 +185,10 @@ class Inference:
     median_latency_diff_s: float
     median_latency_diff_ci: tuple[float, float]
     p_latency_wilcoxon: float
+    # Cost per passing task: (total cost / passing runs) in each arm, treated against reference, in percent.
+    cost_per_pass_change_pct: float = math.nan
+    cost_per_pass_change_ci: tuple[float, float] = (math.nan, math.nan)
+    p_cost_per_pass: float = 1.0
 
 
 def effort_heterogeneity_p(pairs: Sequence[Pair], *, resamples: int, seed: int) -> float | None:
@@ -216,6 +247,10 @@ def infer(pairs: Sequence[Pair], *, resamples: int, seed: int, confidence: float
     def med_lat(items: list[Pair]) -> float:
         return statistics.median(p.treated.wall_s - p.ref.wall_s for p in items)
 
+    def per_pass(items: list[Pair]) -> float:
+        return per_pass_change_pct(sum(p.ref.cost_usd for p in items), sum(p.ref.passed for p in items),
+                                   sum(p.treated.cost_usd for p in items), sum(p.treated.passed for p in items))
+
     b = sum(1 for p in pairs if p.treated.passed and not p.ref.passed)
     c = sum(1 for p in pairs if p.ref.passed and not p.treated.passed)
     return Inference(
@@ -228,6 +263,9 @@ def infer(pairs: Sequence[Pair], *, resamples: int, seed: int, confidence: float
         only_treated_passed=b, only_reference_passed=c, p_mcnemar=mcnemar_exact(b, c),
         median_latency_diff_s=med_lat(list(pairs)), median_latency_diff_ci=cluster_bootstrap(clusters, med_lat, seed=seed + 4, **kw),
         p_latency_wilcoxon=wilcoxon_signed_rank([p.treated.wall_s - p.ref.wall_s for p in pairs])[1],
+        cost_per_pass_change_pct=per_pass(list(pairs)),
+        cost_per_pass_change_ci=cluster_bootstrap(clusters, per_pass, seed=seed + 5, **kw),
+        p_cost_per_pass=per_pass_permutation_test(pairs, resamples=resamples, seed=seed + 6),
     )
 
 

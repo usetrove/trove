@@ -50,7 +50,7 @@ def tier_of(condition: str) -> str | None:
         return "T1" if name in T1 else "T2" if name in T2 else "T3" if name in T3 else None
     if condition in ("all_safe", "hooks", "hooks_gateway", "passthrough_plugin") or condition.startswith("profile_"):
         return "T1"
-    if condition in ("trove_full", "default_model", "task_cascade", "task_scout"):
+    if condition in ("trove_full", "default_model", "task_cascade", "task_scout", "task_explore"):
         return "T3"
     return None
 

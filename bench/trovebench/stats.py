@@ -7,6 +7,7 @@ the same runs always give byte-identical numbers.
 from __future__ import annotations
 
 import dataclasses
+import math
 import random
 import statistics
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ NEED_MORE_DATA = "need_more_data"
 NOT_MEASURABLE = "not_measurable_with_agent"
 
 TIERS = ("", "T1", "T2", "T3")
+COST_METRICS = ("total", "per_pass")
 # T3_TEST_FAIL_MARGIN_PTS caps the success margin for routing techniques. A placeholder until a study sets it,
 # matching the Autopilot test_fail_rate guardrail's stricter T3 margin in spirit (internal/autopilot).
 T3_TEST_FAIL_MARGIN_PTS = 2.0
@@ -38,8 +40,15 @@ class ShipRule:
     # test_fail_rate guardrail: a run's success is its graded tests passing, so a success drop is a rise in the
     # share of runs that end with failing tests. T3 (routing) is held to a stricter margin than T1 and T2.
     tier: str = ""
+    # cost_metric is what the cost change compares: "total" (total treated cost over total reference cost) or
+    # "per_pass" (cost per passing task: total cost over the number of passing runs, in each arm). A study whose
+    # primary metric is cost_per_pass_usd sets per_pass, so an arm that is cheaper only because it gives up early
+    # does not look like a saving.
+    cost_metric: str = "total"
 
     def __post_init__(self) -> None:
+        if self.cost_metric not in COST_METRICS:
+            raise ValueError(f"ship_rule.cost_metric must be one of {', '.join(COST_METRICS)}.")
         if self.tier not in TIERS:
             raise ValueError(f"ship_rule.tier must be one of {', '.join(t for t in TIERS if t)}, or left out.")
         if self.tier == "T3" and self.success_margin_pts > T3_TEST_FAIL_MARGIN_PTS:
@@ -98,10 +107,18 @@ def cluster_index_bootstrap(
     draws = []
     for _ in range(resamples):
         idx = [i for _ in range(k) for i in clusters[int(rng.random() * k)]]
-        draws.append(stat(idx))
+        v = stat(idx)
+        if not math.isnan(v):
+            draws.append(v)
+    # A statistic can be undefined in a draw (cost per pass when the reference passed nothing). Those draws are
+    # dropped; if more than a tenth are, the interval is NaN, which the ship rule reads as "need more data".
+    # Statistics that are always defined lose nothing, so their intervals do not move.
+    if len(draws) < resamples * 0.9:
+        return (math.nan, math.nan)
     draws.sort()
     alpha = (1 - confidence) / 2
-    return draws[int(alpha * resamples)], draws[min(resamples - 1, int((1 - alpha) * resamples))]
+    m = len(draws)
+    return draws[int(alpha * m)], draws[min(m - 1, int((1 - alpha) * m))]
 
 
 @dataclass(frozen=True)
@@ -147,12 +164,23 @@ def make_pairs(records: Sequence[RunRecord], reference: str, treated: str, effor
     return out
 
 
+def per_pass_change_pct(ref_cost: float, ref_passes: float, tr_cost: float, tr_passes: float) -> float:
+    """Change in cost per passing task, treated against reference, in percent. NaN (undefined) when the reference
+    has no cost or no pass; +inf when the reference passes and the treated arm never does."""
+    if ref_cost <= 0 or ref_passes <= 0:
+        return math.nan
+    if tr_passes <= 0:
+        return math.inf
+    return ((tr_cost / tr_passes) / (ref_cost / ref_passes) - 1.0) * 100.0
+
+
 @dataclass(frozen=True)
 class Comparison:
     treated: str
     reference: str
     n_pairs: int
-    cost_change_pct: float          # mean treated cost / mean reference cost - 1, in percent
+    cost_change_pct: float          # mean treated cost / mean reference cost - 1, in percent; per passing
+                                    # task when the rule's cost_metric is per_pass
     cost_ci: tuple[float, float]
     success_diff_pts: float         # treated success rate - reference success rate, in points
     success_ci: tuple[float, float]
@@ -173,6 +201,8 @@ def compare(pairs: Sequence[Pair], treated: str, rule: ShipRule) -> Comparison:
     def cost_pct(idx: list[int]) -> float:
         r = sum(ref_cost[i] for i in idx)
         t = sum(tr_cost[i] for i in idx)
+        if rule.cost_metric == "per_pass":
+            return per_pass_change_pct(r, sum(ref_ok[i] for i in idx), t, sum(tr_ok[i] for i in idx))
         return (t / r - 1.0) * 100.0 if r > 0 else 0.0
 
     def succ_pts(idx: list[int]) -> float:
@@ -194,11 +224,15 @@ def compare(pairs: Sequence[Pair], treated: str, rule: ShipRule) -> Comparison:
     cost_est, succ_est = cost_pct(everyone), succ_pts(everyone)
 
     x, m = rule.min_cost_reduction_pct, rule.success_margin_pts
+    what = "Cost per passing task" if rule.cost_metric == "per_pass" else "Cost"
     if n < rule.min_pairs:
         verdict, reason = NEED_MORE_DATA, f"Only {n} paired runs; the rule needs at least {rule.min_pairs}."
+    elif math.isnan(cost_ci[0]):
+        verdict, reason = NEED_MORE_DATA, ("The cost-per-pass interval is undefined: too many resamples had no passing "
+                                           "reference run. More paired runs are needed.")
     elif cost_ci[1] <= -x and succ_ci[0] >= -m:
         verdict = SHIP
-        reason = (f"Cost fell by at least {x:g}% (CI upper bound {cost_ci[1]:+.1f}%) and success did not "
+        reason = (f"{what} fell by at least {x:g}% (CI upper bound {cost_ci[1]:+.1f}%) and success did not "
                   f"drop by more than {m:g} points (CI lower bound {succ_ci[0]:+.1f}).")
     elif cost_ci[0] > -x:
         verdict = DONT_SHIP

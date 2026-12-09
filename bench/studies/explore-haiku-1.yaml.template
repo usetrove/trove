@@ -1,0 +1,105 @@
+# Study: the Explore override on Haiku 5.5 (task_explore) against Claude Code's built-in Explore on the main model.
+# Written 2026-12-08, before any run. This is a TEMPLATE, not a registered study. Do not run it as it is.
+#
+# Why it exists: Claude Code's built-in Explore subagent runs on the main conversation's model. `trove tasks apply
+# explore` writes .claude/agents/trove-explore.md, a project subagent named Explore that overrides the built-in one
+# with read-only tools, a short return format, a cheaper model and low effort. The subagent has its own context
+# window, so the main conversation's cache is untouched. Whether that saves money depends on how often the main agent
+# calls Explore, how much cheaper the Haiku search is, and whether a weaker search costs the main agent extra turns
+# or a failed task. Only this comparison can say. The task catalog lists task_explore as T3 with no measured result.
+#
+# To use it (the benchmark runbook, Part D):
+#   1. Copy it to bench/studies/explore-haiku-1.yaml and replace every <PLACEHOLDER>.
+#   2. Generate the tasks with the two commands under "Tasks", then validate the SWE-bench ones and remove the
+#      rejected task folders, as the selection rule says. All of this happens before any agent run.
+#   3. python -m trovebench prereg bench/studies/explore-haiku-1.yaml   (locks it; commit the lock BEFORE running)
+#   4. python -m trovebench plan --study bench/studies/explore-haiku-1.yaml
+#
+# Conditions (Claude Code pinned in bench/config.yaml, API-key auth only, both behind a Trove gateway that changes
+# nothing and records the provider-reported usage of every request, the Explore subagent's included):
+#   passthrough    the built-in Explore, on the main model (model below). Nothing else of Trove's is installed.
+#   task_explore   the same, plus `trove tasks apply explore --routine-model <route_to> --routine-effort low`, set up
+#                  in the task's repo before the agent starts; the run fails if the file does not name that model
+#                  and effort. Its gateway config is passthrough's, line for line.
+# The overhead of the override (about 37 tokens in every request, `trove tasks plan explore`) is paid in its arm.
+# cost_basis is recorded, not agent: both arms have the same gateway, so the instrument is the same, and it prices
+# each request at its own model's list price. Whether the agent's own usage report includes the subagent's Haiku
+# requests has not been checked, so it is not used.
+#
+# Tasks: bench/tasks/explore-haiku-1, two subfolders, chosen by this rule, fixed before any run:
+#   longsession30/       the long-session suite launch-3 ran, unchanged, for comparison with it:
+#                          python -m trovebench fetch longsession -n 30 --seed 20261118 \
+#                            --commit 7e0611e77b54e2dea774cdc0aa00cf9f7ed6144f --out bench/tasks/explore-haiku-1/longsession30
+#   swebench-multifile/  every SWE-bench Verified task on a pytest repo whose upstream fix (the gold patch) changes 2 or
+#                        more non-test files: work spread over several files, where finding the code matters. At
+#                        dataset revision c104f840cc67f8b6eec6f759ebc8b2693d585d4a that is 31 of the 193 pytest-repo
+#                        tasks (162 change one file; 9 change 3 or more, too few on their own):
+#                          python -m trovebench fetch swebench --min-files 2 -n 31 --seed 20261209 \
+#                            --out bench/tasks/explore-haiku-1/swebench-multifile
+#                        The fetch refuses a dataset that changed during download; the revision is in each manifest.
+#                        Then `python -m trovebench validate --tasks bench/tasks/explore-haiku-1/swebench-multifile`.
+#                        A task that validation rejects (the gold patch does not pass its tests, or the base already
+#                        passes them) is deleted before the first run, with no replacement. If fewer than 15 remain,
+#                        the study is not run: register a new study id instead.
+# No other task is added or removed after the lock. A task is never dropped for what an agent did on it.
+#
+# Primary metric: cost per passing task (cost_per_pass_usd): in each arm, the total estimated cost of the paired runs
+# divided by the number of them that passed. An arm that is cheaper only because its runs give up early or fail
+# does not count as a saving. The ship rule's cost interval, and the p-value tested at alpha, are on this ratio
+# (task-clustered bootstrap; paired randomization test). Pass rate, turns and wall time are reported, not tested.
+# Ship rule as bench/config.yaml: 5% / 5 points / 30 pairs.
+#
+# What to expect, stated before the run:
+#   * longsession30: single-file exercises (launch-3: median 8 tool calls, every passthrough run passed, about $0.12
+#     a run on Sonnet). The main agent rarely needs a search agent there, so expect Explore in few runs and no clear
+#     difference; the override's 37 tokens per request may make it cost slightly more. That half is there to show
+#     the override does no harm on ordinary work, not to find the saving.
+#   * swebench-multifile: unfamiliar repos and fixes across files, where Claude Code does call Explore. Expect a
+#     lower cost per passing task in task_explore if the main agent delegates search and trusts the short answers,
+#     and a risk to the pass rate if Haiku's low-effort search misses the right file and the main agent acts on it.
+#   * Pooled, "need more data" is a likely outcome: about 61 tasks x 2 repeats is 120 or so pairs, and most of the
+#     saving, if any, sits in the SWE-bench half. Report the result as it is, including a loss.
+# Before the table, read how often Explore actually ran in each arm (subagent requests in the gateway records,
+# by model); a result where it rarely ran says little about the override.
+#
+# Subscription arms (a supporting check, NOT the verdict). Per docs/decisions/subscription-bench-runs.md (D3,
+# decided 2026-12-08), nothing scripted ever runs on a subscription. The owner runs these by hand, in interactive
+# Claude Code on their own plan, at the pace of normal work:
+#   * n: 6 tasks from swebench-multifile (the first 6 by task id among those that passed validation), each once per
+#     arm, so 12 sessions. Arm order per task alternates, starting with task_explore on the first task.
+#   * Arms: `trove tasks apply explore --routine-model claude-haiku-5-5 --routine-effort low` before a task_explore
+#     session and `trove tasks remove explore` after it; nothing else changes. The task's prompt is pasted as is.
+#   * Recorded: each session's share of the weekly limit, from its tokens in history_requests weighted by this
+#     account's limit fit (limitfit.json, docs/limit-fit.md), and whether the task's success command passes after.
+#   * Reported as a median share per arm, side by side, with no test and no verdict: 6 pairs from one account
+#     cannot decide anything. It is labeled "supporting check, subscription, by hand, n = 6", stays unpublished
+#     while the D3 decision says so, and never feeds a prior (internal/experiment/priors.toml) or the ship verdict.
+
+id: explore-haiku-1
+title: "The Explore override on Haiku 5.5 at low effort vs the built-in Explore on Sonnet 5.5, on long sessions and multi-file SWE-bench tasks"
+hypothesis: >
+  Replacing Claude Code's built-in Explore subagent with the read-only override on Haiku 5.5 at low effort
+  (`trove tasks apply explore`) lowers the cost per passing task against the built-in Explore on the main model,
+  without lowering the share of tasks that pass.
+primary_metric: cost_per_pass_usd
+secondary_metrics: [success_rate, turns, latency_s]
+baseline_condition: passthrough
+conditions: [passthrough, task_explore]
+tasks: tasks/explore-haiku-1
+repeats: 2
+order_seed: 20261209
+model: claude-sonnet-5-5
+route_to: claude-haiku-5-5
+cost_basis: recorded
+analysis:
+  alpha: 0.05
+  bootstrap_resamples: 10000
+  bootstrap_seed: 20261209
+  multiple_comparison: holm
+ship_rule:
+  min_cost_reduction_pct: 5
+  success_margin_pts: 5
+  min_pairs: 30
+budget:
+  batch_cap_usd: <BATCH_CAP_USD>
+  run_cap_usd: <RUN_CAP_USD>

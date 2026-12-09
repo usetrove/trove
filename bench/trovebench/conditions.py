@@ -109,6 +109,9 @@ class Condition:
     # The model the agent is started with in this condition, when it differs from the study's model: the
     # "cheaper default model" a model_default fix would set (plan item 7.5). "" means the study's model.
     model: str = ""
+    # The model a feature writes into the subagent files it installs (task_explore: the Explore override). It is
+    # not route_to, which would also set the gateway's [optimize] route_to and so differ from the baseline.
+    subagent_model: str = ""
 
     @property
     def measurable(self) -> bool:
@@ -153,6 +156,15 @@ def parse_condition(spec: str, agent: str, route_to: str = "") -> Condition:
         if not route_to:
             raise ConditionError("default_model needs the cheaper model: the study names it in route_to.")
         return Condition("default_model", uses_gateway=True, model=route_to)
+    if spec == "task_explore":
+        # `trove tasks apply explore`: a project subagent named Explore that overrides Claude Code's built-in one,
+        # on the study's cheaper model (route_to) at low effort, read-only. Recorded through a gateway that changes
+        # nothing, like passthrough, so its baseline is passthrough: the built-in Explore on the main model.
+        if not route_to:
+            raise ConditionError("task_explore needs the model for the Explore override: the study names it in route_to.")
+        if not MODEL_RE.match(route_to):
+            raise ConditionError(f"task_explore: '{route_to}' is not a model ID.")
+        return Condition("task_explore", uses_gateway=True, feature="explore", subagent_model=route_to)
     if spec in ("task_scout", "task_cascade"):
         # Trove's scout subagent, or its test-gated cascade (cheap worker first, strong model on failing tests).
         return Condition(spec, uses_gateway=True, feature=spec.removeprefix("task_"))
@@ -222,7 +234,7 @@ def parse_condition(spec: str, agent: str, route_to: str = "") -> Condition:
             why = f"{name} only acts for custom agents, and {agent} is never a custom agent"
         return Condition(spec.replace(":", "_"), uses_gateway=True, unsupported_reason=why)
     raise ConditionError(
-        f"unknown condition '{spec}'. Use direct, passthrough, all_safe, hooks, hooks_gateway, passthrough_plugin, "
+        f"unknown condition '{spec}'. Use direct, passthrough, all_safe, hooks, hooks_gateway, passthrough_plugin, task_explore, "
         f"trove_full:<model>, alone:model_router:<model>, alone:verbosity_steer or alone:<optimizer> "
         f"(a gateway optimizer, or one of {', '.join(HOOK_ALONE)})."
     )
@@ -297,6 +309,14 @@ def feature_setup(cond: Condition, task_success_cmd: str) -> list[str]:
     # install that changed nothing fails the run instead of being measured as a no-op.
     if f == "scout":
         return ["trove tasks apply scout --yes --project .", "test -f .claude/agents/trove-scout.md"]
+    if f == "explore":
+        # Effort is fixed at low, the feature's default. The model is the full ID, never the haiku alias, and the
+        # check reads it back from the file, so a run cannot quietly get another model.
+        path = ".claude/agents/trove-explore.md"
+        return [f"trove tasks apply explore --yes --project . --routine-model {shlex.quote(cond.subagent_model)} "
+                "--routine-effort low",
+                f"grep -qx {shlex.quote('model: ' + cond.subagent_model)} {path}",
+                f"grep -qx 'effort: low' {path}"]
     if f == "cascade":
         return [f"trove tasks apply cascade --yes --project . --test-cmd {shlex.quote(task_success_cmd)}",
                 "test -f .claude/commands/trove-cascade.md"]
