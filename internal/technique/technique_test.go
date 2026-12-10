@@ -449,7 +449,8 @@ var actsOnNothing = map[string]string{
 	"W13": "an API feature outside a coding-agent session", "W14": "an API feature outside a coding-agent session",
 	"W15": "an API feature outside a coding-agent session", "W16": "a one-shot prompt tool",
 	"W17": "a retrieval pipeline step", "W18": "another agent framework", "W19": "another gateway",
-	"W20": "self-hosted inference only",
+	"W20": "self-hosted inference only", "W21": "a beta for one older model", "W23": "excluded",
+	"W24": "measurement only; applies nothing",
 }
 
 func TestEveryEntryDeclaresHowAndWhenItActs(t *testing.T) {
