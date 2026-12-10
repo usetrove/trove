@@ -42,7 +42,7 @@ In the pre-registered `launch-3` study (2026-11-18; Claude Code 2.1.319, `claude
 `claude-haiku-5-5`, 30 long sessions per arm), Trove's full setup with model_router on cut total cost by
 25.3% (98% interval 21.4% to 29.2%, estimated) with 30 of 30 tasks passed in both arms (measured).
 `verbosity_steer`, the safe gateway optimizers and the plugin were also on in that arm, so routing's own
-share was not isolated. Report: `trove-data:published/launch-3/report.md@78bec35542c4` (the benchmark lab, private).
+share was not isolated. Source: `trove-data:launch-3@cfc8f2404fc4` (the benchmark lab, private).
 
 ## Trying it on your own sessions
 1. Set `optimize.route_to` to a cheaper same-provider model, and set model_router to `shadow`.
