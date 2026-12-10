@@ -30,6 +30,7 @@ import (
 func (h *handler) session(key string, in Input) *sessionState {
 	st := loadSession(h.dir, key)
 	st.seePrompt(in.Prompt())
+	h.label = promptLabelOf(st)
 	return st
 }
 
@@ -64,8 +65,13 @@ func (h *handler) postRead(in Input, key string) ([]byte, error) {
 	st := h.session(key, in)
 	ol := st.Pins[config.OptimizerHookReadOutline]
 	h.recover = h.snap.TroveRun && ol != "" && ol != stateOff
+	readOut := ToolOutputOf(in)
+	h.outBytes = 0
+	for _, p := range readOut.Parts {
+		h.outBytes += int64(len(p.Text))
+	}
 	sess := h.sess(key, st, in.ToolName)
-	res, reps := h.engine().TransformToolOutput(context.Background(), toolCall(in), ToolOutputOf(in), sess)
+	res, reps := h.engine().TransformToolOutput(context.Background(), toolCall(in), readOut, sess)
 	if err := failure(reps); err != nil {
 		return nil, err
 	}
@@ -137,6 +143,7 @@ func (h *handler) reset(in Input, key string) ([]byte, error) {
 				st.do(op{T: "pin", N: n, V: h.snap.lowered(n, stateOn)})
 				_ = h.emit(key, n, KindArmOn, 0, 0)
 			} else {
+				st.do(op{T: "pin", N: armOffPinPrefix + n, V: stateOff}) // keeps it out of a mid-session switch
 				_ = h.emit(key, n, KindArmOff, 0, 0)
 			}
 		}
@@ -328,6 +335,10 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 	// PowerShell calls this hook now also sees for hook_output_preview would change what the features mean.
 	if in.ToolName == "Bash" || in.ToolName == "Grep" || in.ToolName == "Glob" {
 		h.featResults(in, key, texts)
+	}
+	h.outBytes = 0
+	for _, t := range texts {
+		h.outBytes += int64(len(t))
 	}
 	st := h.session(key, in)
 	// The trimmer needs the recovery store, and the store is only useful when the
@@ -593,6 +604,12 @@ func Maintain(ctx context.Context, db *store.DB, dir string, cfg config.Config, 
 	if _, err := measure.EvaluateHooksWith(ctx, db, cfg.Measure, now, opts); err != nil {
 		return fmt.Errorf("cannot check the hook guardrail: %v", err)
 	}
+	// The per-call comparison, per prompt label: a hook that hurts under one label is switched off for that label,
+	// and everywhere once it trips under measure.LabelSpread labels.
+	if _, err := measure.EvaluatePerCallGuard(ctx, db, measure.PerCallGuardOptions{Measure: cfg.Measure, Experiment: cfg.Experiment,
+		Valuer: opts.Valuer}, now); err != nil {
+		return fmt.Errorf("cannot check the per-call guardrail: %v", err)
+	}
 	if _, err := external.GuardAll(ctx, db, dir, cfg.Measure, now); err != nil {
 		return fmt.Errorf("cannot check third-party tools: %v", err)
 	}
@@ -610,6 +627,9 @@ func Maintain(ctx context.Context, db *store.DB, dir string, cfg config.Config, 
 	// the rest of the bookkeeping.
 	_, _ = tuning.Review(ctx, db, cfg.Measure, now)
 	snap := BuildSnapshot(cfg, rolled, install.Registered(dir), now)
+	if off, err := measure.LabelRollbacks(ctx, db); err == nil && len(off) > 0 {
+		snap.OffLabels = off
+	}
 	// Learn bytes per token from the agent's own history. Best effort: without it estimates keep the default.
 	if ratios, err := measure.LearnBytesPerToken(ctx, db, now); err == nil && len(ratios) > 0 {
 		snap.BytesPerToken = ratios

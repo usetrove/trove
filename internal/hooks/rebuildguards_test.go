@@ -434,3 +434,49 @@ func stalledHook(t *testing.T, dir string) (stall func(), release func()) {
 	}
 	return stall, release
 }
+
+// Each rebuild guard holds out a random share of the events it would act on: there it does nothing, records
+// held_out with the rebuild size, and leaves no pending answer behind (so a switch or /compact after it is not
+// counted as the user overriding a warning that was never shown).
+func TestRebuildGuardsHoldOut(t *testing.T) {
+	settings := ColdResumeSettings{MinTokens: 150000, MinWeekPct: 3}
+	t.Run("cold resume", func(t *testing.T) {
+		r := newColdRig(t, "on", config.ColdResumeWarn, false)
+		r.snapshot(Snapshot{States: map[string]string{config.OptimizerHookColdResume: "on"}, ColdResume: settings, CallHoldout: 100})
+		r.begin("resume", true, 182340, 0.5)
+		if out := r.prompt("p1"); out != "" {
+			t.Fatalf("a held-out resume was warned: %q", out)
+		}
+		if got := guardKinds(r.rig, config.OptimizerHookColdResume); strings.Join(got, ",") != KindHeldOut {
+			t.Fatalf("kinds %v", got)
+		}
+	})
+	t.Run("model switch", func(t *testing.T) {
+		r := newGuardRig(t, config.OptimizerHookModelSwitch, "on")
+		r.snapshot(Snapshot{States: map[string]string{config.OptimizerHookModelSwitch: "on"}, ColdResume: settings, CallHoldout: 100})
+		r.begin("startup", false, 0, 0)
+		out, code := r.switchModel("claude-opus-5", "command", 182340, true)
+		if code != 0 || switchReply(t, out) != "" {
+			t.Fatalf("a held-out switch was warned: %q %d", out, code)
+		}
+		r.switched("command")
+		if got := guardKinds(r.rig, config.OptimizerHookModelSwitch); strings.Join(got, ",") != KindHeldOut {
+			t.Fatalf("kinds %v", got)
+		}
+	})
+	t.Run("cold compact", func(t *testing.T) {
+		r := newGuardRig(t, config.OptimizerHookColdCompact, "on")
+		r.snapshot(Snapshot{States: map[string]string{config.OptimizerHookColdCompact: "on"}, ColdResume: settings, CallHoldout: 100})
+		r.now = coldLastRequest.Add(2 * time.Hour)
+		r.begin("startup", false, 0, 0)
+		if _, msg, code := r.compact("manual"); code != 0 || msg != "" {
+			t.Fatalf("a held-out /compact was stopped: %d %q", code, msg)
+		}
+		if _, _, code := r.compact("manual"); code != 0 {
+			t.Fatalf("the guard fires once per session, held out or not: %d", code)
+		}
+		if got := guardKinds(r.rig, config.OptimizerHookColdCompact); strings.Join(got, ",") != KindHeldOut {
+			t.Fatalf("kinds %v", got)
+		}
+	})
+}

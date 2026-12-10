@@ -26,11 +26,12 @@ type readEntry = optimize.ReadEntry
 
 // op is one line of a session's journal.
 type op struct {
-	T string // pin, prompt, read, del or clear
+	T string // pin, prompt, label, read, del or clear
 	K string // read key (read, del)
 	N string // optimizer name (pin)
 	V string // state (pin)
 	H string // short prompt hash (prompt)
+	L string // prompt label and length bucket, both fixed words (label)
 	E *readEntry
 }
 
@@ -40,6 +41,7 @@ type op struct {
 //
 //	P <optimizer> <state>
 //	N <prompt hash>
+//	L <prompt label> <length bucket>
 //	R <key> <sum> <mtime> <size> <prompt> <at> <blocked sum or ->
 //	D <key>
 //	C
@@ -53,6 +55,8 @@ func (o op) line() []byte {
 			h = "-"
 		}
 		return []byte("N " + h)
+	case "label":
+		return []byte("L " + o.L)
 	case "read":
 		e := o.E
 		b := e.BlockedSum
@@ -87,6 +91,11 @@ func parseOp(line []byte) (op, bool) {
 				h = ""
 			}
 			return op{T: "prompt", H: h}, true
+		}
+	case "L":
+		// Only known fixed words are read back, so the line can never carry anything else (rule 7).
+		if len(f) == 3 && knownLabel[f[1]] && knownBucket[f[2]] {
+			return op{T: "label", L: f[1] + " " + f[2]}, true
 		}
 	case "R":
 		if len(f) == 8 {
@@ -123,8 +132,10 @@ func parseOp(line []byte) (op, bool) {
 type sessionState struct {
 	PromptN    int
 	LastPrompt string
-	Pins       map[string]string
-	Reads      map[string]*readEntry
+	// LastLabel is the latest prompt's label and length bucket ("fix medium"), or "" before the first prompt.
+	LastLabel string
+	Pins      map[string]string
+	Reads     map[string]*readEntry
 
 	lines   int
 	pending []op
@@ -146,6 +157,8 @@ func (st *sessionState) apply(o op) {
 	case "prompt":
 		st.LastPrompt = o.H
 		st.PromptN++
+	case "label":
+		st.LastLabel = o.L
 	case "read":
 		if o.E != nil && o.K != "" {
 			st.Reads[o.K] = o.E
@@ -268,6 +281,9 @@ func (st *sessionState) compact(dir, key string) error {
 		add(op{T: "prompt", H: h})
 	}
 	st.PromptN = n
+	if st.LastLabel != "" {
+		add(op{T: "label", L: st.LastLabel})
+	}
 	keys := make([]string, 0, len(st.Reads))
 	for k := range st.Reads {
 		keys = append(keys, k)

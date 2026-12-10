@@ -95,20 +95,36 @@ func rewriteKind(name string) string {
 // stateFor is the state an optimizer acts in for one tool call: the pinned state,
 // lowered to shadow when the agent version has not been seen to honour that kind
 // of rewrite for this tool (PRINCIPLES.md rule 4: doing less is always safe), and
-// switched off where the optimizer does not belong. Both are adapter-level
-// support facts; whether and how to optimize is still the engine's call.
-func (h *handler) stateFor(name, pinned, tool string) string {
+// switched off where the optimizer does not belong or its trigger does not match
+// the call, and run in shadow when the call falls in the per-call holdout or the optimizer is rolled back for the
+// prompt's label. All are adapter-level facts; whether and how to optimize is still the
+// engine's call. A mid-session hook that comes on here is recorded once.
+func (h *handler) stateFor(key string, sst *sessionState, name, tool string) string {
+	h.label = promptLabelOf(sst)
+	pinned := sst.Pins[name]
 	st := h.snap.State(name, pinned, h.dir, h.getenv)
+	if st == stateOn && pinned == stateShadow && sst.Pins[armOffPinPrefix+name] != "" {
+		st = stateShadow // the off arm of a trial stays as it started
+	}
 	if !inScope(name, tool) {
+		return stateOff
+	}
+	if t, ok := h.snap.Triggers[name]; ok && !triggerMatches(t, tool, h.outBytes, promptLabelOf(sst)) {
 		return stateOff
 	}
 	if st != stateOn {
 		return st
 	}
+	if h.label != "" && has(h.snap.OffLabels[name], h.label) {
+		return stateShadow // rolled back for this prompt label only (measure.EvaluatePerCallGuard)
+	}
 	if kind := rewriteKind(name); kind != "" && (!expressible(h.agent, tool, kind) || !h.capabilities().Supports(h.agent, capabilityToolFor(tool, kind), kind)) {
 		return stateShadow
 	}
-	return st
+	if pinned == stateShadow {
+		h.noteSwitchedOn(key, sst, name) // on although the session started in shadow: it came on mid-session
+	}
+	return h.holdOut(key, name, st)
 }
 
 // inScope reports whether an optimizer belongs on a tool at all. The trimmer is made for command output, not
@@ -145,7 +161,7 @@ func (h *handler) sess(key string, st *sessionState, tool string) optimize.Sessi
 		Key: key, Agent: h.agent, Now: h.now(), TroveRun: h.snap.TroveRun,
 		Ledger:        &ledgerView{st: st, dir: h.dir, key: key},
 		Context:       h.context,
-		State:         func(name string) string { return h.stateFor(name, st.Pins[name], tool) },
+		State:         func(name string) string { return h.stateFor(key, st, name, tool) },
 		Tuning:        pinnedTuning(st.Pins),
 		BytesPerToken: h.bpt, BytesPerTokenN: h.bptN,
 		Passthrough: h.snap.PreviewPassthrough,

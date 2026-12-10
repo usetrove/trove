@@ -224,6 +224,41 @@ func TestPurgeKeepsActiveFixesAndExpiresRevertedOnes(t *testing.T) {
 	}
 }
 
+// A rollback for one prompt label that is still in force is state: it outlives retention. A whole-optimizer
+// rollback row and a cleared label rollback are history and expire as before.
+func TestPurgeKeepsActiveLabelRollbacks(t *testing.T) {
+	db := openTemp(t)
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	old := now.AddDate(0, 0, -200).UnixMilli()
+	for _, r := range []struct {
+		optimizer string
+		label     any
+		cleared   any
+	}{{"active", "fix", nil}, {"cleared", "fix", old}, {"everywhere", nil, nil}} {
+		if _, err := db.Exec(`INSERT INTO guardrail_events (ts, optimizer, rule, observed, threshold, sample_on, sample_ref, reference, reason, cleared_at, label)
+			VALUES (?, ?, 'r', 0, 0, 0, 0, 'held_out_calls', 'x', ?, ?)`, old, r.optimizer, r.cleared, r.label); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Purge(context.Background(), 90, now); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	rows, err := db.Query(`SELECT optimizer FROM guardrail_events`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var o string
+		_ = rows.Scan(&o)
+		got = append(got, o)
+	}
+	if strings.Join(got, ",") != "active" {
+		t.Fatalf("kept %v, want [active]", got)
+	}
+}
+
 func TestPurgeRejectsNonsenseRetention(t *testing.T) {
 	if _, err := openTemp(t).Purge(context.Background(), 0, time.Now()); err == nil {
 		t.Fatal("0 days would delete everything; it must be refused")

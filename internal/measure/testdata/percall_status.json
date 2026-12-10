@@ -1,0 +1,36 @@
+[
+  {
+    "hook": "hook_output_dedup",
+    "acted": 0,
+    "held_out": 6,
+    "metric": "api_usd",
+    "fetched_back": {
+      "value": 0,
+      "label": "measured",
+      "n": 0
+    },
+    "verdict": "need_more_data",
+    "reason": "Need more data: 6 held-out and 0 acted calls so far; 20 of each are needed before hook_output_dedup is judged."
+  },
+  {
+    "hook": "hook_output_preview",
+    "acted": 44,
+    "held_out": 44,
+    "net": {
+      "value": 0.1846200000000003,
+      "label": "estimated",
+      "n": 44
+    },
+    "metric": "api_usd",
+    "fetched_back": {
+      "value": 6,
+      "label": "measured",
+      "n": 44
+    },
+    "off_labels": [
+      "refactor"
+    ],
+    "verdict": "hurts",
+    "reason": "hook_output_preview hurts: after the 44 calls it acted on, compared with the 44 it held out, there were 0.93 more tool errors in the next calls (measured)."
+  }
+]

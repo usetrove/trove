@@ -213,6 +213,16 @@ type handler struct {
 	// engine keeps reads apart per context, because a subagent does not see the main conversation's reads, nor
 	// the main conversation a subagent's.
 	context string
+	// outBytes is the size of the tool output this call is about, or -1 before the tool has run; a trigger's
+	// min_output_bytes is checked against it.
+	outBytes int64
+	// toolUseID is the call's tool_use_id, held in memory for the per-call holdout's hash; held marks the hooks
+	// this call holds out (holdout.go).
+	toolUseID string
+	promptID  string
+	held      map[string]bool
+	// label is the session's latest prompt label, read with the session journal; events carry it.
+	label string
 }
 
 func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
@@ -230,8 +240,8 @@ func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
 		return nil, nil
 	}
 	snap, _ := LoadSnapshot(dir)
-	h := &handler{dir: dir, agent: agent, getenv: e.Getenv, now: e.Now, notify: e.Notify, notifyText: e.NotifyText, snap: snap, budget: callDeadline,
-		context: agentKey(in.AgentID)}
+	h := &handler{outBytes: -1, dir: dir, agent: agent, getenv: e.Getenv, now: e.Now, notify: e.Notify, notifyText: e.NotifyText, snap: snap, budget: callDeadline,
+		context: agentKey(in.AgentID), toolUseID: in.ToolUseID, promptID: in.PromptID}
 	if event == EventPostOutput || event == EventPostRead {
 		h.budget = postDeadline
 	}
@@ -299,7 +309,7 @@ func (h *handler) sessionKey(id string) string { return agentSessionKey(h.agent,
 func estTokens(b int64) int64 { return (b*2 + 6) / 7 }
 
 func (h *handler) emit(key, hook, kind string, bytes, tokens int64) error {
-	e := event{T: h.now().UnixMilli(), Key: key, Hook: hook, Kind: kind, Bytes: bytes, Tokens: tokens}
+	e := event{T: h.now().UnixMilli(), Key: key, Hook: hook, Kind: h.heldKind(hook, kind), Bytes: bytes, Tokens: tokens, Label: h.label}
 	if tokens > 0 && h.bptN > 0 {
 		e.Ratio, e.Samples = h.bpt, h.bptN // the estimate used a learned ratio: say which and how well founded
 	}

@@ -566,12 +566,13 @@ func TestCheckpointFilesAreOwnerOnly(t *testing.T) {
 	}
 }
 
-// Every kind the session checkpoint and the routine steer record reaches hook_events: validKind and the CHECK
-// constraint (migrations 0028 and 0030) must agree, or the measurements read nothing.
+// Every kind the session checkpoint, the routine steer, a mid-session switch and a held-out call record reaches
+// hook_events: validKind and the CHECK constraint (migrations 0028, 0030, 0033 and 0034) must agree, or the
+// measurements read nothing.
 func TestCheckpointAndSteerKindsAreIngested(t *testing.T) {
 	r := newRig(t, nil)
 	kinds := []string{KindCheckpointed, KindRestored, KindPointed, KindWouldRestore, KindRereadUnchanged, KindRepeatFailure,
-		KindRecovered, KindSteered, KindWouldSteer, KindReprompted, KindTurnEnd}
+		KindRecovered, KindSteered, KindWouldSteer, KindReprompted, KindTurnEnd, KindSwitchedOn, KindHeldOut}
 	for i, k := range kinds {
 		if err := record(r.dir, event{T: int64(i + 1), Key: "c-k", Hook: config.OptimizerHookSessionCheckpoint, Kind: k, Bytes: 3}); err != nil {
 			t.Fatal(err)

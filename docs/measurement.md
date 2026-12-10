@@ -271,6 +271,37 @@ Look at the results with `trove report` or `trove experiment status` (both suppo
 `--json`). They are recomputed from stored metadata (arms, per-session cost and
 signals), so a re-run gives the same answer.
 
+### Per-call holdout
+
+A session A/B needs hundreds of sessions per arm. The hooks that change only the current tool call
+(`hook_repeat_read`, `hook_read_limit`, `hook_quiet_commands`, `hook_output_preview`, `hook_output_dedup`,
+`hook_read_outline`) are compared call by call instead. While one is on, about 10% of the calls it would act on
+are held out at random (`call_holdout_percent`, see [hooks.md](hooks.md)): it changes nothing there and records
+`held_out`. Acted and held-out calls come from the same sessions and moments, so the difference between what
+follows them is the hook's effect. Within `call_window_turns` turns (default 5) after each call, Trove compares:
+
+| Figure | Label | Notes |
+| --- | --- | --- |
+| Fetch-back | measured | Whether the agent undid the hook (fetched back, read again, ran again). Undo events carry no link to the call they undo, so both arms count them the same way. Shown, not judged on its own: a held-out call has nothing to undo, and the cost of undoing is in the net value. |
+| Tool errors | measured | Failed tool calls among the next calls, from the session's history. |
+| Turns to a passing test | measured | Requests until the session's next passing test run. A call with no passing run after it is left out. |
+| Net value per call | estimated | What an acted call kept out, followed through the session's later requests as in the per-use value, minus the undos charged to it (each undo to the latest acted call before it). A held-out call is worth 0. |
+
+Each difference (acted minus held out) has a 95% bootstrap range, each arm resampled on its own. Until both arms
+have `min_held_out_calls` calls (default 20) the only answer is "need more data". After that the hook **hurts** if
+tool errors or turns to a passing test are higher with the whole range above zero, or the net value is below zero
+with the whole range; it **helps** if the net value is above zero with the whole range and nothing hurts; anything
+else is **unclear**. Calls in a session that is still running wait until it has been idle for 30 minutes.
+
+**Rollback per prompt label.** Every hook event carries the label of the prompt it belongs to (confirm, run_tests,
+question, fix, refactor, explore or other; a fixed word, never the prompt). At every session end Trove runs the
+comparison above for each hook and each label, over the last 14 days or since the hook was last re-enabled. When a
+hook **hurts** under one label, or the agent undid it after more of its calls there than the hook's fetch-back limit
+(the same limits and sequential test as the rules above), it is switched off for prompts with that label only, from
+the next call: the hook runs in shadow there and keeps working everywhere else. Once it has tripped under 3 labels it
+is rolled back everywhere, like any other guardrail. A rollback for one label is kept until it is lifted, whatever
+`retention_days` says; it is listed with the other rollbacks.
+
 ### Subscription and plugin-only users
 
 If nothing went through the gateway, Trove has no bill to read. It reads your
@@ -311,10 +342,15 @@ agent's own session logs instead and says so:
   - Shadow and stopped prompts come from different periods.
 
   So read it as a direction, not a verdict.
+- **Randomized holdout** (measured, randomized): while the guard is on, about 10% of the events it would act on are
+  held out by chance (`call_holdout_percent`): it does nothing there and records `held_out`. The hour after an event
+  it acted on (stopped or warned) is compared with the hour after one it held out, matched and computed as above,
+  once each side has 10 matched events. Because chance picked the held-out events, this difference is the guard's
+  own effect, which the shadow comparison above cannot give.
 
 The model-switch guard (`model_switch` in `--json`) and the cold-compact guard (`cold_compact`) get the same
 section. For the model-switch guard "overridden" is the share of warnings after which the switch went ahead, and it
-has no hour-after comparison because it never stops anything. With the `opusplan` model setting, the report also
+has no shadow hour-after comparison because it never stops anything; it does get the randomized one. With the `opusplan` model setting, the report also
 shows the Opus↔Sonnet switches in history and what they rebuilt (measured; cost and limit share estimated), an upper
 bound because a `/model` switch between the same families looks the same.
 

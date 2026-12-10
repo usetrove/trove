@@ -36,7 +36,7 @@ Last checked against the code and schema version 17 on 2026-11-06.
 | `changes.json`, `fixqueue.json` | Records of the edits Trove made to your agents' own files, so `trove undo` can reverse them | Kept until undone or uninstalled |
 | `backups/` | Full copies of agent config files from before Trove edited them. **Can contain keys you put in those files**, so they are never exported and never sent | Kept until undone or uninstalled |
 | `mcp_installs.json`, `mcp_trust.json`, plugin state file | Where Trove's MCP server and plugin were registered, and which commands you trusted | Kept until uninstalled |
-| `hooks/` | Per-session hook journals (content hashes and sizes of files read, never the files or their names), feature lines, the counter spool (capped at 4 MB), `config.json` (optimizer states), `capabilities.json` | Journals are removed at session end and swept after a week. `config.json` and `capabilities.json` are setup state and are kept by `trove data delete`, since deleting them would quietly return the hooks to their defaults; the rest is removed by it |
+| `hooks/` | Per-session hook journals (content hashes and sizes of files read, never the files or their names; each prompt's label and length bucket, two fixed words such as `fix short`, never the prompt), feature lines, the counter spool (capped at 4 MB), `config.json` (optimizer states), `capabilities.json` | Journals are removed at session end and swept after a week. `config.json` and `capabilities.json` are setup state and are kept by `trove data delete`, since deleting them would quietly return the hooks to their defaults; the rest is removed by it |
 | `hooks.log`, `hooks.log.1` | Redacted hook errors, capped at 256 KB | Rotated at the cap |
 | `statusline/` | `limits.jsonl`: plan-usage samples from `trove status-line --format claude` waiting to be moved into `limit_samples` (the same numbers as that table, capped at 1 MB); `seen/`: one empty file per session whose name is the hashed session key and a hash of its latest values, so the status line can tell a change with one file check | The spool is moved into the database and deleted at session end and by `trove report`; a `seen/` file is swept a week after its last change. Removed by `trove data delete` |
 | `regress.json` | The regression watch's latest result ([regress.md](regress.md)): per Claude Code version and day, four numbers with their baselines, sample counts, version strings and dates, and the alert sentences. Numbers, versions and dates only; permissions 0600 | Recomputed at session end (at most every 30 minutes) and by `trove report`; removed by `trove data delete` |
@@ -198,8 +198,10 @@ Written when an optimizer's safety check trips and Trove rolls it back.
 | `reference` | What it was compared with |
 | `reason` | Plain-English explanation written by Trove |
 | `cleared_at` | When you lifted the rollback, empty if not |
+| `label` | The prompt label the rollback switched the optimizer off for; empty when it switched it off everywhere |
 
-**Retention:** deleted after `retention_days`.
+**Retention:** deleted after `retention_days`, except a rollback for one prompt label that is still in force, which
+stays until it is lifted.
 
 ### `usage_daily`
 
@@ -456,9 +458,10 @@ One row per decision made by Trove's agent hooks.
 | `ts` | When |
 | `session_key` | Hash of the session id |
 | `hook` | Which optimizer (for example hook_repeat_read) |
-| `kind` | What happened: blocked, would_block, advised, would_advise, reread_anyway, rewritten, would_rewrite, reissued, fetched_back, extra_read, adopted, overridden (the user sent a prompt again after the cold-resume guard blocked one), cleared (the session ended with `/clear` after that block), and for `hook_routine_steer` steered, would_steer, reprompted (the prompt after a routine one read as a correction) or turn_end (the prompt after a routine one). The prompt itself is never stored |
+| `kind` | What happened: blocked, would_block, advised, would_advise, reread_anyway, rewritten, would_rewrite, reissued, fetched_back, extra_read, adopted, overridden (the user sent a prompt again after the cold-resume guard blocked one), cleared (the session ended with `/clear` after that block), and for `hook_routine_steer` steered, would_steer, reprompted (the prompt after a routine one read as a correction) or turn_end (the prompt after a routine one); switched_on (a hook that changes only the current tool call came on mid-session because you or Autopilot set it on; `bytes` holds the prompt number); held_out (such a hook, while on, skipped a call it would have acted on because the call fell in its per-call holdout; `bytes` and `tokens` are what it would have removed). The prompt itself is never stored |
 | `bytes` | Size of the file or output involved |
 | `tokens` | Estimated tokens kept out of the context, 0 when unknown |
+| `label` | The label of the prompt the call belonged to (confirm, run_tests, question, fix, refactor, explore or other), a fixed word computed in memory; empty when the session has none |
 
 **Retention:** deleted after `retention_days`.
 

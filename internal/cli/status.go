@@ -10,6 +10,7 @@ import (
 
 	"github.com/usetrove/trove/internal/autopilot"
 	"github.com/usetrove/trove/internal/config"
+	"github.com/usetrove/trove/internal/hooks"
 	"github.com/usetrove/trove/internal/measure"
 	"github.com/usetrove/trove/internal/measure/limitfit"
 	"github.com/usetrove/trove/internal/store"
@@ -21,6 +22,9 @@ type troveStatusJSON struct {
 	Policy    string `json:"policy,omitempty"`
 	// View is what the optimize policy turned on, measured and rolled back. Nil without that policy.
 	View *autopilot.PolicyView `json:"optimize_policy,omitempty"`
+	// PerCall is each hook's calls compared with the ones it held out (measure.PerCallStatus). Empty until a hook
+	// has held out a call.
+	PerCall []measure.PerCallLine `json:"per_call,omitempty"`
 }
 
 func newStatus(a *App) *cobra.Command {
@@ -43,13 +47,49 @@ func runStatus(a *App) error {
 	}
 	st := troveStatusJSON{Autopilot: f.Active(), Policy: f.Policy}
 	st.View = policyView(dir, f)
+	st.PerCall = perCallLines(a, dir)
+	var text string
 	switch {
 	case st.View != nil:
-		return a.emit(st, st.View.Text()+"\n\nMore detail: `trove autopilot` (states and planner advice) and `trove report` (spend and savings).")
+		text = st.View.Text() + "\n\nMore detail: `trove autopilot` (states and planner advice) and `trove report` (spend and savings)."
 	case f.Enabled:
-		return a.emit(st, "Autopilot is on with the "+f.Policy+" policy. See it with `trove autopilot`; `trove autopilot on` offers the optimize policy.")
+		text = "Autopilot is on with the " + f.Policy + " policy. See it with `trove autopilot`; `trove autopilot on` offers the optimize policy."
+	default:
+		text = "The optimize policy is off. Turn it on with `trove autopilot on` (or `trove setup`)."
 	}
-	return a.emit(st, "The optimize policy is off. Turn it on with `trove autopilot on` (or `trove setup`).")
+	if pc := measure.PerCallText(st.PerCall, perCallDays); pc != "" {
+		text += "\n\n" + pc
+	}
+	return a.emit(st, text)
+}
+
+// perCallDays is how far back `trove status` compares acted and held-out calls: the guardrail's window.
+const perCallDays = int(measure.HookWindow / (24 * time.Hour))
+
+// perCallLines reads the per-call numbers. A missing database or a read problem only leaves the section out.
+func perCallLines(a *App, dir string) []measure.PerCallLine {
+	if _, err := os.Stat(filepath.Join(dir, store.DBFileName)); err != nil {
+		return nil
+	}
+	cfg, err := config.Load(dir, a.Getenv)
+	if err != nil {
+		return nil
+	}
+	db, err := store.Open(dir)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = db.Close() }()
+	ctx := context.Background()
+	now := time.Now()
+	x := cfg.Experiment
+	lines, err := measure.PerCallStatus(ctx, db, measure.Window{From: now.Add(-measure.HookWindow), To: now},
+		measure.PerCallOptions{WindowTurns: x.CallWindowTurns, MinHeldOut: x.MinHeldOutCalls, Seed: x.Seed,
+			Valuer: hooks.UseValuer(ctx, db, dir, now)})
+	if err != nil {
+		return nil
+	}
+	return lines
 }
 
 // policyView reads the optimize policy's view, with figures when a database exists. Nil without that policy; a read

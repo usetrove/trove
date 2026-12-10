@@ -97,6 +97,17 @@ type Snapshot struct {
 	ColdResume ColdResumeSettings `json:"cold_resume,omitempty"`
 	// PreviewPassthrough is optimize.preview_passthrough: tools whose whole output always reaches the model.
 	PreviewPassthrough []string `json:"preview_passthrough,omitempty"`
+	// UserOn lists the MidSessionHooks the user set to "on" in config.toml. A running session that pinned one
+	// at shadow acts in "on" from its next call.
+	UserOn []string `json:"user_on,omitempty"`
+	// Triggers are the per-call rules ([triggers] in config.toml), checked on every tool call.
+	Triggers map[string]config.Trigger `json:"triggers,omitempty"`
+	// CallHoldout is the percent of calls a MidSessionHooks optimizer that is on holds out (see HeldOut);
+	// experiment.call_holdout_percent, or 0 when experiments are off. A snapshot from before it holds 0: no holdout.
+	CallHoldout int `json:"call_holdout,omitempty"`
+	// OffLabels lists, per optimizer, the prompt labels a guardrail switched it off for (measure.LabelRollbacks).
+	// Lowering takes effect at once (PRINCIPLES.md rule 5: anything may switch off at any time).
+	OffLabels map[string][]string `json:"off_labels,omitempty"`
 }
 
 // ColdResumeSettings are optimize.cold_resume_action, cold_resume_min_tokens and cold_resume_min_week_pct.
@@ -141,7 +152,8 @@ func BuildSnapshot(cfg config.Config, rolledBack map[string]string, troveRun boo
 		RecoveryMaxMB: cfg.Recovery.MaxMB, RecoveryTTLDays: cfg.Recovery.TTLDays, Checkpoints: cfg.Recovery.SessionCheckpoints, Trial: hookTrials(cfg),
 		ColdResume: ColdResumeSettings{Action: cfg.ColdResumeAction(), MinTokens: cfg.Optimize.ColdResumeMinTokens,
 			MinWeekPct: cfg.Optimize.ColdResumeMinWeekPct},
-		PreviewPassthrough: cfg.Optimize.PreviewPassthrough}
+		PreviewPassthrough: cfg.Optimize.PreviewPassthrough, UserOn: userOn(cfg), Triggers: cfg.Triggers,
+		CallHoldout: cfg.Experiment.CallHoldout()}
 	for _, n := range OptimizerNames {
 		s.States[n] = cfg.OptimizerState(n)
 		if _, ok := rolledBack[n]; ok {
@@ -165,15 +177,15 @@ var OptimizerNames = []string{
 // State is the state a hook acts in right now for the named optimizer. pinned
 // is the state recorded when the session started ("" if none was: the session
 // began before the hooks were installed, so it stays off). A session keeps the
-// state it started with, so a change in config.toml waits for the next session.
-// PRINCIPLES.md rule 5 requires that only of hooks that can change the cached
-// prefix; the rest are pinned too until per-call switching is measured. The kill switch and a guardrail rollback only ever lower
-// it, and they take effect at once.
+// state it started with, so a change in config.toml waits for the next session,
+// with one exception: a MidSessionHooks optimizer pinned at shadow that the user
+// set to "on" acts in "on" (PRINCIPLES.md rules 5 and 6; see raised). The kill
+// switch and a guardrail rollback only ever lower it, and they take effect at once.
 func (s Snapshot) State(name, pinned, dataDir string, getenv func(string) string) string {
 	if off, _ := optimize.Disabled(optimize.KillFile(dataDir), getenv); off {
 		return stateOff
 	}
-	return s.lowered(name, pinned)
+	return s.lowered(name, s.raised(name, pinned))
 }
 
 func (s Snapshot) lowered(name, cur string) string {

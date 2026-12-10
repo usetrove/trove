@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/usetrove/trove/internal/redact"
+	"github.com/usetrove/trove/internal/routine"
 	"github.com/usetrove/trove/internal/store"
 )
 
@@ -45,6 +46,14 @@ const (
 	// KindTestRun is not a decision either: it is the exit code of an allowlisted test command (the test-pass
 	// signal). Hook holds the command's hash and Exit its exit code. It goes to test_runs, not hook_events.
 	KindTestRun = "test_run"
+	// KindSwitchedOn: a mid-session hook came on in a running session because the user, or Autopilot under the
+	// per-call holdout, set it on (MidSessionHooks).
+	// Bytes holds the session's prompt number at that call, so the evaluator can split the session there.
+	KindSwitchedOn = "switched_on"
+	// KindHeldOut: a mid-session hook that is on would have acted on this call, but the call fell in its per-call
+	// holdout (HeldOut), so it ran in shadow and changed nothing. Bytes and tokens are what it would have removed.
+	// measure.EvaluatePerCall compares what follows these calls with what follows the ones it acted on.
+	KindHeldOut = "held_out"
 )
 
 // event is one line of the spool. Counts, sizes and a hashed session key only.
@@ -66,6 +75,8 @@ type event struct {
 	Status string `json:"st,omitempty"`
 	// TypeKey is the hashed subagent_type, for KindSubagentSpawn only (Agent then holds the hashed tool_use_id).
 	TypeKey string `json:"ty,omitempty"`
+	// Label is the label of the prompt the event belongs to (routine.Labels), "" when the session has none.
+	Label string `json:"l,omitempty"`
 }
 
 const (
@@ -138,7 +149,7 @@ func ingestFile(ctx context.Context, db *store.DB, path string) (int, error) {
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	stmt, err := tx.PrepareContext(ctx, `INSERT INTO hook_events(ts, session_key, hook, kind, bytes, tokens) VALUES(?,?,?,?,?,?)`)
+	stmt, err := tx.PrepareContext(ctx, `INSERT INTO hook_events(ts, session_key, hook, kind, bytes, tokens, label) VALUES(?,?,?,?,?,?,?)`)
 	if err != nil {
 		return 0, err
 	}
@@ -221,7 +232,7 @@ func ingestFile(ctx context.Context, db *store.DB, path string) (int, error) {
 			n++
 			continue
 		}
-		if _, err := stmt.ExecContext(ctx, e.T, e.Key, e.Hook, e.Kind, e.Bytes, e.Tokens); err != nil {
+		if _, err := stmt.ExecContext(ctx, e.T, e.Key, e.Hook, e.Kind, e.Bytes, e.Tokens, validLabel(e.Label)); err != nil {
 			return 0, err
 		}
 		n++
@@ -237,10 +248,22 @@ func validKind(k string) bool {
 	case KindBlocked, KindWouldBlock, KindAdvised, KindWouldAdvise, KindRereadAnyway, KindRewritten, KindWouldRewrite, KindReissued, KindFetchedBack, KindExtraRead, KindAdopted, KindOverridden, KindCleared, KindArmOn, KindArmOff, KindTestRun, KindSubagentStart, KindSubagentStop, KindSubagentSpawn,
 		// The routine steer's kinds (migration 0028) and the session checkpoint's (migration 0030).
 		KindSteered, KindWouldSteer, KindReprompted, KindTurnEnd,
-		KindCheckpointed, KindRestored, KindPointed, KindWouldRestore, KindRereadUnchanged, KindRepeatFailure, KindRecovered:
+		KindCheckpointed, KindRestored, KindPointed, KindWouldRestore, KindRereadUnchanged, KindRepeatFailure, KindRecovered,
+		// A mid-session switch (migration 0033) and a held-out call (migration 0034).
+		KindSwitchedOn, KindHeldOut:
 		return true
 	}
 	return false
+}
+
+// validLabel is a known prompt label, or nil (NULL) for anything else, so no other word reaches the database.
+func validLabel(l string) any {
+	for _, k := range routine.Labels {
+		if l == k {
+			return l
+		}
+	}
+	return nil
 }
 
 // validStatus keeps the CHECK constraint of subagent_runs.status from failing a whole spool on a bad line.

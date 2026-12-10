@@ -201,6 +201,10 @@ func (h *handler) promptSubmit(in Input, key string) ([]byte, error) {
 	if coldBlocks(cold) {
 		return cold, nil
 	}
+	// The prompt goes through, so it is the session's current prompt: record its label.
+	if err := h.notePromptLabel(in, key); err != nil {
+		logf(h.dir, EventPromptSubmit, "prompt label: %v", err)
+	}
 	steer, err := h.routineSteer(in, key)
 	if err != nil {
 		logf(h.dir, EventPromptSubmit, "routine steer: %v", err)
@@ -243,6 +247,7 @@ func (h *handler) coldCheck(in Input, key string) ([]byte, error) {
 		st.do(op{T: "pin", N: pinColdArm, V: pinCleared}) // only the first prompt after the resume
 	}
 	state := h.snap.State(config.OptimizerHookColdResume, st.Pins[config.OptimizerHookColdResume], h.dir, h.getenv)
+	state = h.guardHoldOut(key, config.OptimizerHookColdResume, state)
 	if state == stateOff || coldFired(h.dir, key) {
 		return nil, nil
 	}

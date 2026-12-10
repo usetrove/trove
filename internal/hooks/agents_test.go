@@ -141,7 +141,9 @@ func TestRewritesStayShadowUntilExpressibleAndProbed(t *testing.T) {
 		}
 		snap, _ := LoadSnapshot(r.dir)
 		h := &handler{dir: r.dir, agent: c.agent, getenv: r.env, now: func() time.Time { return r.now }, snap: snap}
-		if got := h.stateFor(c.name, "on", c.tool); got != c.want {
+		sst := newSessionState()
+		sst.Pins[c.name] = "on"
+		if got := h.stateFor("k", sst, c.name, c.tool); got != c.want {
 			t.Errorf("%s %s %s probed=%v: %s, want %s", c.agent, c.tool, c.name, c.probed, got, c.want)
 		}
 	}

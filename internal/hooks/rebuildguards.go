@@ -44,6 +44,7 @@ func (h *handler) modelSwitch(in Input, key string) ([]byte, error) {
 	}
 	st := loadSession(h.dir, key)
 	state := h.snap.State(config.OptimizerHookModelSwitch, st.Pins[config.OptimizerHookModelSwitch], h.dir, h.getenv)
+	state = h.guardHoldOut(key, config.OptimizerHookModelSwitch, state)
 	if state == stateOff || guardFired(h.dir, key, suffixSwitch) {
 		return nil, nil
 	}
@@ -67,6 +68,9 @@ func (h *handler) modelSwitch(in Input, key string) ([]byte, error) {
 	}
 	if err := h.emit(key, config.OptimizerHookModelSwitch, d.kind, 0, r.tokens); err != nil {
 		return nil, err
+	}
+	if h.held[config.OptimizerHookModelSwitch] {
+		return nil, nil // held out: no warning was shown, so a switch after it is no one's answer to one
 	}
 	st.do(op{T: "pin", N: pinSwitchPending, V: strconv.FormatInt(r.tokens, 10)})
 	if err := st.save(h.dir, key); err != nil {
@@ -154,6 +158,7 @@ func (h *handler) compactCheck(in Input, key string) (*blockExit, error) {
 		return nil, h.emit(key, config.OptimizerHookColdCompact, KindOverridden, 0, n)
 	}
 	state := h.snap.State(config.OptimizerHookColdCompact, st.Pins[config.OptimizerHookColdCompact], h.dir, h.getenv)
+	state = h.guardHoldOut(key, config.OptimizerHookColdCompact, state)
 	if state == stateOff || guardFired(h.dir, key, suffixCompact) {
 		return nil, nil
 	}

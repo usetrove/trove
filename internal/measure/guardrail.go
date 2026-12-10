@@ -81,6 +81,7 @@ const (
 	RefOffSessions = "off_sessions" // sessions after the first "on" session where it was not on
 	RefBaseline    = "baseline"     // sessions before it was ever on
 	RefNone        = "none"
+	RefHeldOut     = "held_out_calls" // the calls the optimizer held out (per-call holdout)
 )
 
 // RuleResult is one rule's verdict for one optimizer.
@@ -352,6 +353,8 @@ type Event struct {
 	Reference string    `json:"reference"`
 	Reason    string    `json:"reason"`
 	ClearedAt *int64    `json:"cleared_at,omitempty"`
+	// Label is the prompt label the optimizer was switched off for; "" when it was switched off everywhere.
+	Label string `json:"label,omitempty"`
 }
 
 // Evaluate runs Check and, for every optimizer that tripped a rule and is not
@@ -429,8 +432,8 @@ func recordRollback(ctx context.Context, db *store.DB, ev Event) error {
 
 // GuardrailEvents lists rollbacks, newest first, for the report.
 func GuardrailEvents(ctx context.Context, db *store.DB, limit int) ([]Event, error) {
-	rows, err := db.QueryContext(ctx, `SELECT id, ts, optimizer, rule, observed, threshold, sample_on, sample_ref, reference, reason, cleared_at
-		FROM guardrail_events ORDER BY ts DESC, id DESC LIMIT ?`, limit)
+	rows, err := db.QueryContext(ctx, `SELECT id, ts, optimizer, rule, observed, threshold, sample_on, sample_ref, reference, reason, cleared_at,
+		COALESCE(label, '') FROM guardrail_events ORDER BY ts DESC, id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -439,7 +442,7 @@ func GuardrailEvents(ctx context.Context, db *store.DB, limit int) ([]Event, err
 	for rows.Next() {
 		var e Event
 		var ts int64
-		if err := rows.Scan(&e.ID, &ts, &e.Optimizer, &e.Rule, &e.Observed, &e.Threshold, &e.SampleOn, &e.SampleRef, &e.Reference, &e.Reason, &e.ClearedAt); err != nil {
+		if err := rows.Scan(&e.ID, &ts, &e.Optimizer, &e.Rule, &e.Observed, &e.Threshold, &e.SampleOn, &e.SampleRef, &e.Reference, &e.Reason, &e.ClearedAt, &e.Label); err != nil {
 			return nil, err
 		}
 		e.At = time.UnixMilli(ts).UTC()

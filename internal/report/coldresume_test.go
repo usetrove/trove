@@ -61,6 +61,7 @@ func TestRebuildGuardSections(t *testing.T) {
 		{config.OptimizerHookColdCompact, "blocked", 163000}, {config.OptimizerHookColdCompact, "overridden", 163000},
 		{config.OptimizerHookColdCompact, "blocked", 400000}, {config.OptimizerHookColdCompact, "cleared", 400000},
 		{config.OptimizerHookColdCompact, "would_block", 210000},
+		{config.OptimizerHookModelSwitch, "held_out", 190000}, {config.OptimizerHookColdCompact, "held_out", 170000},
 	} {
 		if _, err := db.ExecContext(ctx, `INSERT INTO hook_events(ts, session_key, hook, kind, tokens) VALUES(?,?,?,?,?)`,
 			at.UnixMilli(), "c-s", e.hook, e.kind, e.tokens); err != nil {

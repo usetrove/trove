@@ -27,21 +27,22 @@ const (
 
 // Config is the full Trove configuration.
 type Config struct {
-	Gateway       Gateway           `toml:"gateway"`
-	Upstreams     Upstreams         `toml:"upstreams"`
-	Optimizers    map[string]string `toml:"optimizers"`
-	Optimize      Optimize          `toml:"optimize"`
-	Budget        Budget            `toml:"budget"`
-	Measure       Measure           `toml:"measure"`
-	Experiment    Experiment        `toml:"experiment"`
-	Notifications Notifications     `toml:"notifications"`
-	History       History           `toml:"history"`
-	Fixer         Fixer             `toml:"fixer"`
-	Settings      Settings          `toml:"settings"`
-	Tasks         Tasks             `toml:"tasks"`
-	Recovery      Recovery          `toml:"recovery"`
-	Contribute    Contribute        `toml:"contribute"`
-	RetentionDays int               `toml:"retention_days"`
+	Gateway       Gateway            `toml:"gateway"`
+	Upstreams     Upstreams          `toml:"upstreams"`
+	Optimizers    map[string]string  `toml:"optimizers"`
+	Optimize      Optimize           `toml:"optimize"`
+	Triggers      map[string]Trigger `toml:"triggers"`
+	Budget        Budget             `toml:"budget"`
+	Measure       Measure            `toml:"measure"`
+	Experiment    Experiment         `toml:"experiment"`
+	Notifications Notifications      `toml:"notifications"`
+	History       History            `toml:"history"`
+	Fixer         Fixer              `toml:"fixer"`
+	Settings      Settings           `toml:"settings"`
+	Tasks         Tasks              `toml:"tasks"`
+	Recovery      Recovery           `toml:"recovery"`
+	Contribute    Contribute         `toml:"contribute"`
+	RetentionDays int                `toml:"retention_days"`
 
 	// autopilot holds the states Autopilot chose for optimizers the user did not set
 	// themselves (see autopilot.go). It is not part of config.toml.
@@ -159,6 +160,22 @@ type Experiment struct {
 	// OutcomeWorsenPercent rolls an optimizer back when turns, tool errors or
 	// abandoned sessions rise by this much (and the whole range is above zero).
 	OutcomeWorsenPercent int `toml:"outcome_worsen_percent"`
+	// CallHoldoutPercent is the share of calls a hook that is on would act on that it skips instead, chosen per call
+	// by a hash, and only records ("held out"), so its effect is measured call by call. 0 turns it off; so does
+	// Enabled = false.
+	CallHoldoutPercent int `toml:"call_holdout_percent"`
+	// MinHeldOutCalls is the fewest held-out calls (and acted calls) before a per-call verdict is shown.
+	MinHeldOutCalls int `toml:"min_held_out_calls"`
+	// CallWindowTurns is how many turns after a call count as what followed it in the per-call comparison.
+	CallWindowTurns int `toml:"call_window_turns"`
+}
+
+// CallHoldout is the per-call holdout percent in effect: CallHoldoutPercent, or 0 when experiments are off.
+func (x Experiment) CallHoldout() int {
+	if !x.Enabled {
+		return 0
+	}
+	return x.CallHoldoutPercent
 }
 
 // Gateway holds local gateway settings. It always binds to 127.0.0.1.
@@ -377,6 +394,7 @@ func Default() Config {
 		Experiment: Experiment{
 			Enabled: true, Seed: 20261104, MinSessionsPerArm: 20,
 			CostIncreasePercent: 5, OutcomeWorsenPercent: 20,
+			CallHoldoutPercent: 10, MinHeldOutCalls: 20, CallWindowTurns: 5,
 		},
 		RetentionDays: 90,
 		History:       History{Enabled: true},
@@ -422,8 +440,18 @@ openai = "https://api.openai.com"
 
 [optimizers]
 # Each optimizer is "off", "shadow" (estimate only, change nothing) or "on".
-# Optimizers not listed here are off. Changes take effect at the next session.
+# Optimizers not listed here are off. Changes take effect at the next session, with one
+# exception: hook_repeat_read, hook_read_limit, hook_quiet_commands, hook_output_preview,
+# hook_output_dedup and hook_read_outline change only the current tool call or its output, so
+# one you set from "shadow" to "on" here comes on in running sessions too, at their next call.
 # example = "shadow"
+
+# [triggers.<optimizer>] narrows a hook optimizer that is on to the calls that match, checked on
+# every call. Leave a condition out and it does not narrow anything. For example:
+# [triggers.hook_output_preview]
+# tools = ["Bash"]               # tool names; "mcp" means every MCP tool
+# min_output_bytes = 20000       # only outputs at least this large
+# labels = ["explore", "other"]  # only in prompts labelled confirm, run_tests, question, fix, refactor, explore or other
 
 [optimize]
 # Agent labels you explicitly mark as custom agents, for optimizers that give a
@@ -501,6 +529,15 @@ min_sessions_per_arm = 20
 # are this percent higher (1 to 1000), and the whole confidence range agrees.
 cost_increase_percent = 5
 outcome_worsen_percent = 20
+# A hook that is on skips about this percent of the calls it would act on, chosen
+# at random per call, and only records them, so Trove can compare what follows a
+# call with and without it (0 to 50; 0 turns it off, and so does enabled = false).
+call_holdout_percent = 10
+# Fewest held-out calls, and acted calls, before a per-call result is shown (5 to
+# 100000).
+min_held_out_calls = 20
+# How many turns after a call count as what followed it (1 to 50).
+call_window_turns = 5
 
 [notifications]
 # Show a desktop notification with the receipt when a session ends.
@@ -629,6 +666,7 @@ func (c Config) Validate() error {
 			add("optimizers.%s is %q; use \"off\", \"shadow\" or \"on\".", n, c.Optimizers[n])
 		}
 	}
+	c.validateTriggers(add)
 	for _, a := range c.Optimize.CustomAgents {
 		if a != "sdk" && a != "other" {
 			add("optimize.custom_agents contains %q; only \"sdk\" and \"other\" can be marked custom. Claude Code and Codex manage their own prompts and caching.", a)
@@ -751,6 +789,15 @@ func (c Config) Validate() error {
 	}
 	if x.OutcomeWorsenPercent < 1 || x.OutcomeWorsenPercent > 1000 {
 		add("experiment.outcome_worsen_percent is %d; use a number from 1 to 1000 (default 20).", x.OutcomeWorsenPercent)
+	}
+	if x.CallHoldoutPercent < 0 || x.CallHoldoutPercent > 50 {
+		add("experiment.call_holdout_percent is %d; use a number from 0 to 50 (default 10).", x.CallHoldoutPercent)
+	}
+	if x.MinHeldOutCalls < 5 || x.MinHeldOutCalls > 100000 {
+		add("experiment.min_held_out_calls is %d; use a number from 5 to 100000 (default 20). Fewer than 5 cannot support any comparison.", x.MinHeldOutCalls)
+	}
+	if x.CallWindowTurns < 1 || x.CallWindowTurns > 50 {
+		add("experiment.call_window_turns is %d; use a number from 1 to 50 (default 5).", x.CallWindowTurns)
 	}
 	if problem := checkEndpoint(c.Contribute.Endpoint); problem != "" {
 		add("contribute.endpoint %s", problem)

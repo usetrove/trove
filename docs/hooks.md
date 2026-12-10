@@ -253,6 +253,45 @@ The last probe result on this repo's development machine is `docs/hook-capabilit
   snapshot the hooks read. The kill switch (`trove optimize off`, `TROVE_OPTIMIZE=off`) and a guardrail
   rollback lower the state immediately. A session that started before the hooks were installed stays off.
 
+  One exception (PRINCIPLES.md rules 5 and 6): `hook_repeat_read`, `hook_read_limit`, `hook_quiet_commands`,
+  `hook_output_preview`, `hook_output_dedup` and `hook_read_outline` change only the current tool call or its
+  output. When you set one of them from `"shadow"` to `"on"` yourself, a running session that started with it in
+  shadow turns it on at its next call, once the snapshot is refreshed. Shadow mode keeps the same record of reads
+  and outputs as on mode, so a file or output first seen in shadow is recognised afterwards. The session records
+  the prompt number where it came on (a `switched_on` event), so its results can be split there. An `"on"` that
+  Autopilot set does the same while the per-call holdout (below) is on, because rule 6 lets a policy promote
+  mid-session when every promoted call is measured against a randomized holdout; with the holdout off, or while
+  Autopilot is running a trial of that hook, it waits for the next session. Your own setting always wins. A session in the off arm of a trial stays pinned off. The output trimmer and the noise normalizer also run
+  in the gateway, so they stay pinned.
+
+- **Per-call triggers.** `[triggers.<optimizer>]` narrows an optimizer that is on to the calls that match. It is
+  checked on every call, and a call it does not match is left alone and not counted:
+
+  ```toml
+  [triggers.hook_output_preview]
+  tools = ["Bash"]               # tool names; "mcp" means every MCP tool
+  min_output_bytes = 20000       # only outputs at least this large
+  labels = ["explore", "other"]  # only in prompts with one of these labels
+  ```
+
+  Labels are the prompt labels from the label step: confirm, run_tests, question, fix, refactor, explore, other. A
+  session whose agent sends no prompt text has no label, so a trigger with labels never matches there.
+
+- **Per-call holdout.** Those six hooks, while on, skip about 10% of the calls they would act on
+  (`call_holdout_percent` under `[experiment]`, 0 to 50; 0 or `enabled = false` turns it off). Which calls is
+  decided by a hash of the hashed session key, the call's `tool_use_id` (sent with PreToolUse, PostToolUse and
+  PostToolUseFailure, [hooks reference](https://code.claude.com/docs/en/hooks), read 2026-12-10) and the hook's
+  name, so each call is drawn on its own and always gets the same answer. On a held-out call the hook runs in
+  shadow: nothing changes, it keeps the same record of reads and outputs, and it records `held_out` with what it
+  would have removed. What follows those calls is compared with what follows the calls it acted on (see
+  [measurement.md](measurement.md#per-call-holdout)). An agent that sends no call id gets the call's time instead;
+  only the hash is used, and it is not stored.
+  The cold-resume, model-switch and cold-compact guards hold out the same share of the events they would act on
+  (hashed by the prompt's `prompt_id` where there is no tool call): no stop, no warning, a `held_out` record.
+  A hook that does worse than its held-out calls under one prompt label is switched off for that label only, at
+  its next call, and everywhere once 3 labels have tripped (see
+  [measurement.md](measurement.md#per-call-holdout)).
+
 ## Cold-resume guard
 
 Coming back to a large session after its prompt cache expired makes the next request write the whole context to

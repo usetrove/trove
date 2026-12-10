@@ -21,7 +21,9 @@
       "label": "estimated",
       "n": 1
     },
-    "hour_after_note": "Not enough sessions yet to compare the hour after: 0 stopped and 0 shadow events with meter readings in a matching size; 10 of each are needed."
+    "hour_after_note": "Not enough sessions yet to compare the hour after: 0 stopped and 0 shadow events with meter readings in a matching size; 10 of each are needed.",
+    "held_out": 1,
+    "randomized_note": "Not enough events yet for the randomized comparison: 0 acted on and 0 held out with meter readings in a matching size; 10 of each are needed."
   },
   "model_switch": {
     "blocked": 0,
@@ -45,6 +47,8 @@
       "label": "estimated",
       "n": 0
     },
-    "hour_after_note": "Not enough sessions yet to compare the hour after: 0 stopped and 0 shadow events with meter readings in a matching size; 10 of each are needed."
+    "hour_after_note": "Not enough sessions yet to compare the hour after: 0 stopped and 0 shadow events with meter readings in a matching size; 10 of each are needed.",
+    "held_out": 1,
+    "randomized_note": "Not enough events yet for the randomized comparison: 0 acted on and 0 held out with meter readings in a matching size; 10 of each are needed."
   }
 }

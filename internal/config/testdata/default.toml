@@ -22,8 +22,18 @@ openai = "https://api.openai.com"
 
 [optimizers]
 # Each optimizer is "off", "shadow" (estimate only, change nothing) or "on".
-# Optimizers not listed here are off. Changes take effect at the next session.
+# Optimizers not listed here are off. Changes take effect at the next session, with one
+# exception: hook_repeat_read, hook_read_limit, hook_quiet_commands, hook_output_preview,
+# hook_output_dedup and hook_read_outline change only the current tool call or its output, so
+# one you set from "shadow" to "on" here comes on in running sessions too, at their next call.
 # example = "shadow"
+
+# [triggers.<optimizer>] narrows a hook optimizer that is on to the calls that match, checked on
+# every call. Leave a condition out and it does not narrow anything. For example:
+# [triggers.hook_output_preview]
+# tools = ["Bash"]               # tool names; "mcp" means every MCP tool
+# min_output_bytes = 20000       # only outputs at least this large
+# labels = ["explore", "other"]  # only in prompts labelled confirm, run_tests, question, fix, refactor, explore or other
 
 [optimize]
 # Agent labels you explicitly mark as custom agents, for optimizers that give a
@@ -101,6 +111,15 @@ min_sessions_per_arm = 20
 # are this percent higher (1 to 1000), and the whole confidence range agrees.
 cost_increase_percent = 5
 outcome_worsen_percent = 20
+# A hook that is on skips about this percent of the calls it would act on, chosen
+# at random per call, and only records them, so Trove can compare what follows a
+# call with and without it (0 to 50; 0 turns it off, and so does enabled = false).
+call_holdout_percent = 10
+# Fewest held-out calls, and acted calls, before a per-call result is shown (5 to
+# 100000).
+min_held_out_calls = 20
+# How many turns after a call count as what followed it (1 to 50).
+call_window_turns = 5
 
 [notifications]
 # Show a desktop notification with the receipt when a session ends.

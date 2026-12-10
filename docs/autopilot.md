@@ -160,8 +160,11 @@ off -> shadow -> candidate -> on -> (rolled_back -> shadow)
 - Gateway optimizers, and anything that changes the cached prefix, change state only when a new session starts.
 - A hook that changes only the current tool call or its output, or adds context after the cached prefix for the
   current prompt, may switch on or off at any time, and rule 6 lets a policy promote one mid-session once it is
-  measured per call against a randomized holdout. Today Autopilot still pins every hook's state at `SessionStart`;
-  per-call measurement is not built yet.
+  measured per call against a randomized holdout. For the six hooks in [hooks.md](hooks.md), an `"on"` (yours, or
+  Autopilot's while the per-call holdout is on and no trial of the hook is running) switches a running session
+  from its next call (`switched_on` records where). Each promoted call is compared with the calls held out at
+  random, and the per-label rollback switches the hook back off where it costs more or does worse
+  ([measurement.md](measurement.md#per-call-holdout)). Every other hook still pins its state at `SessionStart`.
 - Anything may switch off at any time (the kill switch, a guardrail rollback).
 - Within a session, transforms are pure functions of the request. The same history gives byte-identical output.
 - An optimizer that touches the cached prefix needs a stricter promotion rule than one that does not.
@@ -390,7 +393,7 @@ Version 1 of the policy is named `lossless-v1`.
 | Plugin | `/trove:setup` offers the optimize policy with its list and runs `autopilot on --yes` only on a yes; `/trove:status` shows `autopilot` |
 | Optimize policy (2026-11-24) | `PolicyOptimize`, `DecideFor` (direct guards, held and shadow-only items), `VerdictBlocker` in `internal/autopilot/autopilot.go`; `Enable` records the settings policy and ask mode; `Config.ColdResumeAction` |
 | Trials judged on the bill | `BillWeigher` (advance.go) and `experiment.AnalyzeHookTrialBy`: API-equivalent cost, or % of the 5-hour limit from the fit |
-| `trove status` | what the optimize policy turned on, measured and rolled back, each figure labeled (`BuildPolicyView`, policyview.go); the same view in `trove report` |
+| `trove status` | what the optimize policy turned on, measured and rolled back, each figure labeled (`BuildPolicyView`, policyview.go); the same view in `trove report`. Below it, for every hook that held out calls in the last 14 days: acted N times, held out M, net (estimated), fetched back K (measured), its per-call verdict and the prompt labels it is switched off for (`measure.PerCallStatus`) |
 | Shadow planner | each check writes advice for every optimizer (`would turn on`, `needs your choice`, `collecting`, `not worth it`) into `autopilot.json`; it changes no state and no request (`internal/autopilot/planner.go`) |
 | Planner advice in % of the plan limits | each item's estimated net saving per shadow session, as a share of the 5-hour and weekly limits from the per-user fit ([limit-fit.md](limit-fit.md)), with its interval and basis. Display only: no decision reads it (`annotateLimits` in `internal/autopilot/advance.go`) |
 | Conflict check | before it promotes an optimizer, Autopilot asks the technique registry whether something already on (a built-in the user set, or a wrapped tool such as RTK) cannot run beside it; if so it is held back with the reason, and the planner says `blocked` (`internal/technique`, `autopilot.blockedBy`) |

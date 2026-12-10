@@ -31,7 +31,8 @@ var retentionRules = []retentionRule{
 	{"history_requests", `DELETE FROM history_requests WHERE ts < ?`, []string{"ts"}, false},
 	{"experiment_assignments", `DELETE FROM experiment_assignments WHERE assigned_at < ?`, []string{"assigned_at"}, false},
 	{"session_features", `DELETE FROM session_features WHERE recorded_at < ?`, []string{"recorded_at"}, false},
-	{"guardrail_events", `DELETE FROM guardrail_events WHERE ts < ?`, []string{"ts"}, false},
+	// A rollback for one prompt label that is still in force is state, not history: it stays until it is cleared.
+	{"guardrail_events", `DELETE FROM guardrail_events WHERE ts < ? AND (label IS NULL OR cleared_at IS NOT NULL)`, []string{"ts"}, false},
 	{"receipts", `DELETE FROM receipts WHERE ended_at < ?`, []string{"ended_at"}, false},
 	{"hook_events", `DELETE FROM hook_events WHERE ts < ?`, []string{"ts"}, false},
 	{"test_runs", `DELETE FROM test_runs WHERE ts < ?`, []string{"ts"}, false},
