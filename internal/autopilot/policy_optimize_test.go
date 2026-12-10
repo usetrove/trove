@@ -20,15 +20,16 @@ import (
 var optT0 = time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 
 // The policy names exactly the list the owner approved on 2026-11-24, in its three groups, and no name twice. The
-// owner added hook_command_filter and hook_delta_reread to shadow only on 2026-12-10.
+// owner added hook_command_filter, hook_delta_reread and hook_search_group to shadow only on 2026-12-10.
 func TestOptimizePolicyNamesTheApprovedList(t *testing.T) {
 	p := PolicyOptimize()
 	want := map[string][]string{
-		"direct":     {config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact},
-		"eligible":   {"noise_normalizer", "duplicate_result_collapser"},
-		"probation":  {optimize.OptimizerEffortRoutinePrompts, optimize.OptimizerThinkingClear},
-		"held":       {config.OptimizerHookRoutineSteer, tasks.FeatureRoutine, tasks.FeatureExplore, "ext_ponytail"},
-		"shadowOnly": {config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch, config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread},
+		"direct":    {config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact},
+		"eligible":  {"noise_normalizer", "duplicate_result_collapser"},
+		"probation": {optimize.OptimizerEffortRoutinePrompts, optimize.OptimizerThinkingClear},
+		"held":      {config.OptimizerHookRoutineSteer, tasks.FeatureRoutine, tasks.FeatureExplore, "ext_ponytail"},
+		"shadowOnly": {config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch, config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread,
+			config.OptimizerHookSearchGroup},
 	}
 	got := map[string][]string{"direct": p.Direct, "eligible": p.Eligible, "probation": p.Probation, "held": p.Held, "shadowOnly": p.ShadowOnly}
 	for g, w := range want {
