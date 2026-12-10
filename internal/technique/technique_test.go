@@ -443,7 +443,14 @@ func TestSharedOverheadIsDeclaredAlikeByEverySharer(t *testing.T) {
 
 // W8 (ccusage) reads usage logs after a session ends; nothing of it reaches the agent, so it has no apply method and
 // no checkpoint. Every other entry says how and when it acts.
-var actsOnNothing = map[string]string{"W8": "reads logs after the session; applies nothing"}
+var actsOnNothing = map[string]string{
+	"W8":  "reads logs after the session; applies nothing",
+	"W11": "excluded (rule 7)", "W12": "excluded (rule 7)",
+	"W13": "an API feature outside a coding-agent session", "W14": "an API feature outside a coding-agent session",
+	"W15": "an API feature outside a coding-agent session", "W16": "a one-shot prompt tool",
+	"W17": "a retrieval pipeline step", "W18": "another agent framework", "W19": "another gateway",
+	"W20": "self-hosted inference only",
+}
 
 func TestEveryEntryDeclaresHowAndWhenItActs(t *testing.T) {
 	validApply := map[ApplyMethod]bool{ApplyHook: true, ApplySetting: true, ApplySubagentFile: true, ApplyContextText: true, ApplyWrappedTool: true, ApplyGateway: true}
@@ -710,12 +717,13 @@ func TestEveryEntryDeclaresSwitchPointReadsAndOrigin(t *testing.T) {
 		if p := x.switchProblems(); len(p) > 0 {
 			t.Errorf("%s: %v", x.ID, p)
 		}
-		switch {
-		case x.Origin == "":
-			t.Errorf("%s has no origin", x.ID)
-		case x.Origin != OriginTrove && !strings.Contains(x.Origin, "https://"):
-			t.Errorf("%s: origin %q names no public page", x.ID, x.Origin)
-		case x.Source != "" && !strings.Contains(x.Origin, x.Source):
+		// An origin is Trove's own idea, a public page, or rows of the owner's tool survey, or Trove's own idea that
+		// the survey also lists.
+		o := x.Origin
+		if o != OriginTrove && !strings.HasPrefix(o, OriginTrove+"; "+surveyPrefix) && !strings.HasPrefix(o, surveyPrefix) && !strings.Contains(o, "https://") {
+			t.Errorf("%s: origin %q is not trove, a public page or a survey row", x.ID, o)
+		}
+		if x.Source != "" && !strings.Contains(x.Origin, x.Source) {
 			t.Errorf("%s: origin %q does not name its source %s", x.ID, x.Origin, x.Source)
 		}
 	}
