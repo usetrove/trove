@@ -64,7 +64,8 @@ func (h *handler) postRead(in Input, key string) ([]byte, error) {
 	h.ckCall(in, key, ckRead)
 	st := h.session(key, in)
 	ol := st.Pins[config.OptimizerHookReadOutline]
-	h.recover = h.snap.TroveRun && ol != "" && ol != stateOff
+	dl := st.Pins[config.OptimizerHookDeltaReread]
+	h.recover = h.snap.TroveRun && ((ol != "" && ol != stateOff) || (dl != "" && dl != stateOff))
 	readOut := ToolOutputOf(in)
 	h.outBytes = 0
 	for _, p := range readOut.Parts {
@@ -77,7 +78,7 @@ func (h *handler) postRead(in Input, key string) ([]byte, error) {
 	}
 	applied := false
 	for _, r := range reps {
-		if r.Name != config.OptimizerHookReadOutline {
+		if r.Name != config.OptimizerHookReadOutline && r.Name != config.OptimizerHookDeltaReread {
 			continue
 		}
 		if r.Decision != nil {
@@ -100,14 +101,20 @@ func (h *handler) postRead(in Input, key string) ([]byte, error) {
 	if !applied || len(res.Parts) != 1 {
 		return nil, nil
 	}
-	ids := optimize.OutlineIDs(res.Parts[0].Text)
 	updated, ok := withReadContent(in.ToolResponse, res.Parts[0].Text)
-	if !ok || len(ids) != 1 {
+	if !ok {
 		return nil, nil
 	}
-	// Remember the outline only once it is sent, so a later full read or fetch is
-	// counted against an outline the agent actually saw.
-	optimize.MarkOutlined(sess.Ledger, in.ToolInput.FilePath, ids[0], sess.Ledger.Prompts(), h.now().Unix())
+	if ids := optimize.DeltaIDs(res.Parts[0].Text); len(ids) == 1 {
+		// A diff was sent: a later fetch of the whole current file is charged to hook_delta_reread.
+		sess.Ledger.Put(optimize.DeltaKey(ids[0]), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
+	} else if ids := optimize.OutlineIDs(res.Parts[0].Text); len(ids) == 1 {
+		// Remember the outline only once it is sent, so a later full read or fetch is
+		// counted against an outline the agent actually saw.
+		optimize.MarkOutlined(sess.Ledger, in.ToolInput.FilePath, ids[0], sess.Ledger.Prompts(), h.now().Unix())
+	} else {
+		return nil, nil
+	}
 	if err := sess.Ledger.Save(); err != nil {
 		return nil, err
 	}
@@ -443,6 +450,7 @@ func (h *handler) postFetch(in Input, key string) error {
 		{optimize.DedupKey(a.ID), config.OptimizerHookOutputDedup},
 		{optimize.PreviewKey(a.ID), config.OptimizerHookOutputPreview},
 		{optimize.FilterKey(a.ID), config.OptimizerHookCommandFilter},
+		{optimize.DeltaKey(a.ID), config.OptimizerHookDeltaReread},
 	}
 	var charged []string
 	for _, o := range owners {

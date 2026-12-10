@@ -54,6 +54,18 @@ func (h *handler) engine() *optimize.Engine {
 // openRecovery opens the store that holds the full text of trimmed output. The
 // size cap and lifetime come from the snapshot (config [recovery]).
 func (h *handler) openRecovery() optimize.RecoveryStore {
+	if st := h.recoveryStore(); st != nil {
+		return st
+	}
+	return nil
+}
+
+// recoveryStore opens the recovery store once per process, or nil when it cannot be opened (logged).
+func (h *handler) recoveryStore() *recovery.Store {
+	if h.recTried {
+		return h.rec
+	}
+	h.recTried = true
 	d := config.Default().Recovery
 	if h.snap.RecoveryMaxMB > 0 {
 		d.MaxMB = h.snap.RecoveryMaxMB
@@ -67,6 +79,7 @@ func (h *handler) openRecovery() optimize.RecoveryStore {
 		logf(h.dir, "recovery", "the recovery store could not be opened, so output is not trimmed: %v", err)
 		return nil
 	}
+	h.rec = st
 	return st
 }
 
@@ -77,6 +90,21 @@ func (h *handler) capabilities() Capabilities {
 		h.caps = &c
 	}
 	return *h.caps
+}
+
+// keepRecall gives hook_delta_reread the recovery store: each version of a file the agent read is kept there, never
+// in the database (rule 7). Both are nil when the store cannot be opened, and the optimizer then does nothing.
+func (h *handler) keepRecall() (func(string) (string, error), func(string) (string, bool)) {
+	rec := h.recoveryStore()
+	if rec == nil {
+		return nil, nil
+	}
+	keep := func(text string) (string, error) { return rec.Put([]byte(text)) }
+	recall := func(id string) (string, bool) {
+		t, _, err := rec.Get(id, 0, 0)
+		return t, err == nil
+	}
+	return keep, recall
 }
 
 // filters is the command-filter rule set for a Bash call, loaded once per process: the built-in set with the user's
@@ -102,7 +130,7 @@ func rewriteKind(name string) string {
 	case config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands:
 		return RewriteInput
 	case config.OptimizerNoiseNormalizer, config.OptimizerOutputTrimmer, config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline,
-		config.OptimizerHookOutputPreview, config.OptimizerHookCommandFilter:
+		config.OptimizerHookOutputPreview, config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread:
 		return RewriteOutput
 	}
 	return ""
@@ -173,7 +201,7 @@ func (h *handler) sess(key string, st *sessionState, tool string) optimize.Sessi
 	// The ratio the session pinned at its start turns this hook's byte counts into token estimates. It is
 	// kept on the handler so the events recorded for this call carry it.
 	h.bpt, h.bptN = pinnedRatio(st.Pins)
-	return optimize.Session{
+	s := optimize.Session{
 		Key: key, Agent: h.agent, Now: h.now(), TroveRun: h.snap.TroveRun,
 		Ledger:        &ledgerView{st: st, dir: h.dir, key: key},
 		Context:       h.context,
@@ -183,6 +211,10 @@ func (h *handler) sess(key string, st *sessionState, tool string) optimize.Sessi
 		Passthrough:    h.snap.PreviewPassthrough,
 		CommandFilters: h.filters(tool),
 	}
+	if tool == "Read" && st.Pins[config.OptimizerHookDeltaReread] != "" && st.Pins[config.OptimizerHookDeltaReread] != stateOff {
+		s.Keep, s.Recall = h.keepRecall()
+	}
+	return s
 }
 
 // tunePinPrefix marks a session pin that holds a tuned value rather than an

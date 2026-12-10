@@ -183,6 +183,8 @@ var hookRules = []hookRule{
 	{optimizer: config.OptimizerHookCommandFilter, rule: RuleHookFetchBack, denominator: "rewritten", numerator: "fetched_back",
 		what:  countsOf("fetched back %d of %d filtered command outputs"),
 		limit: func(m config.Measure) int { return max(1, m.RefetchRatePercent/trimmerLimitDivisor) }},
+	{optimizer: config.OptimizerHookDeltaReread, rule: RuleHookFetchBack, denominator: "rewritten", numerator: "fetched_back",
+		what: countsOf("fetched the whole file back after %d of %d re-reads answered with a diff")},
 	{optimizer: config.OptimizerHookReadLimit, rule: RuleHookExtraRead, denominator: "rewritten", numerator: "extra_read",
 		what:  countsOf("read more of the file after %d of %d limited reads"),
 		limit: func(m config.Measure) int { return min(100, m.RefetchRatePercent*extraReadLimitFactor) }},

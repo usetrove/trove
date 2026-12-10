@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/usetrove/trove/internal/optimize"
+	"github.com/usetrove/trove/internal/recovery"
 	"io"
 	"os"
 	"strings"
@@ -207,6 +208,9 @@ type handler struct {
 	caps    *Capabilities
 	// cmdFilters is hook_command_filter's rule set, loaded on the first Bash call (handler.filters).
 	cmdFilters *optimize.FilterSet
+	// rec is the recovery store, opened at most once per process (handler.recoveryStore); recTried records the try.
+	rec      *recovery.Store
+	recTried bool
 	// bpt and bptN are the learned bytes-per-token ratio of the session being handled and its sample
 	// size (zero: the default ratio). They are set by sess and recorded with each estimate.
 	bpt  float64

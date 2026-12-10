@@ -42,6 +42,7 @@ var replayGapReasons = map[string]string{
 	"C10": "Agent settings for when compaction runs. A replay cannot know what the compacted sessions would have contained.",
 	"C11": "An agent setting that loads tool definitions on demand. Tool definitions are not in the logs.",
 	"C16": "It changes what trove_run returns, a tool the agent chooses to call. A replay cannot know which commands the agent would have run through it.",
+	"C17": "Not replayed yet: it needs each earlier version of a file kept between reads, which the replay does not provide. The Read results a log records could supply them, so this is a gap still to close.",
 	"C14": "It sends extra requests to keep the cache warm. Its effect is on what the provider keeps cached, which a replay cannot observe.",
 }
 
