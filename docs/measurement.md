@@ -293,6 +293,15 @@ tool errors or turns to a passing test are higher with the whole range above zer
 with the whole range; it **helps** if the net value is above zero with the whole range and nothing hurts; anything
 else is **unclear**. Calls in a session that is still running wait until it has been idle for 30 minutes.
 
+**Rollback per prompt label.** Every hook event carries the label of the prompt it belongs to (confirm, run_tests,
+question, fix, refactor, explore or other; a fixed word, never the prompt). At every session end Trove runs the
+comparison above for each hook and each label, over the last 14 days or since the hook was last re-enabled. When a
+hook **hurts** under one label, or the agent undid it after more of its calls there than the hook's fetch-back limit
+(the same limits and sequential test as the rules above), it is switched off for prompts with that label only, from
+the next call: the hook runs in shadow there and keeps working everywhere else. Once it has tripped under 3 labels it
+is rolled back everywhere, like any other guardrail. A rollback for one label is kept until it is lifted, whatever
+`retention_days` says; it is listed with the other rollbacks.
+
 ### Subscription and plugin-only users
 
 If nothing went through the gateway, Trove has no bill to read. It reads your

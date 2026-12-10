@@ -285,6 +285,9 @@ The last probe result on this repo's development machine is `docs/hook-capabilit
   would have removed. What follows those calls is compared with what follows the calls it acted on (see
   [measurement.md](measurement.md#per-call-holdout)). An agent that sends no call id gets the call's time instead;
   only the hash is used, and it is not stored.
+  A hook that does worse than its held-out calls under one prompt label is switched off for that label only, at
+  its next call, and everywhere once 3 labels have tripped (see
+  [measurement.md](measurement.md#per-call-holdout)).
 
 ## Cold-resume guard
 

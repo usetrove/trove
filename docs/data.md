@@ -198,8 +198,10 @@ Written when an optimizer's safety check trips and Trove rolls it back.
 | `reference` | What it was compared with |
 | `reason` | Plain-English explanation written by Trove |
 | `cleared_at` | When you lifted the rollback, empty if not |
+| `label` | The prompt label the rollback switched the optimizer off for; empty when it switched it off everywhere |
 
-**Retention:** deleted after `retention_days`.
+**Retention:** deleted after `retention_days`, except a rollback for one prompt label that is still in force, which
+stays until it is lifted.
 
 ### `usage_daily`
 
@@ -459,6 +461,7 @@ One row per decision made by Trove's agent hooks.
 | `kind` | What happened: blocked, would_block, advised, would_advise, reread_anyway, rewritten, would_rewrite, reissued, fetched_back, extra_read, adopted, overridden (the user sent a prompt again after the cold-resume guard blocked one), cleared (the session ended with `/clear` after that block), and for `hook_routine_steer` steered, would_steer, reprompted (the prompt after a routine one read as a correction) or turn_end (the prompt after a routine one); switched_on (a hook that changes only the current tool call came on mid-session because you set it on; `bytes` holds the prompt number); held_out (such a hook, while on, skipped a call it would have acted on because the call fell in its per-call holdout; `bytes` and `tokens` are what it would have removed). The prompt itself is never stored |
 | `bytes` | Size of the file or output involved |
 | `tokens` | Estimated tokens kept out of the context, 0 when unknown |
+| `label` | The label of the prompt the call belonged to (confirm, run_tests, question, fix, refactor, explore or other), a fixed word computed in memory; empty when the session has none |
 
 **Retention:** deleted after `retention_days`.
 

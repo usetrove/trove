@@ -105,6 +105,9 @@ type Snapshot struct {
 	// CallHoldout is the percent of calls a MidSessionHooks optimizer that is on holds out (see HeldOut);
 	// experiment.call_holdout_percent, or 0 when experiments are off. A snapshot from before it holds 0: no holdout.
 	CallHoldout int `json:"call_holdout,omitempty"`
+	// OffLabels lists, per optimizer, the prompt labels a guardrail switched it off for (measure.LabelRollbacks).
+	// Lowering takes effect at once (PRINCIPLES.md rule 5: anything may switch off at any time).
+	OffLabels map[string][]string `json:"off_labels,omitempty"`
 }
 
 // ColdResumeSettings are optimize.cold_resume_action, cold_resume_min_tokens and cold_resume_min_week_pct.

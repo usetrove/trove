@@ -30,6 +30,7 @@ import (
 func (h *handler) session(key string, in Input) *sessionState {
 	st := loadSession(h.dir, key)
 	st.seePrompt(in.Prompt())
+	h.label = promptLabelOf(st)
 	return st
 }
 
@@ -603,6 +604,12 @@ func Maintain(ctx context.Context, db *store.DB, dir string, cfg config.Config, 
 	if _, err := measure.EvaluateHooksWith(ctx, db, cfg.Measure, now, opts); err != nil {
 		return fmt.Errorf("cannot check the hook guardrail: %v", err)
 	}
+	// The per-call comparison, per prompt label: a hook that hurts under one label is switched off for that label,
+	// and everywhere once it trips under measure.LabelSpread labels.
+	if _, err := measure.EvaluatePerCallGuard(ctx, db, measure.PerCallGuardOptions{Measure: cfg.Measure, Experiment: cfg.Experiment,
+		Valuer: opts.Valuer}, now); err != nil {
+		return fmt.Errorf("cannot check the per-call guardrail: %v", err)
+	}
 	if _, err := external.GuardAll(ctx, db, dir, cfg.Measure, now); err != nil {
 		return fmt.Errorf("cannot check third-party tools: %v", err)
 	}
@@ -620,6 +627,9 @@ func Maintain(ctx context.Context, db *store.DB, dir string, cfg config.Config, 
 	// the rest of the bookkeeping.
 	_, _ = tuning.Review(ctx, db, cfg.Measure, now)
 	snap := BuildSnapshot(cfg, rolled, install.Registered(dir), now)
+	if off, err := measure.LabelRollbacks(ctx, db); err == nil && len(off) > 0 {
+		snap.OffLabels = off
+	}
 	// Learn bytes per token from the agent's own history. Best effort: without it estimates keep the default.
 	if ratios, err := measure.LearnBytesPerToken(ctx, db, now); err == nil && len(ratios) > 0 {
 		snap.BytesPerToken = ratios

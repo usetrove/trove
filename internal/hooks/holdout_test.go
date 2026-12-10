@@ -1,12 +1,14 @@
 package hooks
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/usetrove/trove/internal/config"
+	"github.com/usetrove/trove/internal/store"
 )
 
 // The split is a pure function of its inputs, close to the configured share over many calls, and drawn separately
@@ -107,5 +109,69 @@ func TestSnapshotCarriesTheCallHoldout(t *testing.T) {
 	cfg.Experiment.Enabled = false
 	if got := BuildSnapshot(cfg, nil, false, time.Unix(0, 0)).CallHoldout; got != 0 {
 		t.Errorf("experiments off: %d", got)
+	}
+}
+
+// A hook rolled back for one prompt label runs in shadow under prompts with that label, at once, and stays on under
+// the others. Its events carry the label.
+func TestALabelRollbackLowersOnlyThatLabel(t *testing.T) {
+	for _, c := range []struct {
+		prompt    string
+		collapsed bool
+	}{
+		{"refactor the cache layer into two files", false},
+		{"find where the cache key is built", true},
+	} {
+		r := dedupRig(t, "on", true)
+		r.snapshot(Snapshot{States: map[string]string{rwDedup: "on"}, TroveRun: true,
+			OffLabels: map[string][]string{rwDedup: {"refactor"}}})
+		if _, code := r.run(EventPromptSubmit, promptInput(t, r, "p1", c.prompt)); code != 0 {
+			t.Fatal("prompt submit failed")
+		}
+		full := listing()
+		_, _ = r.post("claude_post_bash.json", full, false)
+		out, _ := r.post("claude_post_bash.json", full, false)
+		if got := out != ""; got != c.collapsed {
+			t.Fatalf("%q: collapsed = %v; events %v", c.prompt, got, r.kinds())
+		}
+		evs := r.events()
+		if len(evs) != 1 || evs[0].Label == "" {
+			t.Fatalf("%q: events %+v", c.prompt, evs)
+		}
+		if want := map[bool]string{false: KindWouldRewrite, true: KindRewritten}[c.collapsed]; evs[0].Kind != want {
+			t.Errorf("%q: kind %s, want %s", c.prompt, evs[0].Kind, want)
+		}
+	}
+}
+
+// Only a known label reaches hook_events; any other word is stored as none.
+func TestOnlyKnownLabelsAreIngested(t *testing.T) {
+	r := newRig(t, nil)
+	for i, l := range []string{"fix", "not-a-label", ""} {
+		if err := record(r.dir, event{T: int64(i + 1), Key: "c-k", Hook: rwDedup, Kind: KindRewritten, Label: l}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db, err := store.Open(r.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := IngestSpool(context.Background(), db, r.dir); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	rows, err := db.Query(`SELECT COALESCE(label, '-') FROM hook_events ORDER BY ts`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var l string
+		_ = rows.Scan(&l)
+		got = append(got, l)
+	}
+	if strings.Join(got, ",") != "fix,-,-" {
+		t.Fatalf("labels %v", got)
 	}
 }

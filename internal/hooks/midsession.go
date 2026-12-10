@@ -102,3 +102,12 @@ func promptLabelOf(st *sessionState) string {
 	l, _, _ := strings.Cut(st.LastLabel, " ")
 	return l
 }
+
+func has(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}

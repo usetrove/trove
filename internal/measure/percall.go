@@ -26,6 +26,7 @@ import (
 //     by the undo of an earlier acted one; both arms are counted the same way. Shown, but not a verdict on its own:
 //     a held-out call has nothing of its own to undo, and what undoing cost is already in the net value.
 //   - tool errors in the next calls (as many as the window's turns), from the session's history.
+//   - test runs that failed within the window.
 //   - turns before the session's next passing test run. A call with no passing run after it is left out.
 //   - net value: what an acted call kept out, followed through the session's later requests as in usevalue.go,
 //     minus the undos it is charged with (each undo goes to the latest acted call before it). A held-out call kept
@@ -39,8 +40,8 @@ import (
 const (
 	// PerCallNeedMoreData: fewer held-out or acted calls than experiment.min_held_out_calls. Nothing else is said.
 	PerCallNeedMoreData = "need_more_data"
-	// PerCallHurts: tool errors or turns to a passing test are higher after acted calls, or the net value is below
-	// zero, with the whole range on that side.
+	// PerCallHurts: tool errors, failed test runs or turns to a passing test are higher after acted calls, or the
+	// net value is below zero, with the whole range on that side.
 	PerCallHurts = "hurts"
 	// PerCallHelps: the net value is above zero with its whole range, and nothing hurts.
 	PerCallHelps = "helps"
@@ -63,6 +64,8 @@ type PerCallOptions struct {
 	Valuer *UseValuer
 	// Seed makes the bootstrap ranges reproducible.
 	Seed int64
+	// Label, when set, compares only calls made under prompts with that label (undos are charged as always).
+	Label string
 }
 
 // CallMetric compares one figure between the calls a hook acted on and the ones it held out.
@@ -82,6 +85,8 @@ type CallMetric struct {
 // PerCallResult is one hook's per-call comparison.
 type PerCallResult struct {
 	Hook string `json:"hook"`
+	// Label is the prompt label the comparison was limited to, "" for every call.
+	Label string `json:"label,omitempty"`
 	// Acted and HeldOut count the calls compared, from finished sessions (measured). Pending counts calls in
 	// sessions still running or whose history has not been read yet.
 	Acted   int `json:"acted"`
@@ -92,6 +97,7 @@ type PerCallResult struct {
 	// The figures compared; each is nil when one side has no calls for it.
 	FetchBack   *CallMetric `json:"fetch_back,omitempty"`
 	ToolErrors  *CallMetric `json:"tool_errors,omitempty"`
+	TestFails   *CallMetric `json:"test_failures,omitempty"`
 	TurnsToPass *CallMetric `json:"turns_to_pass,omitempty"`
 	Net         *CallMetric `json:"net,omitempty"`
 	// Metric is the unit of Net (see UseValuer.Metric); Unpriced names models left out of it.
@@ -107,6 +113,7 @@ type callEvent struct {
 	ts     int64
 	kind   string
 	tokens int64
+	label  string
 }
 
 // toolResult is one tool call in a session's history: when the request that made it ran, and whether it failed.
@@ -120,6 +127,7 @@ type callSession struct {
 	reqs   []useReq
 	tools  []toolResult
 	passes []int64
+	fails  []int64
 }
 
 // EvaluatePerCall compares acted and held-out calls for every hook that held out a call in w.
@@ -159,7 +167,7 @@ func PerCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 }
 
 func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts PerCallOptions, cache map[string]*callSession) (PerCallResult, error) {
-	out := PerCallResult{Hook: hook}
+	out := PerCallResult{Hook: hook, Label: opts.Label}
 	if opts.WindowTurns < 1 {
 		opts.WindowTurns = 1
 	}
@@ -172,7 +180,7 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	var fbA, fbH, erA, erH, tpA, tpH, netA, netH []float64
+	var fbA, fbH, erA, erH, tfA, tfH, tpA, tpH, netA, netH []float64
 	saved, cost := []tokenLedger{}, []tokenLedger{}
 	for _, k := range keys {
 		cs, err := loadCallSession(ctx, db, k, cache)
@@ -181,7 +189,7 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 		}
 		if !finished(cs.reqs, w.To) {
 			for _, e := range evs[k] {
-				if e.kind != "" && !undoKind(e.kind) {
+				if !undoKind(e.kind) && (opts.Label == "" || e.label == opts.Label) {
 					out.Pending++
 				}
 			}
@@ -211,6 +219,12 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 			if !acted && e.kind != heldOutKind {
 				continue
 			}
+			if opts.Label != "" && e.label != opts.Label {
+				if acted {
+					nActed++ // keeps the undo charging in step with actedTS
+				}
+				continue
+			}
 			i := after(cs.reqs, e.ts)
 			end := int64(math.MaxInt64)
 			if last := i + opts.WindowTurns - 1; last < len(cs.reqs) {
@@ -237,13 +251,19 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 					errs++
 				}
 			}
+			tf := 0.0
+			for _, f := range cs.fails {
+				if f > e.ts && f <= end {
+					tf++
+				}
+			}
 			tp := -1.0
 			if p := sort.Search(len(cs.passes), func(j int) bool { return cs.passes[j] > e.ts }); p < len(cs.passes) {
 				tp = float64(after(cs.reqs, cs.passes[p]) - i)
 			}
 			if acted {
 				out.Acted++
-				fbA, erA = append(fbA, fb), append(erA, errs)
+				fbA, erA, tfA = append(fbA, fb), append(erA, errs), append(tfA, tf)
 				if tp >= 0 {
 					tpA = append(tpA, tp)
 				}
@@ -259,7 +279,7 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 			}
 			out.HeldOut++
 			out.HeldOutTokens += e.tokens
-			fbH, erH = append(fbH, fb), append(erH, errs)
+			fbH, erH, tfH = append(fbH, fb), append(erH, errs), append(tfH, tf)
 			if tp >= 0 {
 				tpH = append(tpH, tp)
 			}
@@ -269,6 +289,7 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 	out.FetchBack = callMetric(fbA, fbH, Measured, seed+1)
 	out.ToolErrors = callMetric(erA, erH, Measured, seed+2)
 	out.TurnsToPass = callMetric(tpA, tpH, Measured, seed+3)
+	out.TestFails = callMetric(tfA, tfH, Measured, seed+5)
 	if opts.Valuer != nil {
 		v := *opts.Valuer
 		out.Metric = v.Metric()
@@ -290,6 +311,11 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 
 // perCallVerdict decides from the ranges. Only after both sides reach the minimum is anything said.
 func perCallVerdict(r PerCallResult, minHeldOut int) (string, string) {
+	what := r.Hook
+	if r.Label != "" {
+		what = r.Hook + " in " + r.Label + " prompts"
+	}
+	r.Hook = what
 	if r.HeldOut < minHeldOut || r.Acted < minHeldOut {
 		return PerCallNeedMoreData, fmt.Sprintf("Need more data: %d held-out and %d acted calls so far; %d of each are needed before %s is judged.",
 			r.HeldOut, r.Acted, minHeldOut, r.Hook)
@@ -297,6 +323,9 @@ func perCallVerdict(r PerCallResult, minHeldOut int) (string, string) {
 	var hurt []string
 	if m := r.ToolErrors; m != nil && m.Low > 0 {
 		hurt = append(hurt, fmt.Sprintf("%.2f more tool errors in the next calls (measured)", m.Difference))
+	}
+	if m := r.TestFails; m != nil && m.Low > 0 {
+		hurt = append(hurt, fmt.Sprintf("%.2f more failed test runs (measured)", m.Difference))
 	}
 	if m := r.TurnsToPass; m != nil && m.Low > 0 {
 		hurt = append(hurt, fmt.Sprintf("%.1f more turns before the next passing test (measured)", m.Difference))
@@ -372,7 +401,7 @@ func undoKind(k string) bool {
 
 // loadCallEvents reads hook's acted, held-out and undo events in w, by session, in time order.
 func loadCallEvents(ctx context.Context, db *store.DB, hook string, w Window) (map[string][]callEvent, error) {
-	rows, err := db.QueryContext(ctx, `SELECT ts, session_key, kind, tokens FROM hook_events
+	rows, err := db.QueryContext(ctx, `SELECT ts, session_key, kind, tokens, COALESCE(label, '') FROM hook_events
 		WHERE hook = ? AND ts >= ? AND ts < ? AND kind IN (`+useKinds+`, '`+heldOutKind+`', `+undoKinds+`) ORDER BY ts, id`,
 		hook, w.From.UnixMilli(), w.To.UnixMilli())
 	if err != nil {
@@ -383,7 +412,7 @@ func loadCallEvents(ctx context.Context, db *store.DB, hook string, w Window) (m
 	for rows.Next() {
 		var e callEvent
 		var k string
-		if err := rows.Scan(&e.ts, &k, &e.kind, &e.tokens); err != nil {
+		if err := rows.Scan(&e.ts, &k, &e.kind, &e.tokens, &e.label); err != nil {
 			return nil, err
 		}
 		out[k] = append(out[k], e)
@@ -420,17 +449,22 @@ func loadCallSession(ctx context.Context, db *store.DB, key string, cache map[st
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
-	rows, err = db.QueryContext(ctx, `SELECT ts FROM test_runs WHERE session_key = ? AND exit_code = 0 ORDER BY ts`, key)
+	rows, err = db.QueryContext(ctx, `SELECT ts, exit_code FROM test_runs WHERE session_key = ? ORDER BY ts`, key)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var ts int64
-		if err := rows.Scan(&ts); err != nil {
+		var code int
+		if err := rows.Scan(&ts, &code); err != nil {
 			return nil, err
 		}
-		cs.passes = append(cs.passes, ts)
+		if code == 0 {
+			cs.passes = append(cs.passes, ts)
+		} else {
+			cs.fails = append(cs.fails, ts)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

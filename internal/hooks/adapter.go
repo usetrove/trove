@@ -96,9 +96,11 @@ func rewriteKind(name string) string {
 // lowered to shadow when the agent version has not been seen to honour that kind
 // of rewrite for this tool (PRINCIPLES.md rule 4: doing less is always safe), and
 // switched off where the optimizer does not belong or its trigger does not match
-// the call, and run in shadow when the call falls in the per-call holdout. All are adapter-level facts; whether and how to optimize is still the
+// the call, and run in shadow when the call falls in the per-call holdout or the optimizer is rolled back for the
+// prompt's label. All are adapter-level facts; whether and how to optimize is still the
 // engine's call. A mid-session hook that comes on here is recorded once.
 func (h *handler) stateFor(key string, sst *sessionState, name, tool string) string {
+	h.label = promptLabelOf(sst)
 	pinned := sst.Pins[name]
 	st := h.snap.State(name, pinned, h.dir, h.getenv)
 	if st == stateOn && pinned == stateShadow && sst.Pins[armOffPinPrefix+name] != "" {
@@ -112,6 +114,9 @@ func (h *handler) stateFor(key string, sst *sessionState, name, tool string) str
 	}
 	if st != stateOn {
 		return st
+	}
+	if h.label != "" && has(h.snap.OffLabels[name], h.label) {
+		return stateShadow // rolled back for this prompt label only (measure.EvaluatePerCallGuard)
 	}
 	if kind := rewriteKind(name); kind != "" && (!expressible(h.agent, tool, kind) || !h.capabilities().Supports(h.agent, capabilityToolFor(tool, kind), kind)) {
 		return stateShadow

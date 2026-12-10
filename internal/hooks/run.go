@@ -220,6 +220,8 @@ type handler struct {
 	// this call holds out (holdout.go).
 	toolUseID string
 	held      map[string]bool
+	// label is the session's latest prompt label, read with the session journal; events carry it.
+	label string
 }
 
 func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
@@ -306,7 +308,7 @@ func (h *handler) sessionKey(id string) string { return agentSessionKey(h.agent,
 func estTokens(b int64) int64 { return (b*2 + 6) / 7 }
 
 func (h *handler) emit(key, hook, kind string, bytes, tokens int64) error {
-	e := event{T: h.now().UnixMilli(), Key: key, Hook: hook, Kind: h.heldKind(hook, kind), Bytes: bytes, Tokens: tokens}
+	e := event{T: h.now().UnixMilli(), Key: key, Hook: hook, Kind: h.heldKind(hook, kind), Bytes: bytes, Tokens: tokens, Label: h.label}
 	if tokens > 0 && h.bptN > 0 {
 		e.Ratio, e.Samples = h.bpt, h.bptN // the estimate used a learned ratio: say which and how well founded
 	}

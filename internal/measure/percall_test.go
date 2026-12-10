@@ -174,3 +174,93 @@ func TestPerCallRangesAreReproducible(t *testing.T) {
 		t.Fatalf("%v %v %v / %v %v %v", e1, l1, h1, e2, l2, h2)
 	}
 }
+
+// labelled stores the calls with their prompt label.
+func labelled(t *testing.T, db *store.DB, label string, cs []callCase) {
+	t.Helper()
+	for _, c := range cs {
+		insertCall(t, db, c)
+		if err := execer(db)(`UPDATE hook_events SET label = ? WHERE session_key = ?`, label, c.key); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// hurtsIn stores, under one label, calls after which the acted ones fail more tool calls than the held-out ones.
+func hurtsIn(t *testing.T, db *store.DB, label string) {
+	labelled(t, db, label, calls(label+"a", 22, callCase{kind: "rewritten", tokens: 500, errors: 2}, nil))
+	labelled(t, db, label, calls(label+"h", 22, callCase{kind: "held_out", tokens: 500}, func(i int, c *callCase) { c.errors = i % 7 / 6 }))
+}
+
+func guardOpts() PerCallGuardOptions {
+	m := config.Default()
+	return PerCallGuardOptions{Measure: m.Measure, Experiment: m.Experiment}
+}
+
+// A hook that hurts in one kind of prompt is switched off for that label only; a clean label is left alone, the
+// hook itself is not rolled back, and a second pass records nothing new.
+func TestPerLabelRollbackSwitchesOffOnlyThatLabel(t *testing.T) {
+	db := openDB(t)
+	ctx := context.Background()
+	hurtsIn(t, db, "refactor")
+	labelled(t, db, "explore", calls("ea", 22, callCase{kind: "rewritten", tokens: 500}, nil))
+	labelled(t, db, "explore", calls("eh", 22, callCase{kind: "held_out", tokens: 500}, nil))
+	now := t0.Add(2 * time.Hour)
+	evs, err := EvaluatePerCallGuard(ctx, db, guardOpts(), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].Label != "refactor" || evs[0].Rule != RulePerCallHurts || evs[0].Reference != RefHeldOut {
+		t.Fatalf("events %+v", evs)
+	}
+	if !strings.Contains(evs[0].Reason, "off for refactor prompts") || !strings.Contains(evs[0].Reason, "more tool errors") {
+		t.Errorf("reason: %s", evs[0].Reason)
+	}
+	off, err := LabelRollbacks(ctx, db)
+	if err != nil || len(off) != 1 || strings.Join(off[config.OptimizerHookOutputPreview], ",") != "refactor" {
+		t.Fatalf("label rollbacks %v %v", off, err)
+	}
+	if rolled, _ := Overrides(ctx, db); len(rolled) != 0 {
+		t.Fatalf("rolled back everywhere: %v", rolled)
+	}
+	if evs, err := EvaluatePerCallGuard(ctx, db, guardOpts(), now); err != nil || len(evs) != 0 {
+		t.Fatalf("second pass: %+v %v", evs, err)
+	}
+	if got, _ := GuardrailEvents(ctx, db, 10); len(got) != 1 || got[0].Label != "refactor" {
+		t.Fatalf("report rows %+v", got)
+	}
+}
+
+// Trips under LabelSpread labels roll the hook back everywhere.
+func TestThreeLabelTripsRollBackEverywhere(t *testing.T) {
+	db := openDB(t)
+	ctx := context.Background()
+	for _, l := range []string{"fix", "refactor", "explore"} {
+		hurtsIn(t, db, l)
+	}
+	evs, err := EvaluatePerCallGuard(ctx, db, guardOpts(), t0.Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 4 || evs[3].Rule != RuleLabelSpread || evs[3].Label != "" ||
+		!strings.Contains(evs[3].Reason, "3 kinds of prompt (explore, fix, refactor)") {
+		t.Fatalf("events %+v", evs)
+	}
+	if rolled, _ := Overrides(ctx, db); rolled[config.OptimizerHookOutputPreview] == "" {
+		t.Fatalf("not rolled back: %v", rolled)
+	}
+}
+
+// A fetch-back rate over the hook's limit trips the label even when nothing else differs.
+func TestPerLabelFetchBackRateTrips(t *testing.T) {
+	db := openDB(t)
+	labelled(t, db, "fix", calls("fa", 22, callCase{kind: "rewritten", tokens: 9000, undo: 100}, nil))
+	labelled(t, db, "fix", calls("fh", 22, callCase{kind: "held_out", tokens: 9000}, nil))
+	evs, err := EvaluatePerCallGuard(context.Background(), db, guardOpts(), t0.Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].Rule != RulePerCallFetchBack || evs[0].Label != "fix" || !strings.Contains(evs[0].Reason, "22 of the 22 calls") {
+		t.Fatalf("events %+v", evs)
+	}
+}
