@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Replay scripted Claude Code sessions (everyday and heavy-output) through the real optimizer engine, then report the numbers.
 # Offline: no API calls, no money, no Docker, no disk to speak of. Takes well under a minute after the build.
-#     bash bench/scripts/95_workflows.sh
+#     bash scripts/workflows.sh
 # Settings (VAR=value before the command):
 #     SEED=20261108        the sessions' small variations (timings, ids); same seed, same report
 #     MODEL=claude-sonnet-5-5   the pinned model used to price the sessions
-#     OUT=bench/published/workflows   where workflows.md and workflows.json go (must not be git-ignored)
+#     OUT=docs/workflows   where workflows.md and workflows.json go (must not be git-ignored)
 #     ANALYZE=1            also write analysis.md/json: the ceiling, output-size what-ifs and trimmer thresholds (adds about a minute)
 #     REPLAY=1             ALSO replay your own real Claude Code logs (read-only, counts and bytes only, nothing stored)
 #     REPLAY_DIR=~/.claude/projects   which logs to replay when REPLAY=1
@@ -17,11 +17,11 @@
 #      identical. This is the safety claim, and it is a strong one.
 #   4. MEASURED engine time per request (p50, p99), in-process; the gateway adds its own forwarding time.
 set -euo pipefail
-cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 command -v go >/dev/null || { echo "STOP: go is not installed or not on PATH." >&2; exit 1; }
 SEED="${SEED:-20261108}"
 MODEL="${MODEL:-claude-sonnet-5-5}"
-OUT="${OUT:-bench/published/workflows}"
+OUT="${OUT:-docs/workflows}"
 if git check-ignore -q "$OUT/x" 2>/dev/null; then echo "STOP: $OUT is git-ignored; pick another folder with OUT=..." >&2; exit 1; fi
 
 # Never touch a real ~/.trove: the run uses a scratch data folder that is removed at the end.

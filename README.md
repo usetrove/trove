@@ -282,7 +282,7 @@ All three rows price the same way: list prices on `claude-sonnet-5-5` as of 2026
 
 **Nothing is lost for the saving (measured, from the checkers in the same run):** every one of 698 failure and error lines in the original tool output was still visible to the model; trimmed output is stored byte for byte and fetchable; all 400 requests kept the cached prefix byte-identical; 0 broken invariants; and a repeat run produced identical bytes. The engine adds about 2.5 ms per request at the median (p99 about 17 ms), measured in-process on one machine; that excludes the gateway's own forwarding time.
 
-Reproduce with `bash bench/scripts/95_workflows.sh` (add `ANALYZE=1` for the ceiling and what-if analysis). The saved reports are in [`bench/published/workflows/`](bench/published/workflows/) and the method in [docs/workflows.md](docs/workflows.md).
+Reproduce with `bash scripts/workflows.sh` (add `ANALYZE=1` for the ceiling and what-if analysis). The saved reports are in [`docs/workflows/`](docs/workflows/) and the method in [docs/workflows.md](docs/workflows.md).
 
 ### Caveats
 
