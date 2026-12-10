@@ -271,6 +271,28 @@ Look at the results with `trove report` or `trove experiment status` (both suppo
 `--json`). They are recomputed from stored metadata (arms, per-session cost and
 signals), so a re-run gives the same answer.
 
+### Per-call holdout
+
+A session A/B needs hundreds of sessions per arm. The hooks that change only the current tool call
+(`hook_repeat_read`, `hook_read_limit`, `hook_quiet_commands`, `hook_output_preview`, `hook_output_dedup`,
+`hook_read_outline`) are compared call by call instead. While one is on, about 10% of the calls it would act on
+are held out at random (`call_holdout_percent`, see [hooks.md](hooks.md)): it changes nothing there and records
+`held_out`. Acted and held-out calls come from the same sessions and moments, so the difference between what
+follows them is the hook's effect. Within `call_window_turns` turns (default 5) after each call, Trove compares:
+
+| Figure | Label | Notes |
+| --- | --- | --- |
+| Fetch-back | measured | Whether the agent undid the hook (fetched back, read again, ran again). Undo events carry no link to the call they undo, so both arms count them the same way. Shown, not judged on its own: a held-out call has nothing to undo, and the cost of undoing is in the net value. |
+| Tool errors | measured | Failed tool calls among the next calls, from the session's history. |
+| Turns to a passing test | measured | Requests until the session's next passing test run. A call with no passing run after it is left out. |
+| Net value per call | estimated | What an acted call kept out, followed through the session's later requests as in the per-use value, minus the undos charged to it (each undo to the latest acted call before it). A held-out call is worth 0. |
+
+Each difference (acted minus held out) has a 95% bootstrap range, each arm resampled on its own. Until both arms
+have `min_held_out_calls` calls (default 20) the only answer is "need more data". After that the hook **hurts** if
+tool errors or turns to a passing test are higher with the whole range above zero, or the net value is below zero
+with the whole range; it **helps** if the net value is above zero with the whole range and nothing hurts; anything
+else is **unclear**. Calls in a session that is still running wait until it has been idle for 30 minutes.
+
 ### Subscription and plugin-only users
 
 If nothing went through the gateway, Trove has no bill to read. It reads your

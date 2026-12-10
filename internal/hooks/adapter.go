@@ -96,7 +96,7 @@ func rewriteKind(name string) string {
 // lowered to shadow when the agent version has not been seen to honour that kind
 // of rewrite for this tool (PRINCIPLES.md rule 4: doing less is always safe), and
 // switched off where the optimizer does not belong or its trigger does not match
-// the call. All are adapter-level facts; whether and how to optimize is still the
+// the call, and run in shadow when the call falls in the per-call holdout. All are adapter-level facts; whether and how to optimize is still the
 // engine's call. A mid-session hook that comes on here is recorded once.
 func (h *handler) stateFor(key string, sst *sessionState, name, tool string) string {
 	pinned := sst.Pins[name]
@@ -119,7 +119,7 @@ func (h *handler) stateFor(key string, sst *sessionState, name, tool string) str
 	if pinned == stateShadow {
 		h.noteSwitchedOn(key, sst, name) // on although the session started in shadow: it came on mid-session
 	}
-	return st
+	return h.holdOut(key, name, st)
 }
 
 // inScope reports whether an optimizer belongs on a tool at all. The trimmer is made for command output, not

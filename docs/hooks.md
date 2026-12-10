@@ -259,8 +259,8 @@ The last probe result on this repo's development machine is `docs/hook-capabilit
   shadow turns it on at its next call, once the snapshot is refreshed. Shadow mode keeps the same record of reads
   and outputs as on mode, so a file or output first seen in shadow is recognised afterwards. The session records
   the prompt number where it came on (a `switched_on` event), so its results can be split there. An `"on"` that
-  Autopilot set still waits for the next session: rule 6 requires a per-call holdout for that, which is not built
-  yet. A session in the off arm of a trial stays pinned off. The output trimmer and the noise normalizer also run
+  Autopilot set still waits for the next session: rule 6 lets a policy promote mid-session only with the promotion
+  measured per call against a holdout, and Autopilot does not use the per-call holdout (below) to promote yet. A session in the off arm of a trial stays pinned off. The output trimmer and the noise normalizer also run
   in the gateway, so they stay pinned.
 
 - **Per-call triggers.** `[triggers.<optimizer>]` narrows an optimizer that is on to the calls that match. It is
@@ -275,6 +275,16 @@ The last probe result on this repo's development machine is `docs/hook-capabilit
 
   Labels are the prompt labels from the label step: confirm, run_tests, question, fix, refactor, explore, other. A
   session whose agent sends no prompt text has no label, so a trigger with labels never matches there.
+
+- **Per-call holdout.** Those six hooks, while on, skip about 10% of the calls they would act on
+  (`call_holdout_percent` under `[experiment]`, 0 to 50; 0 or `enabled = false` turns it off). Which calls is
+  decided by a hash of the hashed session key, the call's `tool_use_id` (sent with PreToolUse, PostToolUse and
+  PostToolUseFailure, [hooks reference](https://code.claude.com/docs/en/hooks), read 2026-12-10) and the hook's
+  name, so each call is drawn on its own and always gets the same answer. On a held-out call the hook runs in
+  shadow: nothing changes, it keeps the same record of reads and outputs, and it records `held_out` with what it
+  would have removed. What follows those calls is compared with what follows the calls it acted on (see
+  [measurement.md](measurement.md#per-call-holdout)). An agent that sends no call id gets the call's time instead;
+  only the hash is used, and it is not stored.
 
 ## Cold-resume guard
 

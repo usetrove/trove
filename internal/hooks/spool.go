@@ -48,6 +48,10 @@ const (
 	// KindSwitchedOn: a mid-session hook came on in a running session because the user set it on (MidSessionHooks).
 	// Bytes holds the session's prompt number at that call, so the evaluator can split the session there.
 	KindSwitchedOn = "switched_on"
+	// KindHeldOut: a mid-session hook that is on would have acted on this call, but the call fell in its per-call
+	// holdout (HeldOut), so it ran in shadow and changed nothing. Bytes and tokens are what it would have removed.
+	// measure.EvaluatePerCall compares what follows these calls with what follows the ones it acted on.
+	KindHeldOut = "held_out"
 )
 
 // event is one line of the spool. Counts, sizes and a hashed session key only.
@@ -241,8 +245,8 @@ func validKind(k string) bool {
 		// The routine steer's kinds (migration 0028) and the session checkpoint's (migration 0030).
 		KindSteered, KindWouldSteer, KindReprompted, KindTurnEnd,
 		KindCheckpointed, KindRestored, KindPointed, KindWouldRestore, KindRereadUnchanged, KindRepeatFailure, KindRecovered,
-		// A mid-session switch (migration 0033).
-		KindSwitchedOn:
+		// A mid-session switch (migration 0033) and a held-out call (migration 0034).
+		KindSwitchedOn, KindHeldOut:
 		return true
 	}
 	return false

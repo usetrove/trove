@@ -160,6 +160,22 @@ type Experiment struct {
 	// OutcomeWorsenPercent rolls an optimizer back when turns, tool errors or
 	// abandoned sessions rise by this much (and the whole range is above zero).
 	OutcomeWorsenPercent int `toml:"outcome_worsen_percent"`
+	// CallHoldoutPercent is the share of calls a hook that is on would act on that it skips instead, chosen per call
+	// by a hash, and only records ("held out"), so its effect is measured call by call. 0 turns it off; so does
+	// Enabled = false.
+	CallHoldoutPercent int `toml:"call_holdout_percent"`
+	// MinHeldOutCalls is the fewest held-out calls (and acted calls) before a per-call verdict is shown.
+	MinHeldOutCalls int `toml:"min_held_out_calls"`
+	// CallWindowTurns is how many turns after a call count as what followed it in the per-call comparison.
+	CallWindowTurns int `toml:"call_window_turns"`
+}
+
+// CallHoldout is the per-call holdout percent in effect: CallHoldoutPercent, or 0 when experiments are off.
+func (x Experiment) CallHoldout() int {
+	if !x.Enabled {
+		return 0
+	}
+	return x.CallHoldoutPercent
 }
 
 // Gateway holds local gateway settings. It always binds to 127.0.0.1.
@@ -378,6 +394,7 @@ func Default() Config {
 		Experiment: Experiment{
 			Enabled: true, Seed: 20261104, MinSessionsPerArm: 20,
 			CostIncreasePercent: 5, OutcomeWorsenPercent: 20,
+			CallHoldoutPercent: 10, MinHeldOutCalls: 20, CallWindowTurns: 5,
 		},
 		RetentionDays: 90,
 		History:       History{Enabled: true},
@@ -512,6 +529,15 @@ min_sessions_per_arm = 20
 # are this percent higher (1 to 1000), and the whole confidence range agrees.
 cost_increase_percent = 5
 outcome_worsen_percent = 20
+# A hook that is on skips about this percent of the calls it would act on, chosen
+# at random per call, and only records them, so Trove can compare what follows a
+# call with and without it (0 to 50; 0 turns it off, and so does enabled = false).
+call_holdout_percent = 10
+# Fewest held-out calls, and acted calls, before a per-call result is shown (5 to
+# 100000).
+min_held_out_calls = 20
+# How many turns after a call count as what followed it (1 to 50).
+call_window_turns = 5
 
 [notifications]
 # Show a desktop notification with the receipt when a session ends.
@@ -763,6 +789,15 @@ func (c Config) Validate() error {
 	}
 	if x.OutcomeWorsenPercent < 1 || x.OutcomeWorsenPercent > 1000 {
 		add("experiment.outcome_worsen_percent is %d; use a number from 1 to 1000 (default 20).", x.OutcomeWorsenPercent)
+	}
+	if x.CallHoldoutPercent < 0 || x.CallHoldoutPercent > 50 {
+		add("experiment.call_holdout_percent is %d; use a number from 0 to 50 (default 10).", x.CallHoldoutPercent)
+	}
+	if x.MinHeldOutCalls < 5 || x.MinHeldOutCalls > 100000 {
+		add("experiment.min_held_out_calls is %d; use a number from 5 to 100000 (default 20). Fewer than 5 cannot support any comparison.", x.MinHeldOutCalls)
+	}
+	if x.CallWindowTurns < 1 || x.CallWindowTurns > 50 {
+		add("experiment.call_window_turns is %d; use a number from 1 to 50 (default 5).", x.CallWindowTurns)
 	}
 	if problem := checkEndpoint(c.Contribute.Endpoint); problem != "" {
 		add("contribute.endpoint %s", problem)

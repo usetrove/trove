@@ -10,7 +10,8 @@ import (
 // MidSessionHooks are the hook optimizers that change only the current tool call or its output, so PRINCIPLES.md
 // rule 5 lets them switch at any time. One the user set to "on" in config.toml comes on in a running session that
 // pinned it at shadow, from its next call. Rule 6 lets a policy do the same only once the promotion is measured
-// per call against a holdout, which is not built yet, so a state Autopilot set still waits for the next session.
+// per call against a holdout (holdout.go); Autopilot does not promote on it yet, so a state it set still waits for
+// the next session.
 //
 // The output trimmer and the noise normalizer also change only tool output in the hooks, but they run in the
 // gateway too, where the session pin holds; they stay pinned in both until that is split.

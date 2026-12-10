@@ -216,6 +216,10 @@ type handler struct {
 	// outBytes is the size of the tool output this call is about, or -1 before the tool has run; a trigger's
 	// min_output_bytes is checked against it.
 	outBytes int64
+	// toolUseID is the call's tool_use_id, held in memory for the per-call holdout's hash; held marks the hooks
+	// this call holds out (holdout.go).
+	toolUseID string
+	held      map[string]bool
 }
 
 func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
@@ -234,7 +238,7 @@ func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
 	}
 	snap, _ := LoadSnapshot(dir)
 	h := &handler{outBytes: -1, dir: dir, agent: agent, getenv: e.Getenv, now: e.Now, notify: e.Notify, notifyText: e.NotifyText, snap: snap, budget: callDeadline,
-		context: agentKey(in.AgentID)}
+		context: agentKey(in.AgentID), toolUseID: in.ToolUseID}
 	if event == EventPostOutput || event == EventPostRead {
 		h.budget = postDeadline
 	}
@@ -302,7 +306,7 @@ func (h *handler) sessionKey(id string) string { return agentSessionKey(h.agent,
 func estTokens(b int64) int64 { return (b*2 + 6) / 7 }
 
 func (h *handler) emit(key, hook, kind string, bytes, tokens int64) error {
-	e := event{T: h.now().UnixMilli(), Key: key, Hook: hook, Kind: kind, Bytes: bytes, Tokens: tokens}
+	e := event{T: h.now().UnixMilli(), Key: key, Hook: hook, Kind: h.heldKind(hook, kind), Bytes: bytes, Tokens: tokens}
 	if tokens > 0 && h.bptN > 0 {
 		e.Ratio, e.Samples = h.bpt, h.bptN // the estimate used a learned ratio: say which and how well founded
 	}

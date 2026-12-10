@@ -111,6 +111,15 @@ min_sessions_per_arm = 20
 # are this percent higher (1 to 1000), and the whole confidence range agrees.
 cost_increase_percent = 5
 outcome_worsen_percent = 20
+# A hook that is on skips about this percent of the calls it would act on, chosen
+# at random per call, and only records them, so Trove can compare what follows a
+# call with and without it (0 to 50; 0 turns it off, and so does enabled = false).
+call_holdout_percent = 10
+# Fewest held-out calls, and acted calls, before a per-call result is shown (5 to
+# 100000).
+min_held_out_calls = 20
+# How many turns after a call count as what followed it (1 to 50).
+call_window_turns = 5
 
 [notifications]
 # Show a desktop notification with the receipt when a session ends.
