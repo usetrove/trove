@@ -4,8 +4,9 @@ import "fmt"
 
 // NetGuard decides whether an optimizer should be switched off for later sessions.
 // It is a pure rule over a window of measured numbers. A caller applies the
-// decision only at a session boundary (PRINCIPLES.md rule 5: optimizers are switched
-// on or off between sessions, never mid-session).
+// decision only at a session boundary, so each session is measured under one set of
+// states. That is stricter than PRINCIPLES.md rule 5, which lets anything switch off
+// at any time.
 //
 // The rule has two triggers, and both need enough requests to be trusted:
 //   - net saving is negative: tokens the optimizer removed are fewer than the
