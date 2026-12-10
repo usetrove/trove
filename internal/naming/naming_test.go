@@ -36,11 +36,10 @@ var allowed = []struct {
 	{regexp.MustCompile(`(^|/)testdata/`), "recorded fixtures are named for what they record"},
 	{regexp.MustCompile(`^internal/(settings|tasks)/catalog/`), "data files listing the integrated agent's documented settings"},
 	{regexp.MustCompile(`^docs/(.*/)?[^/]*(claude|anthropic|codex|openai)[^/]*\.md$`), "documentation pages about the agent or provider being integrated (plain-text description, not a product name)"},
-	{regexp.MustCompile(`^bench/(tasks|results|cache)/`), "benchmark data and generated output"},
 }
 
 // trove-plan is the local, git-ignored build plan (it is not shipped), so its file names are not product names.
-var skipDirs = map[string]bool{".git": true, "dist": true, "node_modules": true, "__pycache__": true, ".pytest_cache": true, "trovebench.egg-info": true, "trove-plan": true}
+var skipDirs = map[string]bool{".git": true, "dist": true, "node_modules": true, "__pycache__": true, "trove-plan": true}
 
 func repoRoot(t *testing.T) string {
 	t.Helper()
@@ -141,11 +140,6 @@ func TestNoBannedWordInPackageAndPluginNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	names["go.mod module"] = strings.SplitN(strings.TrimPrefix(string(bytes.SplitN(gomod, []byte("\n"), 2)[0]), "module "), " ", 2)[0]
-	if py, err := os.ReadFile(filepath.Join(root, "bench", "pyproject.toml")); err == nil {
-		if m := regexp.MustCompile(`(?m)^name\s*=\s*"([^"]+)"`).FindSubmatch(py); m != nil {
-			names["bench/pyproject.toml name"] = string(m[1])
-		}
-	}
 	for where, n := range names {
 		if n == "" {
 			t.Errorf("%s: no name found; the test needs updating if the manifest changed shape", where)
