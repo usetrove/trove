@@ -244,7 +244,7 @@ func TestModelDefaultUsesASupportingBenchmarkPrior(t *testing.T) {
 	priorsFn = func() experiment.Priors {
 		return experiment.Priors{Version: 1, Optimizers: map[string]experiment.Prior{PriorModelDefault: {
 			CostChange: -0.30, CostCILow: -0.40, CostCIHigh: -0.20, SuccessDiff: 0, SuccessCILow: -0.03, Pairs: 60,
-			Source: "bench:models-1@abcdef123456"}}}
+			Source: "trove-data:models-1@abcdef123456"}}}
 	}
 	f := `[{"detector":"expensive_model_small_task","tokens":900,"usd":0.05,"confidence":"low","label":"estimated","detail":{"alternative":"claude-haiku-5-5"}}]`
 	db, tbl := seed(t, []row{{model: "claude-opus-5-5", agent: "claude_code", cost: 0.4, findings: f}}, 25)
@@ -259,14 +259,14 @@ func TestModelDefaultUsesASupportingBenchmarkPrior(t *testing.T) {
 	if m.EstSavingsUSD == nil || math.Abs(*m.EstSavingsUSD-25*0.4*0.30) > 1e-9 {
 		t.Fatalf("saving must be measured spend x benchmark cost change: %+v", m)
 	}
-	if !strings.Contains(m.Detail, "bench:models-1@abcdef123456") {
+	if !strings.Contains(m.Detail, "trove-data:models-1@abcdef123456") {
 		t.Errorf("must cite its source: %s", m.Detail)
 	}
 
 	// A prior that does not clear the ship rule changes nothing.
 	priorsFn = func() experiment.Priors {
 		return experiment.Priors{Version: 1, Optimizers: map[string]experiment.Prior{PriorModelDefault: {
-			CostChange: -0.30, CostCILow: -0.40, CostCIHigh: -0.20, SuccessDiff: 0, SuccessCILow: -0.03, Pairs: 10, Source: "bench:x@1"}}}
+			CostChange: -0.30, CostCILow: -0.40, CostCIHigh: -0.20, SuccessDiff: 0, SuccessCILow: -0.03, Pairs: 10, Source: "trove-data:x@1"}}}
 	}
 	ss, _ = Generate(context.Background(), db, tbl, from, to)
 	if m := find(ss, KindModelDefault); m == nil || m.EvidenceLabel != "estimated" {

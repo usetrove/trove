@@ -693,8 +693,8 @@ func UseValueLines(v *measure.UseValues) []string {
 	out := []string{"Value per use (estimated: each kept-out token followed through the rest of its session at " + metricBasis(v.Metric) + "; uses and undos are measured counts; finished sessions only):"}
 	for _, h := range v.Hooks {
 		l := h.Hook + ": "
-		switch {
-		case h.Uses+h.Undos == 0:
+		switch h.Uses + h.Undos {
+		case 0:
 			l += fmt.Sprintf("%d uses waiting for their sessions to finish", h.Pending)
 		default:
 			l += fmt.Sprintf("%d uses, undone %d times, in %d sessions: saved %s, undoing cost %s, net %s",

@@ -105,10 +105,7 @@ func StatFile(path string, limit int, hash bool) (FileStat, bool) {
 	if err != nil || !fi.Mode().IsRegular() || fi.Size() == 0 || fi.Size() > MaxHashBytes {
 		return FileStat{}, false
 	}
-	fs := FileStat{Size: fi.Size(), MTime: fi.ModTime().UnixNano(), Partial: fi.Size()}
-	if l := int64(limit); l > 0 && l*bytesPerLine < fs.Partial {
-		fs.Partial = l * bytesPerLine
-	}
+	fs := statOf(fi.Size(), fi.ModTime().UnixNano(), limit)
 	if hash {
 		sum, ok := fileSum(path, fi.Size(), MaxHashBytes)
 		if !ok {
@@ -117,6 +114,37 @@ func StatFile(path string, limit int, hash bool) (FileStat, bool) {
 		fs.Sum = sum
 	}
 	return fs, true
+}
+
+// statOf is a FileStat before hashing: the size, and what a read limited to limit lines would return.
+func statOf(size, mtime int64, limit int) FileStat {
+	fs := FileStat{Size: size, MTime: mtime, Partial: size}
+	if l := int64(limit); l > 0 && l*bytesPerLine < fs.Partial {
+		fs.Partial = l * bytesPerLine
+	}
+	return fs
+}
+
+// StatContent is StatFile for a file known only by its contents, as a replay of a session log knows it: the
+// same checks, sizes and hash, with no modification time. It touches no file.
+func StatContent(content []byte, limit int, hash bool) (FileStat, bool) {
+	if len(content) == 0 || len(content) > MaxHashBytes {
+		return FileStat{}, false
+	}
+	fs := statOf(int64(len(content)), 0, limit)
+	if hash {
+		sum := sha256.Sum256(content)
+		fs.Sum = hex.EncodeToString(sum[:])[:16]
+	}
+	return fs, true
+}
+
+// stat is StatFile, or the session's own Stat when the adapter supplies one.
+func (s Session) stat(path string, limit int, hash bool) (FileStat, bool) {
+	if s.Stat != nil {
+		return s.Stat(path, limit, hash)
+	}
+	return StatFile(path, limit, hash)
 }
 
 // fileSum hashes a file's contents with a cap on how much it will read: false
@@ -211,7 +239,7 @@ func (RepeatRead) TransformInput(_ context.Context, call ToolCall, s Session) (T
 	if a.Offset == 0 && a.Limit == 0 && outlinedUncounted(s.Ledger, a.FilePath) {
 		return call, Report{} // the agent saw only an outline of this file, so its full read must go through
 	}
-	fs, ok := StatFile(a.FilePath, int(a.Limit), true)
+	fs, ok := s.stat(a.FilePath, int(a.Limit), true)
 	if !ok || fs.MTime != ent.MTime || fs.Size != ent.Size || fs.Sum != ent.Sum {
 		s.Ledger.Delete(rk) // changed (or gone): the next successful read re-records it
 		if err := s.Ledger.Save(); err != nil {
@@ -261,7 +289,7 @@ func (RepeatRead) TransformOutput(_ context.Context, call ToolCall, out ToolOutp
 	if !ok {
 		return out, Report{}
 	}
-	fs, ok := StatFile(a.FilePath, int(a.Limit), true)
+	fs, ok := s.stat(a.FilePath, int(a.Limit), true)
 	if !ok {
 		return out, Report{}
 	}

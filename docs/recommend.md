@@ -61,18 +61,19 @@ suggest this*. It is versioned two ways:
 Every rule carries `evidence`:
 
 - `"none"`: a rule of thumb. **All rules in the current file are this**, because the
-  benchmark lab has produced no results yet (`bench/results` holds only smoke runs).
+  benchmark lab (usetrove/trove-data) has produced no results that clear the ship rule yet.
 - `"benchmark"`: backed by a reproducible bench run; `source` must name the run.
 
 ### Updating it with each release
 
-1. Run the benchmark lab's pre-registered studies and keep their result folders (`bench/`).
+1. Run the benchmark lab's pre-registered studies (usetrove/trove-data) and keep their result folders.
 2. Generate the file, do not edit it: `python -m trovebench defaults --results
-   bench/results/<date>/<study-id> ...`. It starts from `bench/defaults_seed.toml` (the
+   results/<date>/<study-id> ...` in the lab. It starts from the lab's `defaults_seed.toml` (the
    rules of thumb), upgrades a rule to `evidence = "benchmark"` (with the study id and lock
    hash as `source`) only when the study's pooled result cleared its registered ship rule
    and no effort level contradicted it, drops rules the results contradict, and rewrites
-   `internal/experiment/priors.toml` the same way. Simulated results are refused. See
+   `internal/experiment/priors.toml` the same way. Simulated results are refused. The lab's
+   `scripts/sync-to-trove.sh` opens the pull request that brings both files here. See
    [benchmark-methodology.md](benchmark-methodology.md).
 3. `release` is set by the generator. Bump `version` only if the schema changes (and teach
    `LoadDefaults` the new shape). Add or change a rule of thumb in the seed file, never in

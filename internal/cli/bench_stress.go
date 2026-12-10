@@ -53,6 +53,10 @@ func newStress(a *App) *cobra.Command {
 			if err := a.emit(rep, md); err != nil {
 				return err
 			}
+			// The replay's decision on its own last line, so it is not lost in the report (it is in the JSON too).
+			if line := stress.ReplayDecisionLine(rep); line != "" && !a.JSON {
+				_, _ = fmt.Fprintln(a.Out, line)
+			}
 			if skipped := stress.SkippedLayers(rep); len(skipped) > 0 {
 				return fmt.Errorf("stress run incomplete: layer(s) %v were skipped. A skipped layer is not a pass; "+
 					"fix the missing prerequisite and rerun", skipped)
@@ -72,7 +76,7 @@ func newStress(a *App) *cobra.Command {
 	f.StringSliceVar(&layers, "layers", nil, "run only these layers: realism, fuzz, invariants, load, faults (default all)")
 	f.DurationVar(&soak, "soak", 0, "soak duration for the load layer (0 uses the mode default: 5s smoke, 15m full)")
 	f.IntVar(&sample, "samples", 0, "realism sessions to sample (0 uses the mode default)")
-	f.StringVar(&replay, "replay-dir", "", "folder of Claude Code session logs to replay (not implemented in this build; reported as skipped)")
+	f.StringVar(&replay, "replay-dir", "", "folder of Claude Code session logs (JSONL) to replay in the realism layer: read-only, reports aggregates only, all figures estimated")
 	f.StringVar(&outDir, "out", "", "write stress.json and stress.md into this folder")
 	f.BoolVar(&strict, "strict", false, "also fail when any check was skipped (CI uses this)")
 	return c

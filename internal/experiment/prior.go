@@ -7,13 +7,16 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/usetrove/trove/internal/technique"
 )
 
 //go:embed priors.toml
 var embeddedPriors []byte
 
-// Ship rule from the benchmark lab (bench/config.yaml). An optimizer is only
-// suggested when the lab's evidence clears it.
+// Ship rule from the benchmark lab (config.yaml in usetrove/trove-data, whose
+// trovebench/defaults_gen.py mirrors these constants and tests that they match).
+// An optimizer is only suggested when the lab's evidence clears it.
 const (
 	ShipMinCostReduction = 0.05 // min_cost_reduction_pct
 	ShipSuccessMargin    = 0.05 // success_margin_pts, as a fraction
@@ -25,7 +28,24 @@ const (
 // move it.
 const heterogeneity = 0.05
 
-// Prior is one optimizer's benchmark-lab result.
+// planShareWidening multiplies heterogeneity when a prior measured on API-key
+// traffic (a relative change in dollars) seeds a subscriber's belief, whose
+// headline is a share of the plan limit. The two units are not the same: the
+// plan meter weighs tokens in ways list prices do not, so a dollar saving need
+// not be the same share-of-limit saving. PLACEHOLDER: 3 is a judgement, not a
+// measurement. Replace it once subscription-arm results (recorded by hand, see
+// docs/decisions/subscription-bench-runs.md) can be compared with API-key
+// results on the same tasks.
+const planShareWidening = 3.0
+
+// Auth values: how the benchmark's agent was signed in.
+const (
+	AuthAPIKey       = "api_key"
+	AuthSubscription = "subscription"
+)
+
+// Prior is one optimizer's benchmark-lab result, from a study that changed
+// that optimizer alone (never from a bundle of several).
 type Prior struct {
 	CostChange   float64 `toml:"cost_change"`
 	CostCILow    float64 `toml:"cost_ci_low"`
@@ -34,6 +54,11 @@ type Prior struct {
 	SuccessCILow float64 `toml:"success_ci_low"`
 	Pairs        int     `toml:"pairs"`
 	Source       string  `toml:"source"`
+	// Agent and AgentVersion are the agent the study ran (claude_code) and its pinned version.
+	Agent        string `toml:"agent"`
+	AgentVersion string `toml:"agent_version"`
+	// Auth is how that agent was signed in: AuthAPIKey or AuthSubscription.
+	Auth string `toml:"auth"`
 }
 
 // Priors maps optimizer name to its benchmark prior.
@@ -58,10 +83,31 @@ func LoadPriors(b []byte) (Priors, error) {
 	return p, nil
 }
 
-// sourcePrefixes are the evidence kinds a prior may come from, in the order the
-// plan uses them: benchmark studies first, then opt-in contributed data, then
-// team pools.
-var sourcePrefixes = []string{"bench:", "contribute:", "team:"}
+// BenchSourcePrefix starts the source of a prior or threshold that came from a
+// pre-registered study in the benchmark lab: "trove-data:<study>@<lock hash>".
+const BenchSourcePrefix = "trove-data:"
+
+// legacyBenchSourcePrefix is the same kind of source written before the lab moved
+// from bench/ to usetrove/trove-data (2026-12-09). It is accepted for one release
+// so an older priors or thresholds file still loads. Remove it after 0.7.0.
+const legacyBenchSourcePrefix = "bench:"
+
+// IsBenchmarkSource reports whether src names a benchmark study, in the current
+// or the legacy form, with something after the prefix.
+func IsBenchmarkSource(src string) bool {
+	src = strings.TrimSpace(src)
+	for _, pre := range []string{BenchSourcePrefix, legacyBenchSourcePrefix} {
+		if strings.HasPrefix(src, pre) && len(src) > len(pre) {
+			return true
+		}
+	}
+	return false
+}
+
+// otherSourcePrefixes are the evidence kinds a prior may come from besides a
+// benchmark study, in the order the plan uses them: opt-in contributed data,
+// then team pools.
+var otherSourcePrefixes = []string{"contribute:", "team:"}
 
 // validate rejects a prior that does not name where it came from or whose
 // numbers contradict each other. A prior nobody can trace, or one whose
@@ -71,21 +117,30 @@ func (p Prior) validate(name string) error {
 	if p.Pairs < 1 || p.CostCIHigh < p.CostCILow {
 		return fmt.Errorf("benchmark prior for %q needs pairs of at least 1 and cost_ci_high not below cost_ci_low", name)
 	}
-	named := false
 	src := strings.TrimSpace(p.Source)
-	for _, pre := range sourcePrefixes {
+	named := IsBenchmarkSource(src)
+	for _, pre := range otherSourcePrefixes {
 		if strings.HasPrefix(src, pre) && len(src) > len(pre) {
 			named = true
 		}
 	}
 	if !named {
-		return fmt.Errorf("benchmark prior for %q must name its source (a source starting with bench:, contribute: or team:); regenerate the file with `python -m trovebench defaults`", name)
+		return fmt.Errorf("benchmark prior for %q must name its source (a source starting with %s, contribute: or team:); regenerate the file with `python -m trovebench defaults`", name, BenchSourcePrefix)
 	}
 	if p.CostChange < p.CostCILow || p.CostChange > p.CostCIHigh {
 		return fmt.Errorf("benchmark prior for %q has a cost_change that is not inside its own cost range", name)
 	}
 	if p.SuccessDiff < p.SuccessCILow {
 		return fmt.Errorf("benchmark prior for %q has a success_diff below its own success_ci_low, so its success range is wrong", name)
+	}
+	if strings.TrimSpace(p.Agent) == "" {
+		return fmt.Errorf("benchmark prior for %q must name the agent it was measured with", name)
+	}
+	if IsBenchmarkSource(src) && strings.TrimSpace(p.AgentVersion) == "" {
+		return fmt.Errorf("benchmark prior for %q comes from a study, so it must name the agent version the study pinned", name)
+	}
+	if p.Auth != AuthAPIKey && p.Auth != AuthSubscription {
+		return fmt.Errorf("benchmark prior for %q must say how the agent was signed in: auth = %q or %q", name, AuthAPIKey, AuthSubscription)
 	}
 	return nil
 }
@@ -99,11 +154,31 @@ func DefaultPriors() Priors {
 	return p
 }
 
+// init hands the shipped priors to technique.PriorOf, so the technique registry declares a prior by name without a
+// copy. The conversion to technique.BenchPrior compiles only while the two structs have the same fields.
+func init() {
+	p := DefaultPriors()
+	technique.SetPriorLookup(func(name string) (technique.BenchPrior, bool) {
+		x, ok := p.Optimizers[name]
+		if !ok {
+			return technique.BenchPrior{}, false
+		}
+		return technique.BenchPrior(x), true
+	})
+}
+
 // sd is the prior's standard deviation for the effect on one user: the
-// benchmark's own uncertainty plus the spread between users.
-func (p Prior) sd() float64 {
+// benchmark's own uncertainty plus the spread between users. For a subscriber
+// (planShare: the user's headline is a share of the plan limit) a prior
+// measured with an API key is in a different unit, so the spread between users
+// is widened by planShareWidening.
+func (p Prior) sd(planShare bool) float64 {
 	se := (p.CostCIHigh - p.CostCILow) / (2 * 1.96)
-	return math.Sqrt(se*se + heterogeneity*heterogeneity)
+	h := heterogeneity
+	if planShare && p.Auth == AuthAPIKey {
+		h *= planShareWidening
+	}
+	return math.Sqrt(se*se + h*h)
 }
 
 // Supports reports whether the benchmark evidence alone clears the ship rule:
@@ -135,7 +210,10 @@ type Combined struct {
 // A prior never hides a loss: if the user's own range is wholly above zero (their
 // sessions measurably cost more), it is shown unchanged, however good the
 // benchmark looked.
-func combine(est, lo, hi float64, p Prior) Combined {
+//
+// planShare is true when the user's headline is a share of the plan limit (a
+// subscriber); see Prior.sd.
+func combine(est, lo, hi float64, p Prior, planShare bool) Combined {
 	if lo > 0 {
 		return Combined{Value: est, Low: lo, High: hi}
 	}
@@ -143,7 +221,7 @@ func combine(est, lo, hi float64, p Prior) Combined {
 	if se < 1e-6 {
 		se = 1e-6
 	}
-	ps := p.sd()
+	ps := p.sd(planShare)
 	wd, wp := 1/(se*se), 1/(ps*ps)
 	mean := (est*wd + p.CostChange*wp) / (wd + wp)
 	half := 1.96 / math.Sqrt(wd+wp)

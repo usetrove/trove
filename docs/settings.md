@@ -78,7 +78,7 @@ per-key sources, so detection is best effort (see Known gaps).
 1. Done 2026-11-13 for `effortLevel`, `ENABLE_TOOL_SEARCH`, `MAX_MCP_OUTPUT_TOKENS` and the new entries above (read by character offset, raw text). Still to read raw: `MAX_THINKING_TOKENS`, per-server `alwaysLoad`, the `model-config` section that says when Claude Code ignores `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, and `modelSettings` (v2.1.251+, which holds the per-model effort and compaction window that `/effort` and `/autocompact` write).
 2. Read the raw Codex settings table for the three extractor-only keys.
 3. Benchmark evidence (the "Prompt 25" results referenced by the task) is not in
-   the repo: `bench/results/` holds only smoke runs. Profiles therefore ship
+   the repo, and the benchmark lab (usetrove/trove-data) has only smoke runs for it. Profiles therefore ship
    without lowering any setting below the harness default.
 
 ## How it works

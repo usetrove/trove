@@ -99,8 +99,8 @@ func rewriteKind(name string) string {
 // support facts; whether and how to optimize is still the engine's call.
 func (h *handler) stateFor(name, pinned, tool string) string {
 	st := h.snap.State(name, pinned, h.dir, h.getenv)
-	if name == config.OptimizerOutputTrimmer && tool != "Bash" {
-		return stateOff // it is made for command output, not search results or file text
+	if !inScope(name, tool) {
+		return stateOff
 	}
 	if st != stateOn {
 		return st
@@ -109,6 +109,12 @@ func (h *handler) stateFor(name, pinned, tool string) string {
 		return stateShadow
 	}
 	return st
+}
+
+// inScope reports whether an optimizer belongs on a tool at all. The trimmer is made for command output, not
+// search results or file text.
+func inScope(name, tool string) bool {
+	return name != config.OptimizerOutputTrimmer || tool == "Bash"
 }
 
 // CapabilityTool is the tool name a probe result is recorded under: every MCP tool shares one entry, "mcp",

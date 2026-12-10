@@ -222,7 +222,7 @@ Known gaps are listed in the changelog. The main ones: T2 and T3 items have no b
 > [!IMPORTANT]
 > **Bottom line.** In a pre-registered study of 30 long Claude Code sessions on Sonnet (`launch-3`, 2026-11-18), Trove's full setup with model routing on cut the estimated cost per session by **25%** (98% interval 21% to 29%), with no drop in tasks passed (measured). The saving comes from model routing, an opt-in option for API-key traffic that sends tool turns to a cheaper model; it never runs on a subscription. To try it, see [Optional: model routing](#optional-model-routing-api-key-users). The Claude Code plugin alone and the safe optimizers have not yet shown a saving on real tasks: on the tasks studied they had almost nothing to remove. Trove makes no savings promise beyond what a study shows.
 
-Trove's benchmark harness (`bench/`) runs real coding tasks in Docker with your own API key. For each run it records whether the task passed and what it cost. Each study is pre-registered: the question, the decision rule and the budget are locked before the first run.
+Trove's benchmark lab runs real coding tasks in Docker on an API key. For each run it records whether the task passed and what it cost. Each study is pre-registered: the question, the decision rule and the budget are locked before the first run. The lab is private (usetrove/trove-data), so each source below, written `trove-data:<study>@<lock hash>`, names a study there that cannot be opened from this repository; the method and the decision rule are public in [benchmark methodology](docs/benchmark-methodology.md).
 
 **Decision rule.** Trove recommends an optimizer for automatic use only if its cost reduction is at least 5% and the whole 95% interval lies at or below −5%, with the success rate not falling by more than 5 points and at least 30 pairs. Otherwise the verdict is NEED MORE DATA or DON'T SHIP. A result is never rounded up.
 
@@ -238,9 +238,9 @@ Does the Trove plugin cut cost, and does the plugin plus the gateway with model 
 - **Where the saving comes from.** Model routing. In `trove_full` the safe gateway optimizers removed no tokens, and input tokens rose (about 10.5M vs 7.7M, measured) because a model switch rewrites the cache; the cheaper model's price more than paid for that. `trove_full` also had brevity steering on. Routing (T3) and brevity steering (T2) are both off by default and need an explicit opt-in.
 - **Why the plugin alone saved nothing here.** Its hooks acted in 2 of 30 runs; these tasks gave them almost nothing to do. That says the tasks had little waste, not that the hooks do nothing.
 - **Limits.** Every arm passed every task, so the tasks were easy; the study shows no loss of success, not quality on harder work. Sessions with routing took a median 9.4 s longer (measured). One model, one Claude Code version, this suite only.
-- An earlier launch study (`launch-1`) is published with a correction: its baseline ran Claude Code with `--bare` and the plugin arms could not, so its plugin comparison is confounded. `launch-3` launches every arm the same way.
+- An earlier launch study (`launch-1`, source `trove-data:launch-1@40d12e203919`) is published with a correction: its baseline ran Claude Code with `--bare` and the plugin arms could not, so its plugin comparison is confounded. `launch-3` launches every arm the same way.
 
-Report, per-run metadata and the lock: [`bench/published/launch-3/`](bench/published/launch-3/report.md). Reproduce with the runbook in [`bench/scripts/launch/`](bench/scripts/launch/README.md).
+Source: `trove-data:launch-3@cfc8f2404fc4` (report, per-run metadata, the lock and the runbook that produced them).
 
 ### 2. Real tasks, two pre-registered studies
 
@@ -260,7 +260,7 @@ The two studies point in opposite directions, which shows how wide the noise is.
 
 **Why nothing shows up.** The gateway's own records say the optimizers had almost nothing to remove. In the SWE-bench study the median session was 5 turns, and `all_safe` removed about 0.2% of input tokens (estimated). A saving of that size cannot move a bill. A longer, tool-heavy session is a different case, which is what the scripted workflows below explore.
 
-Study files and locks are committed in `bench/studies/`; the method is in [benchmark methodology](docs/benchmark-methodology.md). The SWE-bench study ran on a separate bench machine, and its result files are not yet in this repository. To reproduce the first study, fetch the tasks with `python -m trovebench fetch polyglot -n 30 --seed 20261108`, then from `bench/` run `python -m trovebench run --study studies/gateway-cost-2.yaml --tasks <that folder> --batch <folder> --yes`.
+Sources: `trove-data:gateway-cost-2@b39e2228f0de` for the polyglot study. The SWE-bench study (`swebench-gateway-2`) ran on a separate bench machine, and neither its study file, its lock nor its result files were ever committed, so it has no source to cite; treat its column accordingly. The method is in [benchmark methodology](docs/benchmark-methodology.md).
 
 ### 3. Scripted everyday sessions, replayed through the real engine
 
@@ -282,7 +282,7 @@ All three rows price the same way: list prices on `claude-sonnet-5-5` as of 2026
 
 **Nothing is lost for the saving (measured, from the checkers in the same run):** every one of 698 failure and error lines in the original tool output was still visible to the model; trimmed output is stored byte for byte and fetchable; all 400 requests kept the cached prefix byte-identical; 0 broken invariants; and a repeat run produced identical bytes. The engine adds about 2.5 ms per request at the median (p99 about 17 ms), measured in-process on one machine; that excludes the gateway's own forwarding time.
 
-Reproduce with `bash bench/scripts/95_workflows.sh` (add `ANALYZE=1` for the ceiling and what-if analysis). The saved reports are in [`bench/published/workflows/`](bench/published/workflows/) and the method in [docs/workflows.md](docs/workflows.md).
+Reproduce with `bash scripts/workflows.sh` (add `ANALYZE=1` for the ceiling and what-if analysis). The saved reports are in [`docs/workflows/`](docs/workflows/) and the method in [docs/workflows.md](docs/workflows.md).
 
 ### Caveats
 

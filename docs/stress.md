@@ -54,16 +54,184 @@ input's size and short hash (never its content), and a repro command.
 it keeps:
 
 - Files are opened read-only and streamed. A test checks that a replay leaves the logs byte for byte unchanged.
-- Rebuilt requests live in memory for one engine call each.
+- Rebuilt requests live in memory for one engine call each. Tool calls paired with their results live in memory
+  for one session at a time.
 - The result holds counts and byte totals per optimizer, and an estimate of tokens removed. It holds no message
-  text, no file path and no session identifier. A test plants a canary string in the logs and checks it never appears
-  in the output.
+  text, no file path and no session identifier. A test plants a canary string in the logs (in prompts, tool output,
+  file text and file paths) and checks it never appears in the output or in the per-session results.
 - A malformed line is skipped. A file that cannot be opened or streamed is counted as unreadable.
 - Nothing is written to the scratch folder, and nothing is written to git.
 
-The optimizers measured are noise normalization and duplicate collapsing (on), and the output trimmer (shadow, so it
-only estimates). The logs do not contain the system prompt or tool definitions, so the requests are smaller than
-real ones, and only sampled requests are used. These are estimates.
+### What replay covers
+
+Every figure replay reports is an estimate.
+
+Request level, on sampled requests rebuilt from the logs:
+
+- `noise_normalizer` and `duplicate_result_collapser`, on.
+- `output_trimmer`, in shadow.
+
+Hook level, on every tool call of each session's main thread. Each call is paired with its result in memory and run
+through the hook's own shadow path (`hooks.ReplayEstimate`), one hook at a time:
+
+- `hook_repeat_read`, `hook_read_limit`, `hook_large_output`, `hook_quiet_commands`
+- `noise_normalizer`, `output_trimmer`, `hook_output_dedup`, `hook_read_outline`, `hook_output_preview`
+
+The engine gets an in-memory ledger, no recovery store and no environment. A Read's file is described from the
+text the log recorded, not the disk as it is today. Nothing is written.
+
+Each use is valued the way `measure.UseValuer` values a recorded one. Tokens kept out at a tool result are worth one
+cache write on the next request, then a cache read on every later request of the session. A request that read
+nothing from the cache counts as a write again, and the count stops at a compaction. Text that enters after a
+compaction boundary, such as a warning on the prompt typed after a `/compact`, is carried from the first request
+after it. Declared overhead from the technique registry is charged the same way:
+
+- The 351 tokens of Trove's MCP tool definitions are charged on every request, for each hook that needs the server
+  (`output_trimmer`, `hook_output_dedup`, `hook_read_outline`, `hook_output_preview`). Each hook's figure is
+  charged in full, as if it were the only one on, so the per-hook figures do not add up. The policy replay below
+  charges them once per session.
+- Per-use text (`hook_repeat_read`'s denial, `hook_large_output`'s hint) is charged on each use, unless the hook's
+  own estimate already nets it out.
+
+Values are API-equivalent dollars at list prices.
+
+Rebuild guards, from turn timestamps and context size (`hooks.ReplayGuards`). Replay uses the guards' own settings,
+cache-lifetime reading and decision, in shadow, and each guard acts at most once a session:
+
+- `hook_cold_resume`: a typed prompt after an idle gap longer than the cache lifetime.
+- `hook_model_switch`: a request on another model while the previous one's cache was warm.
+- `hook_cold_compact`: a manual `/compact` after the cache expired.
+
+Guards change nothing, so they report triggers and the cache rebuild each would have flagged, not tokens removed.
+Each trigger is charged the guard's declared text, reported both as tokens and as what that text was worth over the
+rest of the session. The cold-compact guard's text comes before the compaction it would have stopped. In a log
+where that compaction went ahead, the compaction summarised the text away, so it is worth nothing.
+
+The summary lists each built T1 technique that replay does not run under `not_replayable`, with the reason. These are
+the cache-placement and cache-lifetime techniques, configuration changes, Autopilot, the MCP tools, in-flight dedup
+and the spend cap. A test keeps every built T1 technique either replayed or listed.
+
+Per-session results are kept in memory, by session index, so policies can be compared. They are never marshalled.
+
+### The decision
+
+Replay ends with one decision line, which is also in the report's notes and in the JSON (`replay.decision` and
+`replay.verdicts`). For each hook it uses the per-session results and the same sample the guardrail's net-value
+rule waits for: `measure.MinValuedUses` uses from `measure.MinValuedSessions` sessions.
+
+- **worth a trial:** the net value is positive. The value is an upper bound, so a live trial or Autopilot has to
+  confirm it.
+- **leave off:** even the upper bound does not cover the hook's overhead.
+- **too few uses:** below the guardrail's sample.
+- **not judged:** `hook_large_output` and `hook_quiet_commands` have no size estimate.
+
+Guards are not decided: they change nothing.
+
+The fixture logs are files in `internal/stress/testdata/replay`, so the command can be run on them:
+
+    trove bench stress --layers realism --replay-dir internal/stress/testdata/replay
+
+The fixtures hold one session with uses, so every sized hook is "too few uses" there. A test keeps the files equal
+to the fixture writers; regenerate them with `go test ./internal/stress -run TestReplayFixtureFilesAreCurrent
+-update-replay`.
+
+### What replay cannot see
+
+- **Fetch-backs.** The logs do not show which shortened outputs the agent would have fetched back with
+  `trove_fetch_full`. Hook values leave out that cost, so they are upper bounds.
+- **Behaviour change.** The later turns are the ones the agent took without the hook. A denied read, a hint or a
+  quieter command would have changed them.
+- **The system prompt and tool definitions.** The logs do not contain them, so rebuilt requests are smaller than real
+  ones.
+- **Subagents.** Only the main thread's calls are replayed.
+- **The cold-resume guard's resume case and the plan-limit share.** Only the idle case and the token threshold are
+  used.
+
+Each hook is replayed on its own, so the hook figures overlap and do not add up. `hook_large_output` and
+`hook_quiet_commands` act without a size estimate, so only their uses and overhead are counted. A repeat read counts
+as unchanged when both reads returned the same text. A model switch is read from consecutive requests, and Claude Code
+also switches models by itself.
+
+## Policy replay
+
+```
+trove bench replay-policies --replay-dir ~/.claude/projects
+trove bench replay-policies --replay-dir ~/.claude/projects --json
+```
+
+It answers the source plan's week 1 question: is switching items on and off by rule worth it, compared with leaving
+them on? It runs the same hook and guard replay as above (code: `internal/stress/policy.go`), skips the gateway
+optimizers, and compares three policies over every replayed hook and guard:
+
+- **always_on:** every item on in every session.
+- **switching:** each item decided once, at session start, by the rules in
+  [`internal/stress/policy_rules.toml`](../internal/stress/policy_rules.toml), from the same repo's earlier sessions
+  only. That keeps PRINCIPLES.md rule 5 (optimizers change only at session boundaries) and follows owner decision D2.
+  The repo is the log's working directory hashed under a salt made for the run, in memory; neither the directory nor
+  the hash is ever output. A repo's first session has every item on, and so does a session whose log has no working
+  directory.
+- **hindsight:** an item is on in a session only when it saved net tokens in that session. It needs the session's
+  own outcome, so it is an **upper bound** that no policy could ship, and it is labeled as one.
+
+Guards are on in every policy: they change no request, so a replay sees only their cost.
+
+Trove's MCP tool definitions are loaded once in a session, however many hooks need them, so a policy pays their
+351 tokens once in each session where any of those four hooks is on, and nothing where all four are off. The
+registry marks the shared cost (`overhead_shared_as` in `internal/technique`). Hindsight keeps those hooks in a
+session only where together they save more than the definitions cost.
+
+### The rules
+
+| Rule | Items | On when, over the repo's last 3 sessions |
+| --- | --- | --- |
+| output_heavy | output_preview, output_dedup, output_trimmer, noise_normalizer, large_output | an average of at least 1 tool result over 6,000 bytes per 20 tool calls |
+| big_reads | read_outline, read_limit | at least 1 Read result over 40,000 bytes |
+| repeat_reads | repeat_read | at least 2 repeat reads (same Read input and text as an earlier Read of the session) |
+| noisy_commands | quiet_commands | at least 1 command on the quiet-commands allowlist |
+| guards | cold_resume, model_switch, cold_compact | always |
+
+The source plan gates all tool-output shrinking on heavy output, so the trimmer, the noise normalizer and the
+large-output hint follow the preview's rule. The table is data: a test refuses a table that leaves an item out,
+names one twice, or uses an unknown signal. Thresholds are a first guess, not measured values. The report counts
+each rule's decisions: on (and how many of those were a repo's first session) and off.
+
+### What it reports
+
+Per policy, all estimated: tokens saved, overhead paid and the net, as cache writes and reads over the rest of each
+session (the replay's valuation); the net per closed task and over open tasks, reported apart (tasks are the session
+record's, [session-record.md](session-record.md#tasks)); and how often items were off, in total and per item. Then the
+share of always-on's saving (and of its net) that switching keeps, and the share of its overhead it avoids.
+
+When Trove has a usable limit fit (`limitfit.json`, [limit-fit.md](limit-fit.md)), each policy's net is also shown
+as a share of the 5-hour and weekly limits, with the fit's 90% interval, by the same math Autopilot's limit weigher
+uses. The interval is wider than the exact one: models are added, and the saving's low end is netted against the
+overhead's high end. With no usable fit, the report shows tokens only and says why.
+
+Output holds counts, token totals and percentages only: no session key, repo hash, path or text. A canary test
+covers the JSON and the text.
+
+### The decision line
+
+From the source plan's rule, checked in this order:
+
+1. always-on nets at least as much as switching: **ship always-on, skip rules**.
+2. hindsight nets more than switching by over twice always-on's net (always-on's net positive):
+   **a richer policy may pay**.
+3. switching keeps at least 90% of always-on's saving and avoids over half its overhead: **keep rules simple**.
+4. otherwise, or when no hook kept anything out: **no decision**, with the figures.
+
+### What policy replay cannot show
+
+Everything under [What replay cannot see](#what-replay-cannot-see) applies. Above all, replay cannot show behaviour
+change: the later turns are the ones the agent took with every item off. So only T1 items (lossless or recoverable)
+are compared. T2 and T3 items change what the model does, and need live sessions. Also:
+
+- A policy's total adds items replayed one at a time, so where two act on the same output it is counted more than
+  once. Every policy shares that bias.
+- A use counts toward the task it happened in, although what it keeps out is carried into later tasks of the
+  session. Per-session overhead is split over tasks by their requests.
+- Switching reads the logs' sessions in the order they started. It cannot see what a hook being on would have
+  changed in the signals of later sessions.
 
 ## Cost rule: visible tokens
 

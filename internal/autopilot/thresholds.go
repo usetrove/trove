@@ -7,6 +7,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
+	"github.com/usetrove/trove/internal/experiment"
 	"github.com/usetrove/trove/internal/technique"
 )
 
@@ -26,7 +27,8 @@ func UsePlaceholderThresholdsForTest() (restore func()) {
 }
 
 // TierThresholds are the trial numbers a pre-registered benchmark set for one technique tier (plan item 10.7).
-// `python -m trovebench thresholds` writes them from published results; bench/scripts/launch/04_report.sh runs it.
+// `python -m trovebench thresholds` in usetrove/trove-data writes them from published results, and that repository's
+// scripts/sync-to-trove.sh brings them here as a pull request.
 type TierThresholds struct {
 	ProbationMinSessionsPerArm int     `toml:"probation_min_sessions_per_arm"`
 	TestFailMarginPts          float64 `toml:"test_fail_margin_pts"`
@@ -41,6 +43,17 @@ type Thresholds struct {
 	Tiers   map[string]TierThresholds `toml:"tiers"`
 }
 
+// benchmarkSources reports whether src is one or more comma-separated benchmark study sources, each in the current or
+// the legacy form (experiment.IsBenchmarkSource).
+func benchmarkSources(src string) bool {
+	for _, s := range strings.Split(src, ",") {
+		if !experiment.IsBenchmarkSource(s) {
+			return false
+		}
+	}
+	return true
+}
+
 // LoadThresholds parses a thresholds file. Every entry must name its benchmark source and stay in the generator's
 // range, so a hand-edited or damaged value is refused rather than trusted.
 func LoadThresholds(b []byte) (Thresholds, error) {
@@ -52,8 +65,8 @@ func LoadThresholds(b []byte) (Thresholds, error) {
 		switch {
 		case tier != "T1" && tier != "T2" && tier != "T3":
 			return Thresholds{}, fmt.Errorf("the Autopilot thresholds file names an unknown tier %q", tier)
-		case !strings.HasPrefix(v.Source, "bench:"):
-			return Thresholds{}, fmt.Errorf("the Autopilot thresholds for %s do not name a benchmark source; regenerate with `python -m trovebench thresholds`", tier)
+		case !benchmarkSources(v.Source):
+			return Thresholds{}, fmt.Errorf("the Autopilot thresholds for %s do not name a benchmark source (%s<study>@<hash>); regenerate with `python -m trovebench thresholds`", tier, experiment.BenchSourcePrefix)
 		case v.ProbationMinSessionsPerArm < 10 || v.ProbationMinSessionsPerArm > 200 || v.Pairs < 30:
 			return Thresholds{}, fmt.Errorf("the Autopilot thresholds for %s are outside what the benchmark generator writes", tier)
 		case v.TestFailMarginPts <= 0 || v.TestFailMarginPts > 20:

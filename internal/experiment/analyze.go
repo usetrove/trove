@@ -465,7 +465,7 @@ func analyzeAll(ctx context.Context, db *store.DB, optimizer string, x config.Ex
 	res.OverheadTokensPerSession = overheadPerSession(ctx, db, optimizer, onKeys)
 
 	if p, has := priors.Optimizers[optimizer]; has {
-		c := combine(res.Cost.Value, res.Cost.Low, res.Cost.High, p)
+		c := combine(res.Cost.Value, res.Cost.Low, res.Cost.High, p, IsLimitMetric(headline))
 		res.Combined, res.PriorSrc = &c, p.Source
 		if ok, why := p.Supports(); ok {
 			res.Suggest, res.SuggestReason = true, why

@@ -57,7 +57,7 @@ func TestNoShippedCodeTouchesCodexOrChatGPTCredentials(t *testing.T) {
 		}
 		if d.IsDir() {
 			switch d.Name() {
-			case ".git", "node_modules", "dist", "bench", "docs", "testdata":
+			case ".git", "node_modules", "dist", "docs", "testdata":
 				return filepath.SkipDir
 			}
 			return nil

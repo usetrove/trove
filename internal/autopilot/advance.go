@@ -556,44 +556,68 @@ func BillWeigher(tr measure.Traffic, fit *limitfit.Result, now time.Time) experi
 // limit. A session the fit cannot weigh is left out, never counted as zero.
 func LimitWeigher(fit *limitfit.Result, week bool, now time.Time) experiment.Weigher {
 	metric := experiment.MetricLimitPct
-	can := CanWeighLimits(fit)
 	if week {
 		metric = experiment.MetricWeekPct
-		can = fit != nil && (fit.Week.Tier == limitfit.TierFit || fit.Week.PerUSD != nil)
 	}
-	if !can {
+	if !CanWeighLimit(fit, week) {
 		return experiment.Weigher{}
-	}
-	pick := func(e *limitfit.Estimate) *limitfit.Share {
-		if week {
-			return e.Week
-		}
-		return e.FiveHour
 	}
 	tbl, err := pricing.Default()
 	if err != nil {
 		tbl = nil // only the type fit can convert then
 	}
 	return experiment.Weigher{Metric: metric, Weigh: func(u experiment.SessionUsage) (float64, bool) {
-		var e *limitfit.Estimate
-		if u.FromGateway {
-			if !u.HasUSD {
-				return 0, false
-			}
-			e = fit.PercentUSD(u.USD)
-		} else {
-			d := limitfit.Delta{Model: u.Model}
-			d.Tokens[limitfit.TInput] = u.Input
-			d.Tokens[limitfit.TOutput] = u.Output
-			d.Tokens[limitfit.TCacheRead] = u.Read
-			d.Tokens[limitfit.TWrite5m] = u.Write5m + u.WriteOther // a write with no lifetime recorded counts as five minutes
-			d.Tokens[limitfit.TWrite1h] = u.Write1h
-			limitfit.PriceDelta(tbl, &d, now)
-			e = fit.Percent(d)
-		}
-		if e == nil || pick(e) == nil {
+		s := limitShare(fit, week, tbl, now, u)
+		if s == nil {
 			return 0, false
 		}
-		return pick(e).Point, true
+		return s.Point, true
 	}}
+}
+
+// LimitShare is usage u as a share of one plan limit (the weekly one when week is true), with its 90% interval,
+// by LimitWeigher's math (estimated). It is nil when the fit cannot weigh that limit or this usage.
+func LimitShare(fit *limitfit.Result, week bool, now time.Time, u experiment.SessionUsage) *limitfit.Share {
+	if !CanWeighLimit(fit, week) {
+		return nil
+	}
+	tbl, err := pricing.Default()
+	if err != nil {
+		tbl = nil
+	}
+	return limitShare(fit, week, tbl, now, u)
+}
+
+// CanWeighLimit is CanWeighLimits for one limit: the 5-hour one, or the weekly one when week is true.
+func CanWeighLimit(fit *limitfit.Result, week bool) bool {
+	if week {
+		return fit != nil && (fit.Week.Tier == limitfit.TierFit || fit.Week.PerUSD != nil)
+	}
+	return CanWeighLimits(fit)
+}
+
+func limitShare(fit *limitfit.Result, week bool, tbl *pricing.Table, now time.Time, u experiment.SessionUsage) *limitfit.Share {
+	var e *limitfit.Estimate
+	if u.FromGateway {
+		if !u.HasUSD {
+			return nil
+		}
+		e = fit.PercentUSD(u.USD)
+	} else {
+		d := limitfit.Delta{Model: u.Model}
+		d.Tokens[limitfit.TInput] = u.Input
+		d.Tokens[limitfit.TOutput] = u.Output
+		d.Tokens[limitfit.TCacheRead] = u.Read
+		d.Tokens[limitfit.TWrite5m] = u.Write5m + u.WriteOther // a write with no lifetime recorded counts as five minutes
+		d.Tokens[limitfit.TWrite1h] = u.Write1h
+		limitfit.PriceDelta(tbl, &d, now)
+		e = fit.Percent(d)
+	}
+	if e == nil {
+		return nil
+	}
+	if week {
+		return e.Week
+	}
+	return e.FiveHour
 }

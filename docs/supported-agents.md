@@ -7,7 +7,7 @@ Last reviewed: 2026-11-18.
 | Agent | Feature | Version tested | OS tested | Status |
 |---|---|---|---|---|
 | Claude Code | History parser (`trove logs`) | 2.1.302 (format inspected on a local install) | Windows 11 | Parsed against real files |
-| Claude Code | Gateway via custom endpoint | 2.1.319 | Linux amd64 (Docker) | Ran in all 90 benchmark sessions of `launch-3` (2026-11-18), API-key auth, recording every request |
+| Claude Code | Gateway via custom endpoint | 2.1.319 | Linux amd64 (Docker) | Ran in all 90 benchmark sessions of `launch-3` (2026-11-18), API-key auth, recording every request. Source: `trove-data:launch-3@cfc8f2404fc4` (private) |
 | Claude Code | Model routing (`model_router`) | 2.1.319 | Linux amd64 (Docker) | Ran in 30 `launch-3` sessions: `claude-sonnet-5-5` routed to `claude-haiku-5-5`, 30 of 30 tasks passed |
 | Claude Code | Plugin hooks | 2.1.319 | Linux amd64 (Docker) | Live hook probe passed (2026-11-17); hooks ran in 60 `launch-3` sessions and acted in 4 of them |
 | Claude Code | MCP server | 2.1.319 | Linux amd64 (Docker) | Registered by the plugin in 60 `launch-3` sessions; whether the agent called its tools was not recorded |

@@ -1,7 +1,7 @@
 # trove bench workflows
 
 Replays seven hand-scripted, everyday Claude Code sessions through the real optimizer engine, offline. No provider
-call, no spend, no Docker. `bash bench/scripts/95_workflows.sh` builds the binary, runs it against a scratch data folder
+call, no spend, no Docker. `bash scripts/workflows.sh` builds the binary, runs it against a scratch data folder
 (never your real `~/.trove`), and writes `workflows.md` and `workflows.json`.
 
 The sessions: a quick question, fix a failing test, debug with logs, a dependency upgrade, a rename across a codebase,
@@ -59,7 +59,7 @@ stays byte-identical, and that a repeat run produces identical bytes. Any miss m
 The shape of each session (how often a file is re-read, how noisy a shell is, how long a session runs) is an assumption
 written in `internal/stress/workflows.go`. It is not a measurement of real users, so the saving says what the optimizers
 do on these patterns. It is not a forecast of anyone's bill, and the report says so. For real sessions use
-`REPLAY=1 bash bench/scripts/95_workflows.sh`, which replays your own Claude Code logs read-only (aggregates only, nothing stored).
+`REPLAY=1 bash scripts/workflows.sh`, which replays your own Claude Code logs read-only (aggregates only, nothing stored).
 For a bill comparison use the paired study (`docs/benchmark-methodology.md`).
 
 ## Tests

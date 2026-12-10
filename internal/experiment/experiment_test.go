@@ -226,8 +226,8 @@ func TestPriorShrinksNoisyEstimateAndGatesPromotion(t *testing.T) {
 	if ok, _ := p.Supports(); !ok {
 		t.Fatal("prior should clear the ship rule")
 	}
-	noisy := combine(0.20, -0.30, 0.70, p) // wide data: should land near the prior
-	sharp := combine(0.20, 0.18, 0.22, p)  // narrow data: should stay near the data
+	noisy := combine(0.20, -0.30, 0.70, p, false) // wide data: should land near the prior
+	sharp := combine(0.20, 0.18, 0.22, p, false)  // narrow data: should stay near the data
 	if noisy.Value > 0 || sharp.Value < 0.15 {
 		t.Fatalf("noisy %+v sharp %+v", noisy, sharp)
 	}
@@ -240,7 +240,7 @@ func TestPriorShrinksNoisyEstimateAndGatesPromotion(t *testing.T) {
 			t.Fatalf("%+v should not support promotion", bad)
 		}
 	}
-	pr, err := LoadPriors([]byte("version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"bench:s@abc\"\n"))
+	pr, err := LoadPriors([]byte("version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"trove-data:s@abc\"\nagent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"api_key\"\n"))
 	if err != nil || pr.Optimizers["x"].Pairs != 40 {
 		t.Fatalf("%+v %v", pr, err)
 	}
@@ -255,7 +255,7 @@ func TestShippedPriorsAreSourcedAndHonest(t *testing.T) {
 		t.Fatalf("the shipped priors file is invalid: %v", err)
 	}
 	for n, p := range pr.Optimizers {
-		if !strings.HasPrefix(p.Source, "bench:") {
+		if !IsBenchmarkSource(p.Source) {
 			t.Errorf("shipped prior %q must come from a benchmark study (source %q)", n, p.Source)
 		}
 		if ok, why := p.Supports(); !ok {
@@ -264,20 +264,64 @@ func TestShippedPriorsAreSourcedAndHonest(t *testing.T) {
 	}
 }
 
+func TestBenchmarkSourceForms(t *testing.T) {
+	for _, c := range []struct {
+		src  string
+		want bool
+	}{
+		{"trove-data:launch-3@cfc8f2404fc4", true},
+		{"bench:launch-3@cfc8f2404fc4", true}, // written before the lab moved; accepted for one release
+		{"  trove-data:s@abc  ", true},
+		{"trove-data:", false},
+		{"bench:", false},
+		{"trovedata:s@abc", false},
+		{"contribute:x", false},
+		{"", false},
+	} {
+		if got := IsBenchmarkSource(c.src); got != c.want {
+			t.Errorf("IsBenchmarkSource(%q) = %v, want %v", c.src, got, c.want)
+		}
+	}
+}
+
+func TestLoadPriorsAcceptsBothBenchmarkSourceForms(t *testing.T) {
+	const body = "version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\n" +
+		"agent=\"claude_code\"\nauth=\"api_key\"\n"
+	for _, c := range []struct{ name, source, version, wantErr string }{
+		{"current form", "trove-data:s@abc", "2.1.319", ""},
+		{"legacy form, one release", "bench:s@abc", "2.1.319", ""},
+		{"current form needs the pinned agent version", "trove-data:s@abc", "", "agent version"},
+		{"legacy form needs it too", "bench:s@abc", "", "agent version"},
+	} {
+		extra := "source=\"" + c.source + "\"\n"
+		if c.version != "" {
+			extra += "agent_version=\"" + c.version + "\"\n"
+		}
+		pr, err := LoadPriors([]byte(body + extra))
+		switch {
+		case c.wantErr == "" && (err != nil || pr.Optimizers["x"].Source != c.source):
+			t.Errorf("%s: should load with its source kept, got %+v, %v", c.name, pr, err)
+		case c.wantErr != "" && (err == nil || !strings.Contains(err.Error(), c.wantErr)):
+			t.Errorf("%s: err = %v; want mention of %q", c.name, err, c.wantErr)
+		}
+	}
+}
+
 func TestLoadPriorsRejectsUnsourcedOrDishonest(t *testing.T) {
-	const ok = "cost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\nsuccess_diff=0\nsuccess_ci_low=-0.02\npairs=40\n"
+	const ok = "cost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\nsuccess_diff=0\nsuccess_ci_low=-0.02\npairs=40\n" +
+		"agent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"api_key\"\n"
 	good := func(extra string) []byte {
 		return []byte("version = 1\n[optimizers.x]\n" + ok + extra)
 	}
-	if _, err := LoadPriors(good("source=\"bench:s@abc\"\n")); err != nil {
+	if _, err := LoadPriors(good("source=\"trove-data:s@abc\"\n")); err != nil {
 		t.Fatalf("a sourced prior should load: %v", err)
 	}
 	for _, c := range []struct{ name, toml, want string }{
 		{"no source", string(good("")), "source"},
 		{"blank source", string(good("source=\"  \"\n")), "source"},
 		{"unknown source kind", string(good("source=\"hand-written\"\n")), "source"},
-		{"estimate outside its own range", "version = 1\n[optimizers.x]\ncost_change=0.2\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"bench:s@abc\"\n", "inside"},
-		{"success estimate below its own lower bound", "version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\nsuccess_diff=-0.2\nsuccess_ci_low=-0.1\npairs=40\nsource=\"bench:s@abc\"\n", "success"},
+		{"estimate outside its own range", "version = 1\n[optimizers.x]\ncost_change=0.2\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"trove-data:s@abc\"\n", "inside"},
+		{"success estimate below its own lower bound", "version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\nsuccess_diff=-0.2\nsuccess_ci_low=-0.1\npairs=40\nsource=\"trove-data:s@abc\"\n", "success"},
 	} {
 		_, err := LoadPriors([]byte(c.toml))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -286,8 +330,51 @@ func TestLoadPriorsRejectsUnsourcedOrDishonest(t *testing.T) {
 	}
 }
 
+func TestPriorRecordsAgentAndAuth(t *testing.T) {
+	base := "version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"trove-data:s@abc\"\n"
+	pr, err := LoadPriors([]byte(base + "agent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"api_key\"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x := pr.Optimizers["x"]; x.Agent != "claude_code" || x.AgentVersion != "2.1.319" || x.Auth != AuthAPIKey {
+		t.Fatalf("agent, agent_version and auth not read: %+v", x)
+	}
+	for _, c := range []struct{ extra, want string }{
+		{"agent_version=\"2.1.319\"\nauth=\"api_key\"\n", "agent"},
+		{"agent=\"claude_code\"\nauth=\"api_key\"\n", "agent version"},
+		{"agent=\"claude_code\"\nagent_version=\"2.1.319\"\n", "signed in"},
+		{"agent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"oauth\"\n", "signed in"},
+	} {
+		if _, err := LoadPriors([]byte(base + c.extra)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: want an error about %q, got %v", c.extra, c.want, err)
+		}
+	}
+}
+
+func TestAPIKeyPriorIsWidenedForASubscriber(t *testing.T) {
+	key := Prior{CostChange: -0.20, CostCILow: -0.25, CostCIHigh: -0.15, SuccessCILow: 0, Pairs: 60,
+		Source: "trove-data:s@abc", Agent: "claude_code", AgentVersion: "2.1.319", Auth: AuthAPIKey}
+	sub := key
+	sub.Auth = AuthSubscription
+	if got, want := key.sd(true), key.sd(false); got <= want {
+		t.Fatalf("an api_key prior on a plan-share headline must be wider: %v vs %v", got, want)
+	}
+	if key.sd(false) != sub.sd(true) || sub.sd(true) != sub.sd(false) {
+		t.Fatal("only an api_key prior seeding a plan-share headline is widened")
+	}
+	// The wider prior pulls a noisy subscriber estimate less, and leaves a wider range.
+	apiUser := combine(0.10, -0.30, 0.50, key, false)
+	subscriber := combine(0.10, -0.30, 0.50, key, true)
+	if subscriber.Value <= apiUser.Value {
+		t.Errorf("subscriber %+v should stay nearer their own data than api-key user %+v", subscriber, apiUser)
+	}
+	if subscriber.High-subscriber.Low <= apiUser.High-apiUser.Low {
+		t.Errorf("subscriber range %+v should be wider than %+v", subscriber, apiUser)
+	}
+}
+
 func TestPriorNeverHidesAMeasuredLoss(t *testing.T) {
-	p := Prior{CostChange: -0.15, CostCILow: -0.20, CostCIHigh: -0.10, SuccessCILow: 0, Pairs: 60, Source: "bench:s@abc"}
+	p := Prior{CostChange: -0.15, CostCILow: -0.20, CostCIHigh: -0.10, SuccessCILow: 0, Pairs: 60, Source: "trove-data:s@abc"}
 	// The user's own range is wholly above zero: their sessions got more expensive.
 	// A benchmark that says "cheaper" must not turn that into a saving.
 	for _, c := range []struct{ est, lo, hi float64 }{
@@ -295,13 +382,13 @@ func TestPriorNeverHidesAMeasuredLoss(t *testing.T) {
 		{0.30, 0.01, 0.59},   // clearly worse, very noisy: shrinkage would otherwise cross zero
 		{0.04, 0.035, 0.045}, // clearly worse, tight
 	} {
-		got := combine(c.est, c.lo, c.hi, p)
+		got := combine(c.est, c.lo, c.hi, p, false)
 		if got.Value != c.est || got.Low != c.lo || got.High != c.hi {
 			t.Errorf("combine(%v,%v,%v) = %+v; a measured loss must be shown unchanged", c.est, c.lo, c.hi, got)
 		}
 	}
 	// A range that includes zero still gets shrunk, so the prior still helps there.
-	if got := combine(0.05, -0.30, 0.40, p); got.Value >= 0.05 {
+	if got := combine(0.05, -0.30, 0.40, p, false); got.Value >= 0.05 {
 		t.Errorf("an inconclusive estimate should still move toward the prior: %+v", got)
 	}
 }

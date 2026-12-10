@@ -635,7 +635,7 @@ prefix does not distort it. The spool records the ratio and its sample size with
 Rewrites record the bytes removed from what the model sees; that is **estimated from sizes** and cannot see
 what the agent does next (an extra turn to read the rest of a limited file, a re-run of a command without its
 flag). It is a shadow-style figure. Whether a rewrite saved money is a question for the session-level A/B
-comparison (`docs/measurement.md`), and `bench` has `hooks` and `hooks_gateway` conditions so hooks alone can be
+comparison (`docs/measurement.md`), and the benchmark lab (usetrove/trove-data) has `hooks` and `hooks_gateway` conditions so hooks alone can be
 compared with the gateway on the same tasks. That benchmark has **not been run**: it spends real money, so no
 hooks-versus-gateway savings figure exists yet. The runner is wired for it: a hooks condition installs the hooks
 in the container, copies in the live probe result, and refuses to start unless the probe was for the container's
@@ -643,7 +643,7 @@ exact agent version and the hooks' snapshot matches the condition, so it cannot 
 
 ```
 go run ./scripts/hookprobe --live --max-usd 0.25 --out probe.json
-# add hooks and hooks_gateway under conditions: in bench/config.yaml, then:
+# in the benchmark lab: add hooks and hooks_gateway under conditions: in config.yaml, then:
 python -m trovebench run --hook-capabilities probe.json --dry-run
 ```
 

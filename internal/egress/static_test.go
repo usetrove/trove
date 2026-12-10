@@ -67,7 +67,7 @@ func TestOnlyApprovedCodeCanReachTheNetwork(t *testing.T) {
 		}
 		if d.IsDir() {
 			switch d.Name() {
-			case ".git", "node_modules", "bench", "dist", "npm", "scripts", "testdata":
+			case ".git", "node_modules", "dist", "npm", "scripts", "testdata":
 				return filepath.SkipDir
 			}
 			return nil

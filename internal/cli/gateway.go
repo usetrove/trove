@@ -25,6 +25,7 @@ import (
 	"github.com/usetrove/trove/internal/external"
 	"github.com/usetrove/trove/internal/gateway"
 	"github.com/usetrove/trove/internal/measure"
+	"github.com/usetrove/trove/internal/measure/limitfit"
 	"github.com/usetrove/trove/internal/optimize"
 	"github.com/usetrove/trove/internal/pricing"
 	"github.com/usetrove/trove/internal/service"
@@ -213,7 +214,8 @@ func runGateway(a *App, listen string) error {
 	}
 	ctx, stop := signal.NotifyContext(base, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go measure.Run(ctx, db, func() config.Config { return cfg }, time.Duration(cfg.Gateway.IdleMinutes)*time.Minute, 5*time.Minute,
+	guard := func() measure.GuardOptions { return measure.GuardOptions{Fit: limitfit.ReadCache(dir), Prices: tbl} }
+	go measure.Run(ctx, db, func() config.Config { return cfg }, guard, time.Duration(cfg.Gateway.IdleMinutes)*time.Minute, 5*time.Minute,
 		func(err error) { log.Warn("could not update measurements; requests are unaffected", "err", err) }, notifier())
 	go func() {
 		t := time.NewTicker(5 * time.Minute)

@@ -3,9 +3,11 @@ package recommend
 import (
 	"os"
 	"testing"
+
+	"github.com/usetrove/trove/internal/experiment"
 )
 
-// The benchmark lab generates defaults.toml (python -m trovebench defaults). This test loads a
+// The benchmark lab (usetrove/trove-data) generates defaults.toml (python -m trovebench defaults). This test loads a
 // generated file through the real loader so a schema drift between the generator and Go fails
 // here, not in a user's `trove recommend`. It runs only when TROVE_GENERATED_DEFAULTS names a file.
 func TestGeneratedDefaultsLoad(t *testing.T) {
@@ -28,8 +30,9 @@ func TestGeneratedDefaultsLoad(t *testing.T) {
 	for _, r := range d.Rules {
 		if r.Evidence == EvidenceBenchmark {
 			bench++
-			if r.Source == "" {
-				t.Errorf("rule %q is benchmark evidence without a source", r.ID)
+			if !experiment.IsBenchmarkSource(r.Source) {
+				t.Errorf("rule %q is benchmark evidence without a benchmark study source (%s<study>@<hash>), got %q",
+					r.ID, experiment.BenchSourcePrefix, r.Source)
 			}
 		}
 	}

@@ -106,6 +106,31 @@ func TestBashCommandInMemoryOnly(t *testing.T) {
 	}
 }
 
+// An edit call's file path is kept in memory for internal/sessrec, never in what the event marshals to.
+func TestEditPathInMemoryOnly(t *testing.T) {
+	edit := strings.Replace(asst("r1", "t1"), `"name":"Bash","input":{}`, `"name":"Edit","input":{"file_path":"/w/SECRET_a.go","old_string":"x"}`, 1)
+	nb := strings.Replace(asst("r2", "t2"), `"name":"Bash","input":{}`, `"name":"NotebookEdit","input":{"notebook_path":"/w/SECRET_b.ipynb"}`, 1)
+	read := strings.Replace(asst("r3", "t3"), `"name":"Bash","input":{}`, `"name":"Read","input":{"file_path":"/w/SECRET_c.go"}`, 1)
+	huge := strings.Replace(asst("r4", "t4"), `"name":"Bash","input":{}`, `"name":"Write","input":{"file_path":"`+strings.Repeat("x", logs.MaxPathBytes+1)+`"}`, 1)
+	p := write(t, "x.jsonl", edit+"\n"+nb+"\n"+read+"\n"+huge+"\n")
+	evs, _, _ := parseFile(t, p, logs.Checkpoint{}, old)
+	if len(evs) != 4 {
+		t.Fatalf("got %d events", len(evs))
+	}
+	if got := evs[0].Tools[0].Path; got != "/w/SECRET_a.go" {
+		t.Errorf("Edit path = %q", got)
+	}
+	if got := evs[1].Tools[0].Path; got != "/w/SECRET_b.ipynb" {
+		t.Errorf("NotebookEdit path = %q", got)
+	}
+	if evs[2].Tools[0].Path != "" || evs[3].Tools[0].Path != "" {
+		t.Errorf("non-edit or oversized path kept: %q / %d bytes", evs[2].Tools[0].Path, len(evs[3].Tools[0].Path))
+	}
+	if b, _ := json.Marshal(evs); strings.Contains(string(b), "SECRET") {
+		t.Errorf("path marshalled: %s", b)
+	}
+}
+
 func write(t *testing.T, name, content string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), name)

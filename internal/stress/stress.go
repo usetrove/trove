@@ -54,8 +54,9 @@ type Options struct {
 	Soak   time.Duration // 0 uses the mode default
 	// Samples overrides the realism sample count (0 uses the mode default).
 	Samples int
-	// ReplayDir is an optional folder of Claude Code session logs. Replay is not implemented in this build;
-	// the realism layer reports it as skipped rather than pretending it ran.
+	// ReplayDir is an optional folder of Claude Code session logs (JSONL). When set, the realism layer opens them
+	// read-only, runs the engine on requests rebuilt from them in memory, and reports aggregates only (counts and
+	// byte totals per optimizer, all estimated). See replay.go.
 	ReplayDir string
 	// Now is for tests; nil uses time.Now.
 	Now func() time.Time

@@ -52,7 +52,7 @@ the OpenCode plugin it is shadow-only for any login that is not an API key.
 - Overhead: none (it adds no text). Technique C6, class effort, so T3 in the plan's tiers. It is judged by session
   A/B on cost, test failures and turns, never assumed to save anything.
 
-What is left is the session A/B. That is a benchmark condition (`alone:effort_tool_turns` in bench/), registered in
+What is left is the session A/B. That is a benchmark condition (`alone:effort_tool_turns` in the benchmark lab, usetrove/trove-data), registered in
 the components study for a later run.
 
 ### Why it does not use per-message effort (checked 2026-11-24)

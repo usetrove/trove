@@ -538,7 +538,7 @@ func buildOptimizers(ctx context.Context, db *store.DB, in Inputs, w measure.Win
 			Reason: e.Reason, Cleared: e.ClearedAt != nil})
 	}
 	if len(out.Guardrails) == 0 && st.Phase == measure.PhaseActive {
-		checks, err := measure.Check(ctx, db, in.Config.Measure)
+		checks, err := measure.CheckWith(ctx, db, in.Config.Measure, measure.GuardOptions{Fit: in.LimitFit, Prices: in.Prices})
 		if err != nil {
 			return out, err
 		}

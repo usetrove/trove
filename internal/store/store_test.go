@@ -143,7 +143,7 @@ func TestSchemaIsMetadataOnly(t *testing.T) {
 			"cache_write_1h", "cache_write_other", "cache_read", "output_tokens", "cost_usd", "pricing_status", "plan",
 			"sidechain", "tool_names", "tool_result_bytes", "errors", "findings", "shadow_savings", "thinking_tokens",
 			"agent_version", "entrypoint", "effort", "turn_effort", "agent_key", "phase", "compacted", "text_bytes", "fast_mode"},
-		"history_tool_calls": {"request_key", "idx", "ts", "tool_name", "input_bytes", "result_bytes", "error"},
+		"history_tool_calls": {"request_key", "idx", "ts", "tool_name", "input_bytes", "result_bytes", "error", "edit_key", "git_commit"},
 		"fixes": {"change_id", "fix_id", "kind", "agent", "path_hash", "applied_at", "reverted_at", "est_tokens",
 			"est_usd", "label"},
 		"settings_profiles":      {"change_id", "fix_id", "task", "harness", "keys", "harness_version", "catalog_version"},

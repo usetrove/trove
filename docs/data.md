@@ -306,6 +306,8 @@ One row per tool call in a `history_requests` row: the tool's name and sizes, ne
 | `input_bytes` | Size of the call's input as logged; the input is not stored |
 | `result_bytes` | Size of the result; empty when no result was seen |
 | `error` | 1 when the result was an error |
+| `edit_key` | Hash of the path an edit call named, salted with the session key, so a file edited twice in one session can be told apart from other files without storing the path; empty when the call named none. Read back to split sessions into tasks and count redos |
+| `git_commit` | 1 when the call's command line runs `git commit`, 0 when it does not; empty when no command text was seen. The command is not stored |
 
 **Retention:** deleted after `retention_days`.
 
