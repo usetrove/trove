@@ -160,8 +160,9 @@ off -> shadow -> candidate -> on -> (rolled_back -> shadow)
 - Gateway optimizers, and anything that changes the cached prefix, change state only when a new session starts.
 - A hook that changes only the current tool call or its output, or adds context after the cached prefix for the
   current prompt, may switch on or off at any time, and rule 6 lets a policy promote one mid-session once it is
-  measured per call against a randomized holdout. Today Autopilot still pins every hook's state at `SessionStart`;
-  per-call measurement is not built yet.
+  measured per call against a randomized holdout. Per-call measurement is not built yet, so Autopilot still pins
+  every hook's state at `SessionStart`. Only the user's own `"on"` for the six hooks in
+  [hooks.md](hooks.md) switches a running session (`switched_on` records where).
 - Anything may switch off at any time (the kill switch, a guardrail rollback).
 - Within a session, transforms are pure functions of the request. The same history gives byte-identical output.
 - An optimizer that touches the cached prefix needs a stricter promotion rule than one that does not.

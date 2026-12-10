@@ -137,6 +137,7 @@ func (h *handler) reset(in Input, key string) ([]byte, error) {
 				st.do(op{T: "pin", N: n, V: h.snap.lowered(n, stateOn)})
 				_ = h.emit(key, n, KindArmOn, 0, 0)
 			} else {
+				st.do(op{T: "pin", N: armOffPinPrefix + n, V: stateOff}) // keeps it out of a mid-session switch
 				_ = h.emit(key, n, KindArmOff, 0, 0)
 			}
 		}

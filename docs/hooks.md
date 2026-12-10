@@ -253,6 +253,16 @@ The last probe result on this repo's development machine is `docs/hook-capabilit
   snapshot the hooks read. The kill switch (`trove optimize off`, `TROVE_OPTIMIZE=off`) and a guardrail
   rollback lower the state immediately. A session that started before the hooks were installed stays off.
 
+  One exception (PRINCIPLES.md rules 5 and 6): `hook_repeat_read`, `hook_read_limit`, `hook_quiet_commands`,
+  `hook_output_preview`, `hook_output_dedup` and `hook_read_outline` change only the current tool call or its
+  output. When you set one of them from `"shadow"` to `"on"` yourself, a running session that started with it in
+  shadow turns it on at its next call, once the snapshot is refreshed. Shadow mode keeps the same record of reads
+  and outputs as on mode, so a file or output first seen in shadow is recognised afterwards. The session records
+  the prompt number where it came on (a `switched_on` event), so its results can be split there. An `"on"` that
+  Autopilot set still waits for the next session: rule 6 requires a per-call holdout for that, which is not built
+  yet. A session in the off arm of a trial stays pinned off. The output trimmer and the noise normalizer also run
+  in the gateway, so they stay pinned.
+
 ## Cold-resume guard
 
 Coming back to a large session after its prompt cache expired makes the next request write the whole context to

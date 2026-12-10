@@ -1,0 +1,69 @@
+package hooks
+
+import (
+	"strconv"
+
+	"github.com/usetrove/trove/internal/config"
+)
+
+// MidSessionHooks are the hook optimizers that change only the current tool call or its output, so PRINCIPLES.md
+// rule 5 lets them switch at any time. One the user set to "on" in config.toml comes on in a running session that
+// pinned it at shadow, from its next call. Rule 6 lets a policy do the same only once the promotion is measured
+// per call against a holdout, which is not built yet, so a state Autopilot set still waits for the next session.
+//
+// The output trimmer and the noise normalizer also change only tool output in the hooks, but they run in the
+// gateway too, where the session pin holds; they stay pinned in both until that is split.
+var MidSessionHooks = []string{
+	config.OptimizerHookRepeatRead, config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands,
+	config.OptimizerHookOutputPreview, config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline,
+}
+
+var midSession = setOf(MidSessionHooks...)
+
+// switchedPinPrefix marks the journal pin that records when an optimizer came on mid-session: "m:<name>" holds the
+// prompt number of the call it first acted on.
+const switchedPinPrefix = "m:"
+
+// armOffPinPrefix marks a session in the off arm of a trial of that optimizer ("a:<name>"). Such a session is the
+// trial's comparison, so the user's "on" does not switch it mid-session; it waits for the next session like the rest.
+const armOffPinPrefix = "a:"
+
+// raised is the state a session that pinned cur acts in once the user's own setting is read again: a mid-session
+// hook pinned at shadow is on when the user set it on. Nothing else changes, and nothing is ever lowered here.
+func (s Snapshot) raised(name, cur string) string {
+	if cur != stateShadow || !midSession[name] {
+		return cur
+	}
+	for _, n := range s.UserOn {
+		if n == name {
+			return stateOn
+		}
+	}
+	return cur
+}
+
+// userOn lists the mid-session hooks the user set to "on" in config.toml themselves; a state that came from
+// Autopilot is not one.
+func userOn(cfg config.Config) []string {
+	var out []string
+	for _, n := range MidSessionHooks {
+		if cfg.Optimizers[n] == stateOn {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// noteSwitchedOn records, once per optimizer and session, that it came on mid-session: a journal pin with the
+// prompt number, and a switched_on event carrying the same number, so the evaluator can split the session there.
+func (h *handler) noteSwitchedOn(key string, st *sessionState, name string) {
+	pin := switchedPinPrefix + name
+	if st.Pins[pin] != "" {
+		return
+	}
+	st.do(op{T: "pin", N: pin, V: strconv.Itoa(st.PromptN)})
+	if err := st.save(h.dir, key); err != nil {
+		logf(h.dir, "switch", "journal: %v", err)
+	}
+	_ = h.emit(key, name, KindSwitchedOn, int64(st.PromptN), 0)
+}

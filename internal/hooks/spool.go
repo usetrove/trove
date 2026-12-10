@@ -45,6 +45,9 @@ const (
 	// KindTestRun is not a decision either: it is the exit code of an allowlisted test command (the test-pass
 	// signal). Hook holds the command's hash and Exit its exit code. It goes to test_runs, not hook_events.
 	KindTestRun = "test_run"
+	// KindSwitchedOn: a mid-session hook came on in a running session because the user set it on (MidSessionHooks).
+	// Bytes holds the session's prompt number at that call, so the evaluator can split the session there.
+	KindSwitchedOn = "switched_on"
 )
 
 // event is one line of the spool. Counts, sizes and a hashed session key only.
