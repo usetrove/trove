@@ -9,9 +9,11 @@ import (
 
 // MidSessionHooks are the hook optimizers that change only the current tool call or its output, so PRINCIPLES.md
 // rule 5 lets them switch at any time. One the user set to "on" in config.toml comes on in a running session that
-// pinned it at shadow, from its next call. Rule 6 lets a policy do the same only once the promotion is measured
-// per call against a holdout (holdout.go); Autopilot does not promote on it yet, so a state it set still waits for
-// the next session.
+// pinned it at shadow, from its next call. Rule 6 lets a policy do the same once the promotion is measured per call
+// against a randomized holdout, so one Autopilot set to "on" does too, but only while the per-call holdout is on
+// (Snapshot.CallHoldout > 0, holdout.go) and the hook is not on an Autopilot trial, whose comparison is between
+// whole sessions. The per-call and per-label guardrails (measure.EvaluatePerCallGuard) switch it back off when it
+// costs more or does worse than its held-out calls.
 //
 // The output trimmer and the noise normalizer also change only tool output in the hooks, but they run in the
 // gateway too, where the session pin holds; they stay pinned in both until that is split.
@@ -30,16 +32,18 @@ const switchedPinPrefix = "m:"
 // trial's comparison, so the user's "on" does not switch it mid-session; it waits for the next session like the rest.
 const armOffPinPrefix = "a:"
 
-// raised is the state a session that pinned cur acts in once the user's own setting is read again: a mid-session
-// hook pinned at shadow is on when the user set it on. Nothing else changes, and nothing is ever lowered here.
+// raised is the state a session that pinned cur acts in once the current setting is read again: a mid-session hook
+// pinned at shadow is on when the user set it on, or when Autopilot did while the per-call holdout measures it and no
+// trial of it is running. Nothing else changes, and nothing is ever lowered here.
 func (s Snapshot) raised(name, cur string) string {
 	if cur != stateShadow || !midSession[name] {
 		return cur
 	}
-	for _, n := range s.UserOn {
-		if n == name {
-			return stateOn
-		}
+	if has(s.UserOn, name) {
+		return stateOn
+	}
+	if s.CallHoldout > 0 && s.States[name] == stateOn && !has(s.Trial, name) {
+		return stateOn
 	}
 	return cur
 }

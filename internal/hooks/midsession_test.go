@@ -43,18 +43,39 @@ func TestUserOnSwitchesAMidSessionHookOnAtTheNextCall(t *testing.T) {
 	}
 }
 
-// An "on" that Autopilot set still waits for the next session (rule 6: a policy promotes mid-session only once the
-// promotion is measured per call against a holdout).
-func TestAnAutopilotOnWaitsForTheNextSession(t *testing.T) {
-	r := dedupRig(t, "shadow", true)
-	full := listing()
-	_, _ = r.post("claude_post_bash.json", full, false)
-	r.snapshot(Snapshot{States: map[string]string{rwDedup: "on"}, TroveRun: true}) // on, but not the user's own
-	if out, _ := r.post("claude_post_bash.json", full, false); out != "" {
-		t.Fatalf("an Autopilot state changed a running session: %q", out)
-	}
-	if k := strings.Join(r.kinds(), ","); strings.Contains(k, "switched_on") || strings.Contains(k, ":rewritten") {
-		t.Fatalf("events = %s", k)
+// An "on" that Autopilot set switches a running session mid-way only while the per-call holdout measures it (rule
+// 6) and no trial of it is running; otherwise it waits for the next session.
+func TestAnAutopilotOnSwitchesMidSessionOnlyWithTheHoldout(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		holdout  int
+		trial    bool
+		switched bool
+	}{
+		{"no holdout: waits", 0, false, false},
+		{"holdout on: switches", 10, false, true},
+		{"on trial: waits", 10, true, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := dedupRig(t, "shadow", true)
+			full := listing()
+			_, _ = r.post("claude_post_bash.json", full, false)
+			snap := Snapshot{States: map[string]string{rwDedup: "on"}, TroveRun: true, CallHoldout: c.holdout} // on, not the user's own
+			if c.trial {
+				snap.Trial = []string{rwDedup}
+			}
+			r.snapshot(snap)
+			out, _ := r.post("claude_post_bash.json", full, false)
+			k := strings.Join(r.kinds(), ",")
+			// At 10% this call may fall in the holdout: then it is switched on but held out.
+			acted := strings.Contains(k, ":rewritten") || strings.Contains(k, ":held_out")
+			if got := strings.Contains(k, "switched_on") && acted; got != c.switched {
+				t.Fatalf("switched = %v, want %v; out %q events %s", got, c.switched, out, k)
+			}
+			if !c.switched && out != "" {
+				t.Fatalf("a running session was changed: %q", out)
+			}
+		})
 	}
 }
 

@@ -259,8 +259,9 @@ The last probe result on this repo's development machine is `docs/hook-capabilit
   shadow turns it on at its next call, once the snapshot is refreshed. Shadow mode keeps the same record of reads
   and outputs as on mode, so a file or output first seen in shadow is recognised afterwards. The session records
   the prompt number where it came on (a `switched_on` event), so its results can be split there. An `"on"` that
-  Autopilot set still waits for the next session: rule 6 lets a policy promote mid-session only with the promotion
-  measured per call against a holdout, and Autopilot does not use the per-call holdout (below) to promote yet. A session in the off arm of a trial stays pinned off. The output trimmer and the noise normalizer also run
+  Autopilot set does the same while the per-call holdout (below) is on, because rule 6 lets a policy promote
+  mid-session when every promoted call is measured against a randomized holdout; with the holdout off, or while
+  Autopilot is running a trial of that hook, it waits for the next session. Your own setting always wins. A session in the off arm of a trial stays pinned off. The output trimmer and the noise normalizer also run
   in the gateway, so they stay pinned.
 
 - **Per-call triggers.** `[triggers.<optimizer>]` narrows an optimizer that is on to the calls that match. It is
