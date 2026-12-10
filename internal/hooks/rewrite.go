@@ -236,3 +236,43 @@ func interrupted(raw json.RawMessage) bool {
 }
 
 func joinNotes(notes []string) string { return strings.Join(notes, " ") }
+
+// fileListKey names the one text of a file-list response (fileListText).
+const fileListKey = "filenames"
+
+// fileListText joins the paths of a Grep or Glob file list (tool_response.filenames, the shape recorded from Claude
+// Code 2.1.318 in testdata/recorded) into lines. ok is false for any other shape, an empty list, or a path that
+// holds a line break and so could not be split back.
+func fileListText(raw json.RawMessage) (string, bool) {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil || m[fileListKey] == nil {
+		return "", false
+	}
+	var list []string
+	if json.Unmarshal(m[fileListKey], &list) != nil || len(list) == 0 {
+		return "", false
+	}
+	for _, p := range list {
+		if p == "" || strings.ContainsAny(p, "\r\n") {
+			return "", false
+		}
+	}
+	return strings.Join(list, "\n"), true
+}
+
+// withFileList returns a file-list response with filenames replaced by text's lines, one entry per line, and every
+// other field (numFiles, truncated and the rest) unchanged. The live probe saw a replaced entry of this list reach
+// the model on Claude Code 2.1.319 (docs/hook-capabilities.json).
+func withFileList(raw json.RawMessage, text string) (json.RawMessage, bool) {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil || m[fileListKey] == nil {
+		return raw, false
+	}
+	b, err := json.Marshal(strings.Split(text, "\n"))
+	if err != nil {
+		return raw, false
+	}
+	m[fileListKey] = b
+	out, err := json.Marshal(m)
+	return out, err == nil
+}

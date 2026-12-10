@@ -1,0 +1,8 @@
+[Trove: search results grouped by file, kept 5 of 200 hits in 1 of 1 files (at most 5 per file, 50 in all); full results: trove_fetch_full output_id=7b3b70888d4c399c]
+internal/optimize/request.go (200 hits)
+  1:	if err := json.Unmarshal(raw, &v); err != nil { return nil, err }
+  4:	if err := json.Unmarshal(raw, &v); err != nil { return nil, err }
+  7:	if err := json.Unmarshal(raw, &v); err != nil { return nil, err }
+  10:	if err := json.Unmarshal(raw, &v); err != nil { return nil, err }
+  13:	if err := json.Unmarshal(raw, &v); err != nil { return nil, err }
+  [… 195 more hits in this file]

@@ -180,6 +180,8 @@ var toolOutputFixtures = map[string]struct{ tool, input, text string }{
 		strings.Repeat("github.com/example/project/internal/package_name\n", 200)},
 	config.OptimizerHookCommandFilter: {"Bash", `{"command":"go test -v ./..."}`,
 		strings.Repeat("=== RUN   TestCase\n--- PASS: TestCase (0.00s)\n", 120) + "PASS\nok  \tgithub.com/example/project\t0.120s\n"},
+	config.OptimizerHookSearchGroup: {"Grep", `{"pattern":"hit","output_mode":"content"}`,
+		strings.Repeat("internal/a.go:12:a search hit on a line of ordinary code\n", 40) + strings.Repeat("internal/b.go:7:another hit\n", 20)},
 	config.OptimizerHookReadOutline: {"Read", `{"file_path":"/p/big.go"}`, "package big\n\n" +
 		strings.Repeat("func F() int {\n"+strings.Repeat("\tx := 1 // a line of ordinary code that takes up some room\n", 20)+"\treturn 0\n}\n\n", 40)},
 }

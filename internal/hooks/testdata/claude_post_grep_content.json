@@ -1,0 +1,1 @@
+{"session_id":"{{SESSION}}","prompt_id":"{{PROMPT}}","hook_event_name":"PostToolUse","tool_name":"Grep","tool_input":{"pattern":"Unmarshal","path":"/home/u/proj","output_mode":"content"},"tool_response":{"mode":"content","content":"{{STDOUT}}","numLines":200},"tool_use_id":"toolu_01GREPC"}

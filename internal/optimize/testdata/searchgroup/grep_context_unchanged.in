@@ -1,0 +1,241 @@
+Grep {"pattern":"hit","output_mode":"content","-C":2}
+internal/a0.go-0-	line before
+internal/a0.go:1:	the hit line with some text
+internal/a0.go-2-	line after
+--
+internal/a1.go-10-	line before
+internal/a1.go:11:	the hit line with some text
+internal/a1.go-12-	line after
+--
+internal/a2.go-20-	line before
+internal/a2.go:21:	the hit line with some text
+internal/a2.go-22-	line after
+--
+internal/a3.go-30-	line before
+internal/a3.go:31:	the hit line with some text
+internal/a3.go-32-	line after
+--
+internal/a4.go-40-	line before
+internal/a4.go:41:	the hit line with some text
+internal/a4.go-42-	line after
+--
+internal/a5.go-50-	line before
+internal/a5.go:51:	the hit line with some text
+internal/a5.go-52-	line after
+--
+internal/a0.go-60-	line before
+internal/a0.go:61:	the hit line with some text
+internal/a0.go-62-	line after
+--
+internal/a1.go-70-	line before
+internal/a1.go:71:	the hit line with some text
+internal/a1.go-72-	line after
+--
+internal/a2.go-80-	line before
+internal/a2.go:81:	the hit line with some text
+internal/a2.go-82-	line after
+--
+internal/a3.go-90-	line before
+internal/a3.go:91:	the hit line with some text
+internal/a3.go-92-	line after
+--
+internal/a4.go-100-	line before
+internal/a4.go:101:	the hit line with some text
+internal/a4.go-102-	line after
+--
+internal/a5.go-110-	line before
+internal/a5.go:111:	the hit line with some text
+internal/a5.go-112-	line after
+--
+internal/a0.go-120-	line before
+internal/a0.go:121:	the hit line with some text
+internal/a0.go-122-	line after
+--
+internal/a1.go-130-	line before
+internal/a1.go:131:	the hit line with some text
+internal/a1.go-132-	line after
+--
+internal/a2.go-140-	line before
+internal/a2.go:141:	the hit line with some text
+internal/a2.go-142-	line after
+--
+internal/a3.go-150-	line before
+internal/a3.go:151:	the hit line with some text
+internal/a3.go-152-	line after
+--
+internal/a4.go-160-	line before
+internal/a4.go:161:	the hit line with some text
+internal/a4.go-162-	line after
+--
+internal/a5.go-170-	line before
+internal/a5.go:171:	the hit line with some text
+internal/a5.go-172-	line after
+--
+internal/a0.go-180-	line before
+internal/a0.go:181:	the hit line with some text
+internal/a0.go-182-	line after
+--
+internal/a1.go-190-	line before
+internal/a1.go:191:	the hit line with some text
+internal/a1.go-192-	line after
+--
+internal/a2.go-200-	line before
+internal/a2.go:201:	the hit line with some text
+internal/a2.go-202-	line after
+--
+internal/a3.go-210-	line before
+internal/a3.go:211:	the hit line with some text
+internal/a3.go-212-	line after
+--
+internal/a4.go-220-	line before
+internal/a4.go:221:	the hit line with some text
+internal/a4.go-222-	line after
+--
+internal/a5.go-230-	line before
+internal/a5.go:231:	the hit line with some text
+internal/a5.go-232-	line after
+--
+internal/a0.go-240-	line before
+internal/a0.go:241:	the hit line with some text
+internal/a0.go-242-	line after
+--
+internal/a1.go-250-	line before
+internal/a1.go:251:	the hit line with some text
+internal/a1.go-252-	line after
+--
+internal/a2.go-260-	line before
+internal/a2.go:261:	the hit line with some text
+internal/a2.go-262-	line after
+--
+internal/a3.go-270-	line before
+internal/a3.go:271:	the hit line with some text
+internal/a3.go-272-	line after
+--
+internal/a4.go-280-	line before
+internal/a4.go:281:	the hit line with some text
+internal/a4.go-282-	line after
+--
+internal/a5.go-290-	line before
+internal/a5.go:291:	the hit line with some text
+internal/a5.go-292-	line after
+--
+internal/a0.go-300-	line before
+internal/a0.go:301:	the hit line with some text
+internal/a0.go-302-	line after
+--
+internal/a1.go-310-	line before
+internal/a1.go:311:	the hit line with some text
+internal/a1.go-312-	line after
+--
+internal/a2.go-320-	line before
+internal/a2.go:321:	the hit line with some text
+internal/a2.go-322-	line after
+--
+internal/a3.go-330-	line before
+internal/a3.go:331:	the hit line with some text
+internal/a3.go-332-	line after
+--
+internal/a4.go-340-	line before
+internal/a4.go:341:	the hit line with some text
+internal/a4.go-342-	line after
+--
+internal/a5.go-350-	line before
+internal/a5.go:351:	the hit line with some text
+internal/a5.go-352-	line after
+--
+internal/a0.go-360-	line before
+internal/a0.go:361:	the hit line with some text
+internal/a0.go-362-	line after
+--
+internal/a1.go-370-	line before
+internal/a1.go:371:	the hit line with some text
+internal/a1.go-372-	line after
+--
+internal/a2.go-380-	line before
+internal/a2.go:381:	the hit line with some text
+internal/a2.go-382-	line after
+--
+internal/a3.go-390-	line before
+internal/a3.go:391:	the hit line with some text
+internal/a3.go-392-	line after
+--
+internal/a4.go-400-	line before
+internal/a4.go:401:	the hit line with some text
+internal/a4.go-402-	line after
+--
+internal/a5.go-410-	line before
+internal/a5.go:411:	the hit line with some text
+internal/a5.go-412-	line after
+--
+internal/a0.go-420-	line before
+internal/a0.go:421:	the hit line with some text
+internal/a0.go-422-	line after
+--
+internal/a1.go-430-	line before
+internal/a1.go:431:	the hit line with some text
+internal/a1.go-432-	line after
+--
+internal/a2.go-440-	line before
+internal/a2.go:441:	the hit line with some text
+internal/a2.go-442-	line after
+--
+internal/a3.go-450-	line before
+internal/a3.go:451:	the hit line with some text
+internal/a3.go-452-	line after
+--
+internal/a4.go-460-	line before
+internal/a4.go:461:	the hit line with some text
+internal/a4.go-462-	line after
+--
+internal/a5.go-470-	line before
+internal/a5.go:471:	the hit line with some text
+internal/a5.go-472-	line after
+--
+internal/a0.go-480-	line before
+internal/a0.go:481:	the hit line with some text
+internal/a0.go-482-	line after
+--
+internal/a1.go-490-	line before
+internal/a1.go:491:	the hit line with some text
+internal/a1.go-492-	line after
+--
+internal/a2.go-500-	line before
+internal/a2.go:501:	the hit line with some text
+internal/a2.go-502-	line after
+--
+internal/a3.go-510-	line before
+internal/a3.go:511:	the hit line with some text
+internal/a3.go-512-	line after
+--
+internal/a4.go-520-	line before
+internal/a4.go:521:	the hit line with some text
+internal/a4.go-522-	line after
+--
+internal/a5.go-530-	line before
+internal/a5.go:531:	the hit line with some text
+internal/a5.go-532-	line after
+--
+internal/a0.go-540-	line before
+internal/a0.go:541:	the hit line with some text
+internal/a0.go-542-	line after
+--
+internal/a1.go-550-	line before
+internal/a1.go:551:	the hit line with some text
+internal/a1.go-552-	line after
+--
+internal/a2.go-560-	line before
+internal/a2.go:561:	the hit line with some text
+internal/a2.go-562-	line after
+--
+internal/a3.go-570-	line before
+internal/a3.go:571:	the hit line with some text
+internal/a3.go-572-	line after
+--
+internal/a4.go-580-	line before
+internal/a4.go:581:	the hit line with some text
+internal/a4.go-582-	line after
+--
+internal/a5.go-590-	line before
+internal/a5.go:591:	the hit line with some text
+internal/a5.go-592-	line after
+--

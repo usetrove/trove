@@ -1,0 +1,56 @@
+[Trove: search results grouped by directory, kept 50 of 120 paths (at most 50 in all); full results: trove_fetch_full output_id=20ce58de7d9acaf9]
+/Users/dev/src/project/internal/gateway/ (15 paths)
+  file_00_test.go
+  file_01_test.go
+  file_02_test.go
+  file_03_test.go
+  file_04_test.go
+  file_05_test.go
+  file_06_test.go
+  file_07_test.go
+  file_08_test.go
+  file_09_test.go
+  file_10_test.go
+  file_11_test.go
+  file_12_test.go
+  file_13_test.go
+  file_14_test.go
+/Users/dev/src/project/internal/hooks/ (15 paths)
+  file_00_test.go
+  file_01_test.go
+  file_02_test.go
+  file_03_test.go
+  file_04_test.go
+  file_05_test.go
+  file_06_test.go
+  file_07_test.go
+  file_08_test.go
+  file_09_test.go
+  file_10_test.go
+  file_11_test.go
+  file_12_test.go
+  file_13_test.go
+  file_14_test.go
+/Users/dev/src/project/internal/optimize/ (15 paths)
+  file_00_test.go
+  file_01_test.go
+  file_02_test.go
+  file_03_test.go
+  file_04_test.go
+  file_05_test.go
+  file_06_test.go
+  file_07_test.go
+  file_08_test.go
+  file_09_test.go
+  file_10_test.go
+  file_11_test.go
+  file_12_test.go
+  file_13_test.go
+  file_14_test.go
+/Users/dev/src/project/internal/measure/ (5 paths)
+  file_00_test.go
+  file_01_test.go
+  file_02_test.go
+  file_03_test.go
+  file_04_test.go
+[… 70 more paths]

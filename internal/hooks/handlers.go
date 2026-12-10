@@ -335,12 +335,21 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 		h.ckCall(in, key, ckOther) // Bash is counted once, by post_tool_test_result, which also sees failures
 	}
 	keys, texts, ok := responseTexts(in.ToolResponse)
+	h.fileList = false
+	if !ok && (in.ToolName == "Grep" || in.ToolName == "Glob") {
+		// A file list (Glob, and Grep's default files_with_matches mode) has no text field. Its paths are joined
+		// into lines for hook_search_group alone (stateFor switches every other optimizer off for it).
+		if list, isList := fileListText(in.ToolResponse); isList {
+			keys, texts, ok, h.fileList = []string{fileListKey}, []string{list}, true, true
+		}
+	}
 	if !ok || interrupted(in.ToolResponse) {
 		return nil, nil
 	}
 	// Session features keep counting Bash, Grep and Glob only, as docs/features.md defines them: the MCP and
-	// PowerShell calls this hook now also sees for hook_output_preview would change what the features mean.
-	if in.ToolName == "Bash" || in.ToolName == "Grep" || in.ToolName == "Glob" {
+	// PowerShell calls this hook now also sees for hook_output_preview would change what the features mean. A file
+	// list was never counted (it has no text), and still is not.
+	if !h.fileList && (in.ToolName == "Bash" || in.ToolName == "Grep" || in.ToolName == "Glob") {
 		h.featResults(in, key, texts)
 	}
 	h.outBytes = 0
@@ -354,8 +363,10 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 	dedup := st.Pins[config.OptimizerHookOutputDedup]
 	preview := st.Pins[config.OptimizerHookOutputPreview]
 	filter := st.Pins[config.OptimizerHookCommandFilter]
+	search := st.Pins[config.OptimizerHookSearchGroup]
 	h.recover = h.snap.TroveRun && ((in.ToolName == "Bash" && ((pinned != "" && pinned != stateOff) || (filter != "" && filter != stateOff))) || (dedup != "" && dedup != stateOff) ||
-		(preview != "" && preview != stateOff && optimize.PreviewTool(in.ToolName)))
+		(preview != "" && preview != stateOff && optimize.PreviewTool(in.ToolName)) ||
+		(search != "" && search != stateOff && (in.ToolName == "Grep" || in.ToolName == "Glob")))
 	res, reps := h.engine().TransformToolOutput(context.Background(), toolCall(in), outputForEngine(texts), h.sess(key, st, in.ToolName))
 	if err := failure(reps); err != nil {
 		return nil, err
@@ -380,7 +391,12 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 	for i, p := range res.Parts {
 		out[i] = p.Text
 	}
-	updated, ok := withResponseTexts(in.ToolResponse, keys, out)
+	var updated json.RawMessage
+	if h.fileList {
+		updated, ok = withFileList(in.ToolResponse, out[0])
+	} else {
+		updated, ok = withResponseTexts(in.ToolResponse, keys, out)
+	}
 	if !ok {
 		return nil, nil
 	}
@@ -400,6 +416,9 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 		}
 		for _, id := range optimize.FilterIDs(t) {
 			sess.Ledger.Put(optimize.FilterKey(id), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
+		}
+		for _, id := range optimize.SearchIDs(t) {
+			sess.Ledger.Put(optimize.SearchKey(id), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
 		}
 	}
 	if err := sess.Ledger.Save(); err != nil {
@@ -451,6 +470,7 @@ func (h *handler) postFetch(in Input, key string) error {
 		{optimize.PreviewKey(a.ID), config.OptimizerHookOutputPreview},
 		{optimize.FilterKey(a.ID), config.OptimizerHookCommandFilter},
 		{optimize.DeltaKey(a.ID), config.OptimizerHookDeltaReread},
+		{optimize.SearchKey(a.ID), config.OptimizerHookSearchGroup},
 	}
 	var charged []string
 	for _, o := range owners {

@@ -221,6 +221,10 @@ type Optimize struct {
 	// ("mcp__github__*"). Trove's own MCP tools always pass through. The hooks see a change once their settings
 	// are refreshed: when a session ends, or at `trove hooks install`.
 	PreviewPassthrough []string `toml:"preview_passthrough"`
+	// SearchMaxPerFile and SearchMaxTotal are how many Grep hits hook_search_group shows per file, and how many
+	// hits or paths in all. The hooks see a change once their settings are refreshed.
+	SearchMaxPerFile int `toml:"search_max_per_file"`
+	SearchMaxTotal   int `toml:"search_max_total"`
 }
 
 // Actions for hook_cold_resume.
@@ -321,6 +325,11 @@ const (
 	// recovery store, never the database. Like the output trimmer it needs the Trove MCP server and the recovery
 	// store before "on" takes effect.
 	OptimizerHookDeltaReread = "hook_delta_reread"
+	// OptimizerHookSearchGroup groups a long Grep or Glob result: hits by file (optimize.search_max_per_file per
+	// file), paths by directory, at most optimize.search_max_total in all, with counts of the rest; the whole result
+	// stays fetchable. Like the output trimmer it needs the Trove MCP server and the recovery store before "on"
+	// takes effect.
+	OptimizerHookSearchGroup = "hook_search_group"
 	// OptimizerHookColdResume warns, or asks once, before a prompt that would write a large session's whole
 	// context to the cache again because the cache expired (UserPromptSubmit, docs/hooks.md). It changes no
 	// request; optimize.cold_resume_action says which.
@@ -395,7 +404,8 @@ func Default() Config {
 		Upstreams:  Upstreams{Anthropic: "https://api.anthropic.com", OpenAI: "https://api.openai.com"},
 		Optimizers: map[string]string{},
 		Optimize: Optimize{CustomAgents: []string{}, BudgetMS: 25, Verbosity: VerbosityConcise,
-			ColdResumeAction: ColdResumeWarn, ColdResumeMinTokens: 150000, ColdResumeMinWeekPct: 3, PreviewPassthrough: []string{}},
+			ColdResumeAction: ColdResumeWarn, ColdResumeMinTokens: 150000, ColdResumeMinWeekPct: 3, PreviewPassthrough: []string{},
+			SearchMaxPerFile: 5, SearchMaxTotal: 50},
 		Budget: Budget{Period: "monthly", CapUSD: 0, WarnAtPercent: 80},
 		Measure: Measure{
 			BaselineDays: 7, BaselineSessions: 20, MinSessions: 20,
@@ -452,9 +462,9 @@ openai = "https://api.openai.com"
 # Each optimizer is "off", "shadow" (estimate only, change nothing) or "on".
 # Optimizers not listed here are off. Changes take effect at the next session, with one
 # exception: hook_repeat_read, hook_read_limit, hook_quiet_commands, hook_output_preview,
-# hook_output_dedup, hook_read_outline, hook_command_filter and hook_delta_reread change only the
-# current tool call or its output, so one you set from "shadow" to "on" here comes on in running
-# sessions too, at their next call. hook_command_filter's rules are in ~/.trove/command-filters.toml if you add one.
+# hook_output_dedup, hook_read_outline, hook_command_filter, hook_delta_reread and hook_search_group
+# change only the current tool call or its output, so one you set from "shadow" to "on" here comes on
+# in running sessions too, at their next call. hook_command_filter's rules are in ~/.trove/command-filters.toml if you add one.
 # example = "shadow"
 
 # [triggers.<optimizer>] narrows a hook optimizer that is on to the calls that match, checked on
@@ -492,6 +502,10 @@ cold_resume_min_week_pct = 3.0
 # shortens them. A tool name ("Bash") or a prefix ending in * ("mcp__github__*").
 # Trove's own tools always pass through. Changes apply once a session ends.
 preview_passthrough = []
+# hook_search_group shows at most this many Grep hits per file (1 to 100), and this
+# many hits or paths in all (10 to 1000). Changes apply once a session ends.
+search_max_per_file = 5
+search_max_total = 50
 
 [budget]
 # Budget period: "daily", "weekly" or "monthly".
@@ -705,6 +719,12 @@ func (c Config) Validate() error {
 		if !validPassthrough(t) {
 			add("optimize.preview_passthrough contains %q; use a tool name such as \"Bash\" or \"mcp__github__get_file\", or a prefix ending in * such as \"mcp__github__*\".", t)
 		}
+	}
+	if v := c.Optimize.SearchMaxPerFile; v < 1 || v > 100 {
+		add("optimize.search_max_per_file is %d; use a number of hits from 1 to 100 (default 5).", v)
+	}
+	if v := c.Optimize.SearchMaxTotal; v < 10 || v > 1000 {
+		add("optimize.search_max_total is %d; use a number of hits or paths from 10 to 1000 (default 50).", v)
 	}
 	if v := c.Optimize.RouteTo; len(v) > 100 || strings.ContainsAny(v, " \t\r\n\"") {
 		add("optimize.route_to is not a model name; use a model ID such as the one your agent sends, or \"\" to leave model_router idle.")

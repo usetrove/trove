@@ -130,7 +130,7 @@ func rewriteKind(name string) string {
 	case config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands:
 		return RewriteInput
 	case config.OptimizerNoiseNormalizer, config.OptimizerOutputTrimmer, config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline,
-		config.OptimizerHookOutputPreview, config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread:
+		config.OptimizerHookOutputPreview, config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup:
 		return RewriteOutput
 	}
 	return ""
@@ -150,8 +150,8 @@ func (h *handler) stateFor(key string, sst *sessionState, name, tool string) str
 	if st == stateOn && pinned == stateShadow && sst.Pins[armOffPinPrefix+name] != "" {
 		st = stateShadow // the off arm of a trial stays as it started
 	}
-	if !inScope(name, tool) {
-		return stateOff
+	if !inScope(name, tool) || (h.fileList && name != config.OptimizerHookSearchGroup) {
+		return stateOff // a file list is hook_search_group's alone: no other optimizer was made for its shape
 	}
 	if t, ok := h.snap.Triggers[name]; ok && !triggerMatches(t, tool, h.outBytes, promptLabelOf(sst)) {
 		return stateOff
@@ -162,7 +162,7 @@ func (h *handler) stateFor(key string, sst *sessionState, name, tool string) str
 	if h.label != "" && has(h.snap.OffLabels[name], h.label) {
 		return stateShadow // rolled back for this prompt label only (measure.EvaluatePerCallGuard)
 	}
-	if kind := rewriteKind(name); kind != "" && (!expressible(h.agent, tool, kind) || !h.capabilities().Supports(h.agent, capabilityToolFor(tool, kind), kind)) {
+	if kind := rewriteKind(name); kind != "" && (!expressible(h.agent, tool, kind) || !h.capabilities().Supports(h.agent, h.capabilityToolFor(tool, kind), kind)) {
 		return stateShadow
 	}
 	if pinned == stateShadow {
@@ -186,11 +186,12 @@ func CapabilityTool(tool string) string {
 	return tool
 }
 
-// capabilityToolFor is the entry a rewrite of one kind is gated on. A Grep output rewrite only ever changes a
-// text result (output_mode "content"; a file list is left alone), so it needs the probe to have seen a replaced
-// text reach the model, not a replaced file list.
-func capabilityToolFor(tool, kind string) string {
-	if tool == "Grep" && kind == RewriteOutput {
+// capabilityToolFor is the entry a rewrite of one kind is gated on. A Grep output rewrite of a text result
+// (output_mode "content") needs the probe to have seen a replaced text reach the model, not a replaced file list.
+// A file list (hook_search_group on Grep's default mode) is gated on the plain "Grep" entry, whose probe replaced
+// exactly that: an entry of tool_response.filenames.
+func (h *handler) capabilityToolFor(tool, kind string) string {
+	if tool == "Grep" && kind == RewriteOutput && !h.fileList {
 		return hookcaps.ToolGrepContent
 	}
 	return CapabilityTool(tool)
@@ -208,8 +209,9 @@ func (h *handler) sess(key string, st *sessionState, tool string) optimize.Sessi
 		State:         func(name string) string { return h.stateFor(key, st, name, tool) },
 		Tuning:        pinnedTuning(st.Pins),
 		BytesPerToken: h.bpt, BytesPerTokenN: h.bptN,
-		Passthrough:    h.snap.PreviewPassthrough,
-		CommandFilters: h.filters(tool),
+		Passthrough:      h.snap.PreviewPassthrough,
+		CommandFilters:   h.filters(tool),
+		SearchMaxPerFile: h.snap.SearchMaxPerFile, SearchMaxTotal: h.snap.SearchMaxTotal,
 	}
 	if tool == "Read" && st.Pins[config.OptimizerHookDeltaReread] != "" && st.Pins[config.OptimizerHookDeltaReread] != stateOff {
 		s.Keep, s.Recall = h.keepRecall()

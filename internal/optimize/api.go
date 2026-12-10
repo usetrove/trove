@@ -160,7 +160,7 @@ type ToolOutputOptimizer interface {
 // ToolPipeline returns the tool-level optimizers in run order. The request-level
 // Pipeline is separate because its order is a byte-level cache contract.
 func ToolPipeline() []Base {
-	return []Base{OutputDedup{}, NoiseNormalizer{}, CommandFilter{}, newOutputTrimmer(), OutputPreview{}, RepeatRead{}, ReadLimit{}, QuietCommands{}, LargeOutputAdvice{}, ReadOutline{}, DeltaReread{}, WriteToEdit{}, EditBatch{}}
+	return []Base{OutputDedup{}, NoiseNormalizer{}, CommandFilter{}, SearchGroup{}, newOutputTrimmer(), OutputPreview{}, RepeatRead{}, ReadLimit{}, QuietCommands{}, LargeOutputAdvice{}, ReadOutline{}, DeltaReread{}, WriteToEdit{}, EditBatch{}}
 }
 
 // TransformToolInput runs the tool-input optimizers on one call. It never

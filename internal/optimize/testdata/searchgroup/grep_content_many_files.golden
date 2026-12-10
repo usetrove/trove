@@ -1,0 +1,72 @@
+[Trove: search results grouped by file, kept 50 of 197 hits in 11 of 24 files (at most 5 per file, 50 in all); full results: trove_fetch_full output_id=b1ce814f8c872985]
+internal/gateway/server.go (12 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  27:	ctx, cancel := context.WithTimeout(ctx, budget) // step 1
+  44:	ctx, cancel := context.WithTimeout(ctx, budget) // step 2
+  61:	ctx, cancel := context.WithTimeout(ctx, budget) // step 3
+  78:	ctx, cancel := context.WithTimeout(ctx, budget) // step 4
+  [… 7 more hits in this file]
+internal/gateway/handler.go (13 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  27:	ctx, cancel := context.WithTimeout(ctx, budget) // step 1
+  44:	ctx, cancel := context.WithTimeout(ctx, budget) // step 2
+  61:	ctx, cancel := context.WithTimeout(ctx, budget) // step 3
+  78:	ctx, cancel := context.WithTimeout(ctx, budget) // step 4
+  [… 8 more hits in this file]
+internal/gateway/util.go (10 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  27:	ctx, cancel := context.WithTimeout(ctx, budget) // step 1
+  44:	ctx, cancel := context.WithTimeout(ctx, budget) // step 2
+  61:	ctx, cancel := context.WithTimeout(ctx, budget) // step 3
+  78:	ctx, cancel := context.WithTimeout(ctx, budget) // step 4
+  [… 5 more hits in this file]
+internal/hooks/server.go (8 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  27:	ctx, cancel := context.WithTimeout(ctx, budget) // step 1
+  44:	ctx, cancel := context.WithTimeout(ctx, budget) // step 2
+  61:	ctx, cancel := context.WithTimeout(ctx, budget) // step 3
+  78:	ctx, cancel := context.WithTimeout(ctx, budget) // step 4
+  [… 3 more hits in this file]
+internal/hooks/handler.go (9 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  27:	ctx, cancel := context.WithTimeout(ctx, budget) // step 1
+  44:	ctx, cancel := context.WithTimeout(ctx, budget) // step 2
+  61:	ctx, cancel := context.WithTimeout(ctx, budget) // step 3
+  78:	ctx, cancel := context.WithTimeout(ctx, budget) // step 4
+  [… 4 more hits in this file]
+internal/hooks/util.go (6 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  27:	ctx, cancel := context.WithTimeout(ctx, budget) // step 1
+  44:	ctx, cancel := context.WithTimeout(ctx, budget) // step 2
+  61:	ctx, cancel := context.WithTimeout(ctx, budget) // step 3
+  78:	ctx, cancel := context.WithTimeout(ctx, budget) // step 4
+  [… 1 more hit in this file]
+internal/optimize/server.go (4 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  27:	ctx, cancel := context.WithTimeout(ctx, budget) // step 1
+  44:	ctx, cancel := context.WithTimeout(ctx, budget) // step 2
+  61:	ctx, cancel := context.WithTimeout(ctx, budget) // step 3
+internal/optimize/handler.go (5 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  27:	ctx, cancel := context.WithTimeout(ctx, budget) // step 1
+  44:	ctx, cancel := context.WithTimeout(ctx, budget) // step 2
+  61:	ctx, cancel := context.WithTimeout(ctx, budget) // step 3
+  78:	ctx, cancel := context.WithTimeout(ctx, budget) // step 4
+internal/optimize/util.go (13 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  27:	ctx, cancel := context.WithTimeout(ctx, budget) // step 1
+  44:	ctx, cancel := context.WithTimeout(ctx, budget) // step 2
+  61:	ctx, cancel := context.WithTimeout(ctx, budget) // step 3
+  78:	ctx, cancel := context.WithTimeout(ctx, budget) // step 4
+  [… 8 more hits in this file]
+internal/measure/server.go (11 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  27:	ctx, cancel := context.WithTimeout(ctx, budget) // step 1
+  44:	ctx, cancel := context.WithTimeout(ctx, budget) // step 2
+  61:	ctx, cancel := context.WithTimeout(ctx, budget) // step 3
+  78:	ctx, cancel := context.WithTimeout(ctx, budget) // step 4
+  [… 6 more hits in this file]
+internal/measure/handler.go (12 hits)
+  10:	ctx, cancel := context.WithTimeout(ctx, budget) // step 0
+  [… 11 more hits in this file]
+[… 94 more hits in 13 more files]

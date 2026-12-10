@@ -219,6 +219,9 @@ type handler struct {
 	// engine keeps reads apart per context, because a subagent does not see the main conversation's reads, nor
 	// the main conversation a subagent's.
 	context string
+	// fileList marks a Grep or Glob call whose result is a file list (tool_response.filenames): only
+	// hook_search_group acts on it, and its rewrite is gated on the tool's own probe entry, not GrepContent.
+	fileList bool
 	// outBytes is the size of the tool output this call is about, or -1 before the tool has run; a trigger's
 	// min_output_bytes is checked against it.
 	outBytes int64
