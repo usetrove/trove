@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/usetrove/trove/internal/config"
 )
@@ -66,4 +67,37 @@ func (h *handler) noteSwitchedOn(key string, st *sessionState, name string) {
 		logf(h.dir, "switch", "journal: %v", err)
 	}
 	_ = h.emit(key, name, KindSwitchedOn, int64(st.PromptN), 0)
+}
+
+// triggerMatches reports whether a call meets the optimizer's trigger. outBytes is the call's output size, or -1
+// before the tool has run; label is the session's latest prompt label ("" when none was recorded).
+func triggerMatches(t config.Trigger, tool string, outBytes int64, label string) bool {
+	if len(t.Tools) > 0 {
+		ok := false
+		for _, x := range t.Tools {
+			ok = ok || x == tool || x == "mcp" && strings.HasPrefix(tool, "mcp__")
+		}
+		if !ok {
+			return false
+		}
+	}
+	if t.MinOutputBytes > 0 && outBytes >= 0 && outBytes < t.MinOutputBytes {
+		return false
+	}
+	if len(t.Labels) > 0 {
+		ok := false
+		for _, l := range t.Labels {
+			ok = ok || l == label
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// promptLabelOf is the label of the session's latest prompt, without its length bucket, or "".
+func promptLabelOf(st *sessionState) string {
+	l, _, _ := strings.Cut(st.LastLabel, " ")
+	return l
 }

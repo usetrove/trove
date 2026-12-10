@@ -100,6 +100,8 @@ type Snapshot struct {
 	// UserOn lists the MidSessionHooks the user set to "on" in config.toml. A running session that pinned one
 	// at shadow acts in "on" from its next call.
 	UserOn []string `json:"user_on,omitempty"`
+	// Triggers are the per-call rules ([triggers] in config.toml), checked on every tool call.
+	Triggers map[string]config.Trigger `json:"triggers,omitempty"`
 }
 
 // ColdResumeSettings are optimize.cold_resume_action, cold_resume_min_tokens and cold_resume_min_week_pct.
@@ -144,7 +146,7 @@ func BuildSnapshot(cfg config.Config, rolledBack map[string]string, troveRun boo
 		RecoveryMaxMB: cfg.Recovery.MaxMB, RecoveryTTLDays: cfg.Recovery.TTLDays, Checkpoints: cfg.Recovery.SessionCheckpoints, Trial: hookTrials(cfg),
 		ColdResume: ColdResumeSettings{Action: cfg.ColdResumeAction(), MinTokens: cfg.Optimize.ColdResumeMinTokens,
 			MinWeekPct: cfg.Optimize.ColdResumeMinWeekPct},
-		PreviewPassthrough: cfg.Optimize.PreviewPassthrough, UserOn: userOn(cfg)}
+		PreviewPassthrough: cfg.Optimize.PreviewPassthrough, UserOn: userOn(cfg), Triggers: cfg.Triggers}
 	for _, n := range OptimizerNames {
 		s.States[n] = cfg.OptimizerState(n)
 		if _, ok := rolledBack[n]; ok {

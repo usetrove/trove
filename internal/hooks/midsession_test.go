@@ -100,12 +100,82 @@ func TestBuildSnapshotListsOnlyTheUsersOwnMidSessionOns(t *testing.T) {
 		config.OptimizerHookRoutineSteer: "on",
 	}
 	cfg = cfg.WithAutopilotStates(map[string]string{config.OptimizerHookReadLimit: "on"})
+	cfg.Triggers = map[string]config.Trigger{rwDedup: {Tools: []string{"Bash"}}}
 	s := BuildSnapshot(cfg, nil, true, time.Unix(0, 0))
 	if !reflect.DeepEqual(s.UserOn, []string{rwDedup}) {
 		t.Errorf("UserOn = %v", s.UserOn)
 	}
 	if s.States[config.OptimizerHookReadLimit] != "on" {
 		t.Errorf("Autopilot's state should still reach States: %v", s.States)
+	}
+	if !reflect.DeepEqual(s.Triggers, cfg.Triggers) {
+		t.Errorf("Triggers = %v", s.Triggers)
+	}
+}
+
+func TestTriggerMatches(t *testing.T) {
+	cases := []struct {
+		name     string
+		t        config.Trigger
+		tool     string
+		outBytes int64
+		label    string
+		want     bool
+	}{
+		{"empty trigger", config.Trigger{}, "Bash", 10, "", true},
+		{"tool listed", config.Trigger{Tools: []string{"Bash", "Grep"}}, "Grep", -1, "", true},
+		{"tool not listed", config.Trigger{Tools: []string{"Bash"}}, "Read", -1, "", false},
+		{"mcp covers every MCP tool", config.Trigger{Tools: []string{"mcp"}}, "mcp__browser__snapshot", -1, "", true},
+		{"mcp is not a prefix match for others", config.Trigger{Tools: []string{"mcp"}}, "Bash", -1, "", false},
+		{"output large enough", config.Trigger{MinOutputBytes: 100}, "Bash", 100, "", true},
+		{"output too small", config.Trigger{MinOutputBytes: 100}, "Bash", 99, "", false},
+		{"size unknown before the tool runs", config.Trigger{MinOutputBytes: 100}, "Bash", -1, "", true},
+		{"label listed", config.Trigger{Labels: []string{"fix", "explore"}}, "Bash", -1, "explore", true},
+		{"label not listed", config.Trigger{Labels: []string{"fix"}}, "Bash", -1, "question", false},
+		{"no label recorded", config.Trigger{Labels: []string{"fix"}}, "Bash", -1, "", false},
+		{"all conditions", config.Trigger{Tools: []string{"Bash"}, MinOutputBytes: 10, Labels: []string{"fix"}}, "Bash", 50, "fix", true},
+		{"one condition fails", config.Trigger{Tools: []string{"Bash"}, MinOutputBytes: 10, Labels: []string{"fix"}}, "Bash", 5, "fix", false},
+	}
+	for _, c := range cases {
+		if got := triggerMatches(c.t, c.tool, c.outBytes, c.label); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// A trigger is checked on every call, from the snapshot: a call it does not match leaves the optimizer off for that
+// call, and one it matches is handled as before. The label is the latest prompt's, from the journal.
+func TestATriggerNarrowsWhichCallsAnOptimizerActsOn(t *testing.T) {
+	full := listing()
+	for _, c := range []struct {
+		name    string
+		trigger config.Trigger
+		prompt  string
+		want    bool // collapsed on the repeat
+	}{
+		{"tool not listed", config.Trigger{Tools: []string{"Grep"}}, "", false},
+		{"tool listed", config.Trigger{Tools: []string{"Bash"}}, "", true},
+		{"output under the minimum", config.Trigger{MinOutputBytes: int64(len(full)) + 1}, "", false},
+		{"label matches", config.Trigger{Labels: []string{"explore"}}, "find where the cache key is built", true},
+		{"label does not match", config.Trigger{Labels: []string{"explore"}}, "why is this slow?", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := dedupRig(t, "on", true)
+			r.snapshot(Snapshot{States: map[string]string{rwDedup: "on"}, TroveRun: true, Triggers: map[string]config.Trigger{rwDedup: c.trigger}})
+			if c.prompt != "" {
+				if _, code := r.run(EventPromptSubmit, promptInput(t, r, "p1", c.prompt)); code != 0 {
+					t.Fatal("prompt submit failed")
+				}
+			}
+			_, _ = r.post("claude_post_bash.json", full, false)
+			out, _ := r.post("claude_post_bash.json", full, false)
+			if got := out != ""; got != c.want {
+				t.Fatalf("collapsed = %v, want %v; events %v", got, c.want, r.kinds())
+			}
+			if !c.want && len(r.kinds()) != 0 {
+				t.Errorf("an unmatched call is off, so it records nothing: %v", r.kinds())
+			}
+		})
 	}
 }
 

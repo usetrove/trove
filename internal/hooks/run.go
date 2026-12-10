@@ -213,6 +213,9 @@ type handler struct {
 	// engine keeps reads apart per context, because a subagent does not see the main conversation's reads, nor
 	// the main conversation a subagent's.
 	context string
+	// outBytes is the size of the tool output this call is about, or -1 before the tool has run; a trigger's
+	// min_output_bytes is checked against it.
+	outBytes int64
 }
 
 func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
@@ -230,7 +233,7 @@ func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
 		return nil, nil
 	}
 	snap, _ := LoadSnapshot(dir)
-	h := &handler{dir: dir, agent: agent, getenv: e.Getenv, now: e.Now, notify: e.Notify, notifyText: e.NotifyText, snap: snap, budget: callDeadline,
+	h := &handler{outBytes: -1, dir: dir, agent: agent, getenv: e.Getenv, now: e.Now, notify: e.Notify, notifyText: e.NotifyText, snap: snap, budget: callDeadline,
 		context: agentKey(in.AgentID)}
 	if event == EventPostOutput || event == EventPostRead {
 		h.budget = postDeadline

@@ -263,6 +263,19 @@ The last probe result on this repo's development machine is `docs/hook-capabilit
   yet. A session in the off arm of a trial stays pinned off. The output trimmer and the noise normalizer also run
   in the gateway, so they stay pinned.
 
+- **Per-call triggers.** `[triggers.<optimizer>]` narrows an optimizer that is on to the calls that match. It is
+  checked on every call, and a call it does not match is left alone and not counted:
+
+  ```toml
+  [triggers.hook_output_preview]
+  tools = ["Bash"]               # tool names; "mcp" means every MCP tool
+  min_output_bytes = 20000       # only outputs at least this large
+  labels = ["explore", "other"]  # only in prompts with one of these labels
+  ```
+
+  Labels are the prompt labels from the label step: confirm, run_tests, question, fix, refactor, explore, other. A
+  session whose agent sends no prompt text has no label, so a trigger with labels never matches there.
+
 ## Cold-resume guard
 
 Coming back to a large session after its prompt cache expired makes the next request write the whole context to

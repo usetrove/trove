@@ -27,21 +27,22 @@ const (
 
 // Config is the full Trove configuration.
 type Config struct {
-	Gateway       Gateway           `toml:"gateway"`
-	Upstreams     Upstreams         `toml:"upstreams"`
-	Optimizers    map[string]string `toml:"optimizers"`
-	Optimize      Optimize          `toml:"optimize"`
-	Budget        Budget            `toml:"budget"`
-	Measure       Measure           `toml:"measure"`
-	Experiment    Experiment        `toml:"experiment"`
-	Notifications Notifications     `toml:"notifications"`
-	History       History           `toml:"history"`
-	Fixer         Fixer             `toml:"fixer"`
-	Settings      Settings          `toml:"settings"`
-	Tasks         Tasks             `toml:"tasks"`
-	Recovery      Recovery          `toml:"recovery"`
-	Contribute    Contribute        `toml:"contribute"`
-	RetentionDays int               `toml:"retention_days"`
+	Gateway       Gateway            `toml:"gateway"`
+	Upstreams     Upstreams          `toml:"upstreams"`
+	Optimizers    map[string]string  `toml:"optimizers"`
+	Optimize      Optimize           `toml:"optimize"`
+	Triggers      map[string]Trigger `toml:"triggers"`
+	Budget        Budget             `toml:"budget"`
+	Measure       Measure            `toml:"measure"`
+	Experiment    Experiment         `toml:"experiment"`
+	Notifications Notifications      `toml:"notifications"`
+	History       History            `toml:"history"`
+	Fixer         Fixer              `toml:"fixer"`
+	Settings      Settings           `toml:"settings"`
+	Tasks         Tasks              `toml:"tasks"`
+	Recovery      Recovery           `toml:"recovery"`
+	Contribute    Contribute         `toml:"contribute"`
+	RetentionDays int                `toml:"retention_days"`
 
 	// autopilot holds the states Autopilot chose for optimizers the user did not set
 	// themselves (see autopilot.go). It is not part of config.toml.
@@ -428,6 +429,13 @@ openai = "https://api.openai.com"
 # one you set from "shadow" to "on" here comes on in running sessions too, at their next call.
 # example = "shadow"
 
+# [triggers.<optimizer>] narrows a hook optimizer that is on to the calls that match, checked on
+# every call. Leave a condition out and it does not narrow anything. For example:
+# [triggers.hook_output_preview]
+# tools = ["Bash"]               # tool names; "mcp" means every MCP tool
+# min_output_bytes = 20000       # only outputs at least this large
+# labels = ["explore", "other"]  # only in prompts labelled confirm, run_tests, question, fix, refactor, explore or other
+
 [optimize]
 # Agent labels you explicitly mark as custom agents, for optimizers that give a
 # custom agent a better cache layout (cache_breakpoints, volatile_prefix_mover).
@@ -632,6 +640,7 @@ func (c Config) Validate() error {
 			add("optimizers.%s is %q; use \"off\", \"shadow\" or \"on\".", n, c.Optimizers[n])
 		}
 	}
+	c.validateTriggers(add)
 	for _, a := range c.Optimize.CustomAgents {
 		if a != "sdk" && a != "other" {
 			add("optimize.custom_agents contains %q; only \"sdk\" and \"other\" can be marked custom. Claude Code and Codex manage their own prompts and caching.", a)

@@ -95,7 +95,8 @@ func rewriteKind(name string) string {
 // stateFor is the state an optimizer acts in for one tool call: the pinned state,
 // lowered to shadow when the agent version has not been seen to honour that kind
 // of rewrite for this tool (PRINCIPLES.md rule 4: doing less is always safe), and
-// switched off where the optimizer does not belong. All are adapter-level facts; whether and how to optimize is still the
+// switched off where the optimizer does not belong or its trigger does not match
+// the call. All are adapter-level facts; whether and how to optimize is still the
 // engine's call. A mid-session hook that comes on here is recorded once.
 func (h *handler) stateFor(key string, sst *sessionState, name, tool string) string {
 	pinned := sst.Pins[name]
@@ -104,6 +105,9 @@ func (h *handler) stateFor(key string, sst *sessionState, name, tool string) str
 		st = stateShadow // the off arm of a trial stays as it started
 	}
 	if !inScope(name, tool) {
+		return stateOff
+	}
+	if t, ok := h.snap.Triggers[name]; ok && !triggerMatches(t, tool, h.outBytes, promptLabelOf(sst)) {
 		return stateOff
 	}
 	if st != stateOn {

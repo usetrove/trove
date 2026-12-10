@@ -64,8 +64,13 @@ func (h *handler) postRead(in Input, key string) ([]byte, error) {
 	st := h.session(key, in)
 	ol := st.Pins[config.OptimizerHookReadOutline]
 	h.recover = h.snap.TroveRun && ol != "" && ol != stateOff
+	readOut := ToolOutputOf(in)
+	h.outBytes = 0
+	for _, p := range readOut.Parts {
+		h.outBytes += int64(len(p.Text))
+	}
 	sess := h.sess(key, st, in.ToolName)
-	res, reps := h.engine().TransformToolOutput(context.Background(), toolCall(in), ToolOutputOf(in), sess)
+	res, reps := h.engine().TransformToolOutput(context.Background(), toolCall(in), readOut, sess)
 	if err := failure(reps); err != nil {
 		return nil, err
 	}
@@ -329,6 +334,10 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 	// PowerShell calls this hook now also sees for hook_output_preview would change what the features mean.
 	if in.ToolName == "Bash" || in.ToolName == "Grep" || in.ToolName == "Glob" {
 		h.featResults(in, key, texts)
+	}
+	h.outBytes = 0
+	for _, t := range texts {
+		h.outBytes += int64(len(t))
 	}
 	st := h.session(key, in)
 	// The trimmer needs the recovery store, and the store is only useful when the
