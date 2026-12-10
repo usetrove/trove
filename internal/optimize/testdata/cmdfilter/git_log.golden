@@ -1,0 +1,50 @@
+[Trove: command filter git_log kept 48 of 270 lines (left out: commit details beyond the subject); full output: trove_fetch_full output_id=7f867fc81c641625]
+0f88080b10a3 (HEAD -> main, origin/main) pricing: change rounding step 0
+93f448b3a5aa pricing: change rounding step 1
+48db40af7215 pricing: change rounding step 2
+58d5563dab2c pricing: change rounding step 3
+2b0537e65aff pricing: change rounding step 4
+37dc76fb0f17 pricing: change rounding step 5
+3f63af83bd05 pricing: change rounding step 6
+7f1b103cdf15 pricing: change rounding step 7
+8ca8181166d2 pricing: change rounding step 8
+6e36aab0d1bc pricing: change rounding step 9
+6a50df4db4d6 pricing: change rounding step 10
+616499c9e25a pricing: change rounding step 11
+2d1c9af0153e pricing: change rounding step 12
+0316909e3bbb pricing: change rounding step 13
+43435cc52eae pricing: change rounding step 14
+88daf4016b40 pricing: change rounding step 15
+f3fe39c05190 pricing: change rounding step 16
+f341e07a83f7 pricing: change rounding step 17
+0dd27a65bd62 pricing: change rounding step 18
+f3aed0b6c7ac pricing: change rounding step 19
+6472f1a38f2c pricing: change rounding step 20
+7b45145c1a81 pricing: change rounding step 21
+113db17d30cb pricing: change rounding step 22
+1c2442f9298c pricing: change rounding step 23
+000f49c81a35 pricing: change rounding step 24
+f2ee4e4519f9 pricing: change rounding step 25
+dfd43f371200 pricing: change rounding step 26
+a268aa872607 pricing: change rounding step 27
+[Trove: the last lines as printed]
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #127.
+
+commit 5d39d0a89a2ef80f58ee8571f4998d7c4093f6de
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 2 10:28:00 2026 +0000
+
+    pricing: change rounding step 28
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #128.
+
+commit 7cf20724d953ee261d87cec31f7296ab7961fd92
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 3 10:29:00 2026 +0000
+
+    pricing: change rounding step 29
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #129.

@@ -104,6 +104,9 @@ type Session struct {
 	// Passthrough lists the tools whose whole output must reach the model (optimize.preview_passthrough): a tool
 	// name, or a prefix ending in "*". hook_output_preview never acts on them.
 	Passthrough []string
+	// CommandFilters is the rule set hook_command_filter uses: the built-in one with the user's
+	// ~/.trove/command-filters.toml over it (LoadFilters). Nil means the built-in set.
+	CommandFilters *FilterSet
 }
 
 // bytesPerToken is the ratio this session's estimates use.

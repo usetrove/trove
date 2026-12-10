@@ -169,7 +169,7 @@ var OptimizerNames = []string{
 	config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands,
 	config.OptimizerNoiseNormalizer, config.OptimizerOutputTrimmer,
 	config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline, config.OptimizerHookOutputPreview,
-	config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact,
+	config.OptimizerHookCommandFilter, config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact,
 	config.OptimizerHookRoutineSteer, config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch,
 	config.OptimizerHookSessionCheckpoint,
 }

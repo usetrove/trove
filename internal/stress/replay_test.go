@@ -206,7 +206,7 @@ func writeHookFixtureLog(t *testing.T, dir, name string) (path string, fileText 
 	}
 	var huge strings.Builder
 	for l := 0; l < 300; l++ {
-		fmt.Fprintf(&huge, "ok  \texample.com/work/pkg%03d\t0.%02ds %s\x1b[0m\n", l, l%100, canary)
+		fmt.Fprintf(&huge, "--- PASS: TestPkg%03d (0.00s)\nok  \texample.com/work/pkg%03d\t0.%02ds %s\x1b[0m\n", l, l, l%100, canary)
 	}
 	var status strings.Builder
 	for l := 0; l < 20; l++ {
@@ -280,7 +280,7 @@ func TestReplayHooksAndGuards(t *testing.T) {
 	// Every hook and guard has a row, in order, whether or not it acted.
 	wantHooks := []string{config.OptimizerHookRepeatRead, config.OptimizerHookReadLimit, config.OptimizerHookLargeOutput,
 		config.OptimizerHookQuietCommands, config.OptimizerNoiseNormalizer, config.OptimizerOutputTrimmer,
-		config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline, config.OptimizerHookOutputPreview}
+		config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline, config.OptimizerHookCommandFilter, config.OptimizerHookOutputPreview}
 	wantGuards := []string{config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact}
 	if len(sum.Hooks) != len(wantHooks) || len(sum.Guards) != len(wantGuards) {
 		t.Fatalf("rows: %d hooks, %d guards; want %d and %d", len(sum.Hooks), len(sum.Guards), len(wantHooks), len(wantGuards))

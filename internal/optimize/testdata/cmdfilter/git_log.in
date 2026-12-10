@@ -1,0 +1,271 @@
+$ git log -n 30
+commit 0f88080b10a3d6b2aa05e11ab2715945795e8229 (HEAD -> main, origin/main)
+Author: Dev 0 <dev0@example.com>
+Date:   Mon Dec 1 10:00:00 2026 +0000
+
+    pricing: change rounding step 0
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #100.
+
+commit 93f448b3a5aa3c814f426dcbb394fb36bb2d420f
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 2 10:01:00 2026 +0000
+
+    pricing: change rounding step 1
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #101.
+
+commit 48db40af72158370d269a9a5ae658f33fe3b890b
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 3 10:02:00 2026 +0000
+
+    pricing: change rounding step 2
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #102.
+
+commit 58d5563dab2cd31ee315128862c33a4fb774eb52
+Author: Dev 0 <dev0@example.com>
+Date:   Mon Dec 4 10:03:00 2026 +0000
+
+    pricing: change rounding step 3
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #103.
+
+commit 2b0537e65affb2297631a992f0ce583505c6af07
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 5 10:04:00 2026 +0000
+
+    pricing: change rounding step 4
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #104.
+
+commit 37dc76fb0f17a3007e62aa0a1df9fd789c653938
+Merge: 37dc76f b0f17a3
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 6 10:05:00 2026 +0000
+
+    pricing: change rounding step 5
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #105.
+
+commit 3f63af83bd0561e6211c70cf49952399c4aaeac1
+Author: Dev 0 <dev0@example.com>
+Date:   Mon Dec 7 10:06:00 2026 +0000
+
+    pricing: change rounding step 6
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #106.
+
+commit 7f1b103cdf1582b0eab477d26415479c65dc9f50
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 8 10:07:00 2026 +0000
+
+    pricing: change rounding step 7
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #107.
+
+commit 8ca8181166d2287672fdf2022a96fb1a14a0f9e7
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 9 10:08:00 2026 +0000
+
+    pricing: change rounding step 8
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #108.
+
+commit 6e36aab0d1bc52d9230d977ee22571594720771f
+Author: Dev 0 <dev0@example.com>
+Date:   Mon Dec 1 10:09:00 2026 +0000
+
+    pricing: change rounding step 9
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #109.
+
+commit 6a50df4db4d66a3a47469a4d8cdb305fdd2e1609
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 2 10:10:00 2026 +0000
+
+    pricing: change rounding step 10
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #110.
+
+commit 616499c9e25a7605aec6f0245bd86d40fc891b4a
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 3 10:11:00 2026 +0000
+
+    pricing: change rounding step 11
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #111.
+
+commit 2d1c9af0153e7c2a26a2c0bd3b1287fff52ddf5d
+Author: Dev 0 <dev0@example.com>
+Date:   Mon Dec 4 10:12:00 2026 +0000
+
+    pricing: change rounding step 12
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #112.
+
+commit 0316909e3bbbe9eaa8948c893b61867626bb7dbd
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 5 10:13:00 2026 +0000
+
+    pricing: change rounding step 13
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #113.
+
+commit 43435cc52eae05cf96d0cc5fd4c28c2e7c26847f
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 6 10:14:00 2026 +0000
+
+    pricing: change rounding step 14
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #114.
+
+commit 88daf4016b4013ef254b0c4e010c4759482c9cbc
+Author: Dev 0 <dev0@example.com>
+Date:   Mon Dec 7 10:15:00 2026 +0000
+
+    pricing: change rounding step 15
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #115.
+
+commit f3fe39c0519088f590fbbd119c1caaf75e8766ed
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 8 10:16:00 2026 +0000
+
+    pricing: change rounding step 16
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #116.
+
+commit f341e07a83f73f16dbf4a8b2b0c4312d20203626
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 9 10:17:00 2026 +0000
+
+    pricing: change rounding step 17
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #117.
+
+commit 0dd27a65bd628881ad1b72dba7abe1c29e1a8ef4
+Author: Dev 0 <dev0@example.com>
+Date:   Mon Dec 1 10:18:00 2026 +0000
+
+    pricing: change rounding step 18
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #118.
+
+commit f3aed0b6c7ac1491def88334e647cb8f74e69a5d
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 2 10:19:00 2026 +0000
+
+    pricing: change rounding step 19
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #119.
+
+commit 6472f1a38f2c6ec8cc4169a3ae3a2b7fdfe01893
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 3 10:20:00 2026 +0000
+
+    pricing: change rounding step 20
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #120.
+
+commit 7b45145c1a81682c64e50cad66237a0465e7e423
+Author: Dev 0 <dev0@example.com>
+Date:   Mon Dec 4 10:21:00 2026 +0000
+
+    pricing: change rounding step 21
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #121.
+
+commit 113db17d30cbc97d0fef792866836886a260cd0b
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 5 10:22:00 2026 +0000
+
+    pricing: change rounding step 22
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #122.
+
+commit 1c2442f9298cb3a570ccec313571810afc132d0d
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 6 10:23:00 2026 +0000
+
+    pricing: change rounding step 23
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #123.
+
+commit 000f49c81a358ca00d75985d99c94309570dc195
+Author: Dev 0 <dev0@example.com>
+Date:   Mon Dec 7 10:24:00 2026 +0000
+
+    pricing: change rounding step 24
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #124.
+
+commit f2ee4e4519f9919c895fd7b326b94c7f9118bb16
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 8 10:25:00 2026 +0000
+
+    pricing: change rounding step 25
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #125.
+
+commit dfd43f371200339d068739fa9d1de2a05d158a2f
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 9 10:26:00 2026 +0000
+
+    pricing: change rounding step 26
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #126.
+
+commit a268aa872607679d6050914a9d33a01c353c631c
+Author: Dev 0 <dev0@example.com>
+Date:   Mon Dec 1 10:27:00 2026 +0000
+
+    pricing: change rounding step 27
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #127.
+
+commit 5d39d0a89a2ef80f58ee8571f4998d7c4093f6de
+Author: Dev 1 <dev1@example.com>
+Date:   Mon Dec 2 10:28:00 2026 +0000
+
+    pricing: change rounding step 28
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #128.
+
+commit 7cf20724d953ee261d87cec31f7296ab7961fd92
+Author: Dev 2 <dev2@example.com>
+Date:   Mon Dec 3 10:29:00 2026 +0000
+
+    pricing: change rounding step 29
+
+    The old step rounded half-cents down; this rounds them to even.
+    Refs #129.

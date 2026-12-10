@@ -79,6 +79,22 @@ func (h *handler) capabilities() Capabilities {
 	return *h.caps
 }
 
+// filters is the command-filter rule set for a Bash call, loaded once per process: the built-in set with the user's
+// ~/.trove/command-filters.toml over it. A user file with a problem is logged and the built-in set applies.
+func (h *handler) filters(tool string) *optimize.FilterSet {
+	if tool != "Bash" {
+		return nil
+	}
+	if h.cmdFilters == nil {
+		set, err := optimize.LoadFilters(h.dir)
+		if err != nil {
+			logf(h.dir, "command_filter", "%v", err)
+		}
+		h.cmdFilters = set
+	}
+	return h.cmdFilters
+}
+
 // rewriteKind says which kind of rewrite an optimizer does, or "" if it does not
 // rewrite anything the agent could ignore.
 func rewriteKind(name string) string {
@@ -86,7 +102,7 @@ func rewriteKind(name string) string {
 	case config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands:
 		return RewriteInput
 	case config.OptimizerNoiseNormalizer, config.OptimizerOutputTrimmer, config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline,
-		config.OptimizerHookOutputPreview:
+		config.OptimizerHookOutputPreview, config.OptimizerHookCommandFilter:
 		return RewriteOutput
 	}
 	return ""
@@ -164,7 +180,8 @@ func (h *handler) sess(key string, st *sessionState, tool string) optimize.Sessi
 		State:         func(name string) string { return h.stateFor(key, st, name, tool) },
 		Tuning:        pinnedTuning(st.Pins),
 		BytesPerToken: h.bpt, BytesPerTokenN: h.bptN,
-		Passthrough: h.snap.PreviewPassthrough,
+		Passthrough:    h.snap.PreviewPassthrough,
+		CommandFilters: h.filters(tool),
 	}
 }
 

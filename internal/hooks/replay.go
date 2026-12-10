@@ -29,6 +29,7 @@ var ReplayHooks = []string{
 	config.OptimizerOutputTrimmer,
 	config.OptimizerHookOutputDedup,
 	config.OptimizerHookReadOutline,
+	config.OptimizerHookCommandFilter,
 	config.OptimizerHookOutputPreview,
 }
 

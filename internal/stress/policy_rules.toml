@@ -28,7 +28,7 @@ big_read_bytes = 40000
 name = "output_heavy"
 # The source plan gates all tool-output shrinking on heavy output, so the trimmer, the noise normalizer and the
 # large-output hint follow the preview and dedup rule.
-items = ["hook_output_preview", "hook_output_dedup", "output_trimmer", "noise_normalizer", "hook_large_output"]
+items = ["hook_output_preview", "hook_output_dedup", "hook_command_filter", "output_trimmer", "noise_normalizer", "hook_large_output"]
 signal = "large_results_per_20_calls"
 over = "mean"
 at_least = 1

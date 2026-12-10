@@ -311,6 +311,11 @@ const (
 	// (first and last lines, errors, warnings, summary lines); the whole output stays fetchable. Like the output
 	// trimmer it needs the Trove MCP server and the recovery store before "on" takes effect.
 	OptimizerHookOutputPreview = "hook_output_preview"
+	// OptimizerHookCommandFilter leaves out what a rule file names (passing tests, progress bars, download lines)
+	// from a successful Bash command's output, or reshapes it (one line per commit for git log, grouped search hits),
+	// always keeping the first failure and the last 20 lines; the whole output stays fetchable. Like the output
+	// trimmer it needs the Trove MCP server and the recovery store before "on" takes effect.
+	OptimizerHookCommandFilter = "hook_command_filter"
 	// OptimizerHookColdResume warns, or asks once, before a prompt that would write a large session's whole
 	// context to the cache again because the cache expired (UserPromptSubmit, docs/hooks.md). It changes no
 	// request; optimize.cold_resume_action says which.
@@ -442,8 +447,9 @@ openai = "https://api.openai.com"
 # Each optimizer is "off", "shadow" (estimate only, change nothing) or "on".
 # Optimizers not listed here are off. Changes take effect at the next session, with one
 # exception: hook_repeat_read, hook_read_limit, hook_quiet_commands, hook_output_preview,
-# hook_output_dedup and hook_read_outline change only the current tool call or its output, so
-# one you set from "shadow" to "on" here comes on in running sessions too, at their next call.
+# hook_output_dedup, hook_read_outline and hook_command_filter change only the current tool call
+# or its output, so one you set from "shadow" to "on" here comes on in running sessions too, at
+# their next call. hook_command_filter's rules are in ~/.trove/command-filters.toml if you add one.
 # example = "shadow"
 
 # [triggers.<optimizer>] narrows a hook optimizer that is on to the calls that match, checked on

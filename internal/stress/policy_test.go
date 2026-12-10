@@ -25,7 +25,7 @@ func TestPolicyRulesCoverEveryItem(t *testing.T) {
 		t.Fatalf("window or thresholds changed: %+v", tbl)
 	}
 	base := "window = 3\n[thresholds]\nlarge_result_bytes = 6000\nbig_read_bytes = 40000\n"
-	all := `items = ["hook_output_preview", "hook_output_dedup", "output_trimmer", "noise_normalizer", "hook_large_output",
+	all := `items = ["hook_output_preview", "hook_output_dedup", "hook_command_filter", "output_trimmer", "noise_normalizer", "hook_large_output",
 	"hook_read_outline", "hook_read_limit", "hook_repeat_read", "hook_quiet_commands",
 	"hook_cold_resume", "hook_model_switch", "hook_cold_compact"]`
 	for _, tc := range []struct{ name, toml, want string }{
@@ -120,14 +120,14 @@ func TestComparePoliciesByHand(t *testing.T) {
 		offPct               float64
 	}{
 		{PolicyAlwaysOn, 3050, 6720, -3670, -3570, -100, -714, 0, 0},
-		{PolicySwitching, 3000, 2720, 280, 380, -100, 76, 22, 36.67},
-		{PolicyHindsight, 3000, 720, 2280, 2380, -100, 476, 43, 71.67},
+		{PolicySwitching, 3000, 2720, 280, 380, -100, 76, 24, 36.92},
+		{PolicyHindsight, 3000, 720, 2280, 2380, -100, 476, 48, 73.85},
 	}
 	for i, w := range want {
 		p := r.Policies[i]
 		if p.Name != w.name || p.SavedTokens != w.saved || p.OverheadTokens != w.overhead || p.NetTokens != w.net ||
 			p.ClosedTasks.NetTokens != w.closedNet || p.OpenTasks.NetTokens != w.openNet || p.ClosedTasks.NetTokensPerTask != w.closedPerTask ||
-			p.ClosedTasks.Tasks != 5 || p.OpenTasks.Tasks != 1 || p.ItemSessions != 60 || p.ItemSessionsOff != w.off || p.OffPct != w.offPct {
+			p.ClosedTasks.Tasks != 5 || p.OpenTasks.Tasks != 1 || p.ItemSessions != 65 || p.ItemSessionsOff != w.off || p.OffPct != w.offPct {
 			t.Errorf("%s = %+v, want %+v", w.name, p, w)
 		}
 		if p.PlanShare != nil {
@@ -172,9 +172,9 @@ func TestFirstSessionOfARepoIsOn(t *testing.T) {
 	}
 	r := comparePolicies(ss, policyRules, nil, time.Now())
 	sw := r.Policies[1]
-	// Only the third session (a's second) is decided from history: nine hook items off, the guards on.
-	if sw.ItemSessionsOff != 9 || sw.OverheadTokens != 1000 {
-		t.Fatalf("switching: off %d, overhead %d; want 9 and 1000", sw.ItemSessionsOff, sw.OverheadTokens)
+	// Only the third session (a's second) is decided from history: ten hook items off, the guards on.
+	if sw.ItemSessionsOff != 10 || sw.OverheadTokens != 1000 {
+		t.Fatalf("switching: off %d, overhead %d; want 10 and 1000", sw.ItemSessionsOff, sw.OverheadTokens)
 	}
 	if r.SessionsWithoutRepo != 1 || r.Repos != 1 {
 		t.Fatalf("repos %d, without %d", r.Repos, r.SessionsWithoutRepo)

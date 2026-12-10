@@ -346,7 +346,8 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 	pinned := st.Pins[config.OptimizerOutputTrimmer]
 	dedup := st.Pins[config.OptimizerHookOutputDedup]
 	preview := st.Pins[config.OptimizerHookOutputPreview]
-	h.recover = h.snap.TroveRun && ((in.ToolName == "Bash" && pinned != "" && pinned != stateOff) || (dedup != "" && dedup != stateOff) ||
+	filter := st.Pins[config.OptimizerHookCommandFilter]
+	h.recover = h.snap.TroveRun && ((in.ToolName == "Bash" && ((pinned != "" && pinned != stateOff) || (filter != "" && filter != stateOff))) || (dedup != "" && dedup != stateOff) ||
 		(preview != "" && preview != stateOff && optimize.PreviewTool(in.ToolName)))
 	res, reps := h.engine().TransformToolOutput(context.Background(), toolCall(in), outputForEngine(texts), h.sess(key, st, in.ToolName))
 	if err := failure(reps); err != nil {
@@ -389,6 +390,9 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 		}
 		for _, id := range optimize.PreviewIDs(t) {
 			sess.Ledger.Put(optimize.PreviewKey(id), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
+		}
+		for _, id := range optimize.FilterIDs(t) {
+			sess.Ledger.Put(optimize.FilterKey(id), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
 		}
 	}
 	if err := sess.Ledger.Save(); err != nil {
@@ -438,6 +442,7 @@ func (h *handler) postFetch(in Input, key string) error {
 		{optimize.TrimmedKey(a.ID), config.OptimizerOutputTrimmer},
 		{optimize.DedupKey(a.ID), config.OptimizerHookOutputDedup},
 		{optimize.PreviewKey(a.ID), config.OptimizerHookOutputPreview},
+		{optimize.FilterKey(a.ID), config.OptimizerHookCommandFilter},
 	}
 	var charged []string
 	for _, o := range owners {

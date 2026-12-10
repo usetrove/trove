@@ -133,7 +133,7 @@ func TestWrappedShellCompressorConflictsWithTheBuiltInOutputOptimizers(t *testin
 	if hasConflict(r, "W1", "B6") {
 		t.Errorf("RTK must not be refused alongside hook_repeat_read: %v", r.Reasons())
 	}
-	if got, want := OverlappingBuiltins("rtk"), []string{"hook_large_output", "hook_quiet_commands", "noise_normalizer", "output_trimmer"}; !reflect.DeepEqual(got, want) {
+	if got, want := OverlappingBuiltins("rtk"), []string{"hook_command_filter", "hook_large_output", "hook_quiet_commands", "noise_normalizer", "output_trimmer"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("OverlappingBuiltins(rtk) = %v, want %v", got, want)
 	}
 }
@@ -435,7 +435,7 @@ func TestSharedOverheadIsDeclaredAlikeByEverySharer(t *testing.T) {
 		names = append(names, x.Names...)
 	}
 	sort.Strings(names)
-	want := []string{"hook_output_dedup", "hook_output_preview", "hook_read_outline", "output_trimmer"}
+	want := []string{"hook_command_filter", "hook_output_dedup", "hook_output_preview", "hook_read_outline", "output_trimmer"}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Errorf("%s is shared by %v, want %v", SharedMCPToolDefs, names, want)
 	}

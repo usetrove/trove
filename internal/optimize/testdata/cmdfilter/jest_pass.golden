@@ -1,0 +1,35 @@
+[Trove: command filter jest kept 34 of 125 lines (left out: passing tests); full output: trove_fetch_full output_id=0767b19cdf8a8815]
+  Widget0
+
+  Widget1
+
+  Widget2
+
+  Widget3
+
+  Widget4
+
+  Widget5
+
+  Widget6
+
+PASS src/components/Widget7.test.tsx
+  Widget7
+    ✓ renders state 0 correctly (36 ms)
+    ✓ renders state 1 correctly (37 ms)
+    ✓ renders state 2 correctly (21 ms)
+    ✓ renders state 3 correctly (22 ms)
+    ✓ renders state 4 correctly (23 ms)
+    ✓ renders state 5 correctly (39 ms)
+    ✓ renders state 6 correctly (32 ms)
+    ✓ renders state 7 correctly (38 ms)
+    ✓ renders state 8 correctly (30 ms)
+    ✓ renders state 9 correctly (5 ms)
+    ✓ renders state 10 correctly (6 ms)
+    ✓ renders state 11 correctly (18 ms)
+
+Test Suites: 8 passed, 8 total
+Tests:       96 passed, 96 total
+Snapshots:   0 total
+Time:        6.204 s
+Ran all test suites.

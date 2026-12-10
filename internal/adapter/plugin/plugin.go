@@ -108,6 +108,7 @@ var needs = map[string]string{
 	config.OptimizerHookOutputDedup:   CannotRewriteOutput,
 	config.OptimizerHookReadOutline:   CannotRewriteOutput,
 	config.OptimizerHookOutputPreview: CannotRewriteOutput,
+	config.OptimizerHookCommandFilter: CannotRewriteOutput,
 }
 
 func cannot(in Session, what string) bool {

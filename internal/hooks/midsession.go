@@ -20,6 +20,7 @@ import (
 var MidSessionHooks = []string{
 	config.OptimizerHookRepeatRead, config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands,
 	config.OptimizerHookOutputPreview, config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline,
+	config.OptimizerHookCommandFilter,
 }
 
 var midSession = setOf(MidSessionHooks...)

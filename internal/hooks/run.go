@@ -205,6 +205,8 @@ type handler struct {
 	budget  time.Duration
 	recover bool
 	caps    *Capabilities
+	// cmdFilters is hook_command_filter's rule set, loaded on the first Bash call (handler.filters).
+	cmdFilters *optimize.FilterSet
 	// bpt and bptN are the learned bytes-per-token ratio of the session being handled and its sample
 	// size (zero: the default ratio). They are set by sess and recorded with each estimate.
 	bpt  float64

@@ -19,7 +19,7 @@ import (
 // It acts on Bash, PowerShell, Grep text results and MCP tools other than Trove's own, and never on:
 //   - an error result (Claude Code already keeps a head-and-tail excerpt of failures, and errors must stay whole);
 //   - a tool the user listed in optimize.preview_passthrough (Session.Passthrough);
-//   - output the trimmer already shortened (it owns test, build and log output);
+//   - output the trimmer or the command filter already shortened (they own test, build and log output);
 //   - output past the agent's own inline limit, which the agent already saves to a file with its own preview;
 //   - output whose preview would not be at most half its size.
 //
@@ -180,7 +180,7 @@ func (OutputPreview) TransformOutput(ctx context.Context, call ToolCall, out Too
 	var originals []string
 	for i, p := range out.Parts {
 		res.Parts[i] = p
-		if len(p.Text) < previewMinBytes || len(TrimmedIDs(p.Text)) > 0 {
+		if len(p.Text) < previewMinBytes || len(TrimmedIDs(p.Text)) > 0 || len(FilterIDs(p.Text)) > 0 {
 			continue
 		}
 		if ctx.Err() != nil {

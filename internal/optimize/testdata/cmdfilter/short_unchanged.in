@@ -1,0 +1,21 @@
+$ go test -v ./internal/cart
+=== RUN   TestCartCase00
+--- PASS: TestCartCase00 (0.00s)
+=== RUN   TestCartCase01
+--- PASS: TestCartCase01 (0.00s)
+=== RUN   TestCartCase02
+--- PASS: TestCartCase02 (0.00s)
+=== RUN   TestCartCase03
+--- PASS: TestCartCase03 (0.00s)
+=== RUN   TestCartCase04
+--- PASS: TestCartCase04 (0.00s)
+=== RUN   TestCartCase05
+--- PASS: TestCartCase05 (0.00s)
+=== RUN   TestCartCase06
+--- PASS: TestCartCase06 (0.00s)
+=== RUN   TestCartCase07
+--- PASS: TestCartCase07 (0.00s)
+=== RUN   TestCartCase08
+--- PASS: TestCartCase08 (0.00s)
+=== RUN   TestCartCase09
+--- PASS: TestCartCase09 (0.00s)

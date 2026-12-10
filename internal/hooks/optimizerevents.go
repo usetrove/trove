@@ -15,6 +15,7 @@ var optimizerHandlers = map[string][]string{
 	config.OptimizerOutputTrimmer:     {EventPostOutput},
 	config.OptimizerHookOutputDedup:   {EventPostOutput},
 	config.OptimizerHookOutputPreview: {EventPostOutput},
+	config.OptimizerHookCommandFilter: {EventPostOutput},
 	config.OptimizerHookReadOutline:   {EventPostRead},
 	config.OptimizerHookColdResume:    {EventPromptSubmit},
 	config.OptimizerHookRoutineSteer:  {EventPromptSubmit},
