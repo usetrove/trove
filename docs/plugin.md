@@ -151,5 +151,6 @@ Trove is also a separate local gateway for API-key traffic ([gateway.md](gateway
 - The slash commands are namespaced `/trove:<name>` by Claude Code (components docs, 2026-11-05).
 - Submission to Anthropic's official or community marketplaces is not covered: their acceptance criteria are
   not documented. The plugin ships from this repository's own marketplace.
-- Each hook is a process start even while inert (about the cost of running the wrapper and `trove`). They cannot
-  be turned on for a session already running (rule 5), so they are registered up front.
+- Each hook is a process start even while inert (about the cost of running the wrapper and `trove`). They are
+  registered up front so that a hook is switched by its state, never by installing it into a running session
+  (rule 5).
