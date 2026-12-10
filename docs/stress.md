@@ -166,7 +166,8 @@ optimizers, and compares three policies over every replayed hook and guard:
 - **always_on:** every item on in every session.
 - **switching:** each item decided once, at session start, by the rules in
   [`internal/stress/policy_rules.toml`](../internal/stress/policy_rules.toml), from the same repo's earlier sessions
-  only. That keeps PRINCIPLES.md rule 5 (optimizers change only at session boundaries) and follows owner decision D2.
+  only. That keeps PRINCIPLES.md rule 5 (nothing that changes the cached prefix switches mid-session) and follows owner
+  decision D2.
   The repo is the log's working directory hashed under a salt made for the run, in memory; neither the directory nor
   the hash is ever output. A repo's first session has every item on, and so does a session whose log has no working
   directory.

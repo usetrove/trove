@@ -1,6 +1,6 @@
 # Policy B ("switching") for `trove bench replay-policies`: which items are on in a session, decided once at
-# its start from the repo's earlier sessions only (PRINCIPLES.md rule 5: optimizers change only at session
-# boundaries; owner decision D2). A repo's first session has no earlier sessions and has every item on.
+# its start from the repo's earlier sessions only (PRINCIPLES.md rule 5: nothing that changes the cached
+# prefix switches mid-session; owner decision D2). A repo's first session has no earlier sessions and has every item on.
 #
 # Every replayed hook and guard must be in exactly one rule (TestPolicyRulesCoverEveryItem). Thresholds are a
 # first guess from the source plan, not measured values.

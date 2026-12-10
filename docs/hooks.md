@@ -270,7 +270,9 @@ cold_resume_min_tokens = 150000 # act from this many tokens written to the cache
 cold_resume_min_week_pct = 3.0  # ...or from this estimated share of the weekly limit (low end of its range)
 ```
 
-The state, action and thresholds are pinned when a session starts, so a change applies to new sessions (rule 5).
+The state, action and thresholds are pinned when a session starts, so a change applies to new sessions. Rule 5
+allows a hook that acts only on the current prompt to switch mid-session; this one stays pinned until per-call
+switching is measured.
 No lossless Autopilot policy names the guard. The optimize policy (added 2026-11-24, see
 [autopilot.md](autopilot.md#the-optimize-policy)) switches it on in ask mode for the next session after you agree to
 it, with no shadow period: it changes what you see, not what is sent (the rule 6 amendment). Set `hook_cold_resume`
@@ -431,7 +433,9 @@ the session carries the line again as cached input, and that cost is inside what
 
   Each new session then gets an arm from a hash of its key. The "on" arm is steered. The "off" arm only counts its
   routine prompts, so the two arms are compared turn for turn.
-- The kill switch and a guardrail rollback apply at once. A state change waits for the next session (rule 5).
+- The kill switch and a guardrail rollback apply at once (rule 5: anything may switch off at any time). Any other
+  state change waits for the next session; rule 5 would allow it sooner, but it stays pinned until per-call
+  switching is measured.
 
 **Events** (`hook_events`, migration 0028):
 - `steered` and `would_steer`;
