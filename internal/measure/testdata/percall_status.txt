@@ -1,0 +1,6 @@
+Per-call results, last 14 days (each hook's calls compared with the ones it held out at random):
+  hook_output_dedup: acted 0 times, held out 6, net not known yet, fetched back 0 (measured).
+    Need more data: 6 held-out and 0 acted calls so far; 20 of each are needed before hook_output_dedup is judged.
+  hook_output_preview: acted 44 times, held out 44, net $0.1846 (estimated), fetched back 6 (measured).
+    hook_output_preview hurts: after the 44 calls it acted on, compared with the 44 it held out, there were 0.93 more tool errors in the next calls (measured).
+    Off for refactor prompts.

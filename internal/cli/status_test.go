@@ -2,11 +2,15 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/usetrove/trove/internal/autopilot"
 	"github.com/usetrove/trove/internal/config"
+	"github.com/usetrove/trove/internal/measure"
+	"github.com/usetrove/trove/internal/store"
 )
 
 // The words the user agrees to name every item the optimize policy names.
@@ -129,5 +133,41 @@ func TestTrialsUnderTheOptimizePolicy(t *testing.T) {
 	f, _ = config.LoadAutopilot(apDir(h))
 	if !f.IsOptimize() || f.HasTrials() {
 		t.Errorf("after trials off: policy %s, trials %v", f.Policy, f.HasTrials())
+	}
+}
+
+// Once a hook has held out calls, `trove status` lists its per-call numbers, in text and in --json, whatever the
+// policy.
+func TestStatusShowsPerCallNumbers(t *testing.T) {
+	h := newHarness(t, nil)
+	dir := h.app.Getenv("TROVE_DATA_DIR")
+	db, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for i := 0; i < 3; i++ {
+		if _, err := db.Exec(`INSERT INTO hook_events(ts, session_key, hook, kind, bytes, tokens, label) VALUES(?, ?, 'hook_output_preview', 'held_out', 4000, 1000, 'fix')`,
+			now.Add(-time.Duration(i+2)*time.Hour).UnixMilli(), fmt.Sprintf("c-s%d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+	if code := h.run("status"); code != 0 {
+		t.Fatalf("exit %d: %s", code, h.err)
+	}
+	for _, want := range []string{"Per-call results, last 14 days", "hook_output_preview: acted 0 times, held out 0", "3 more wait for their session to end", "Need more data"} {
+		if !strings.Contains(h.out.String(), want) {
+			t.Errorf("status lacks %q:\n%s", want, h.out)
+		}
+	}
+	h.out.Reset()
+	if code := h.run("status", "--json"); code != 0 {
+		t.Fatalf("exit %d: %s", code, h.err)
+	}
+	var st troveStatusJSON
+	if err := json.Unmarshal(h.out.Bytes(), &st); err != nil || len(st.PerCall) != 1 || st.PerCall[0].Pending != 3 ||
+		st.PerCall[0].FetchedBack.Label != measure.Measured {
+		t.Fatalf("%v %s", err, h.out)
 	}
 }
