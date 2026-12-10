@@ -143,3 +143,44 @@ func TestHourMovement(t *testing.T) {
 		}
 	}
 }
+
+// Once a guard holds out events at random, the hour after an event it acted on is compared with the hour after one
+// it held out; with too few on either side it says how many more are needed.
+func TestGuardRandomizedComparison(t *testing.T) {
+	db := openDB(t)
+	ctx := context.Background()
+	w := Window{From: t0, To: t0.Add(60 * 24 * time.Hour)}
+	day := 24 * time.Hour
+	event := func(i int, kind string, moved float64) {
+		at := t0.Add(time.Duration(i)*day + time.Hour)
+		resets := at.Add(3 * time.Hour)
+		meterReading(t, db, at.Add(-10*time.Minute), 20, resets)
+		meterReading(t, db, at.Add(40*time.Minute), 20+moved, resets)
+		coldEvent(t, db, at, kind, 200000)
+	}
+	for i := 0; i < 9; i++ {
+		event(i, "held_out", 4+float64(i%2))
+	}
+	for i := 0; i < 12; i++ {
+		event(20+i, []string{"blocked", "advised"}[i%2], 1+float64(i%3)/2) // 1, 1.5, 2: mean 1.5
+	}
+	c, err := ColdResumeSummary(ctx, db, w)
+	if err != nil || c == nil {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if c.HeldOut != 9 || c.Randomized != nil || !strings.Contains(c.RandomizedNote, "12 acted on and 9 held out") {
+		t.Fatalf("too few held out: %+v", c)
+	}
+	event(40, "held_out", 4)
+	c, err = ColdResumeSummary(ctx, db, w)
+	if err != nil || c.Randomized == nil {
+		t.Fatalf("%+v %v", c, err)
+	}
+	r := c.Randomized
+	near(t, "acted", r.Acted.Value, 1.5)
+	near(t, "held out", r.HeldOut.Value, 4.4)
+	near(t, "difference", r.Diff.Value, -2.9)
+	if r.DiffHi >= 0 || r.Diff.Label != Measured || !strings.HasPrefix(c.RandomizedNote, "Randomized") {
+		t.Fatalf("%+v %s", r, c.RandomizedNote)
+	}
+}

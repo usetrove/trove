@@ -63,10 +63,28 @@ func renderGuard(b *strings.Builder, w guardWords, c *measure.ColdResume, o Opti
 	if c.HourAfterNote != "" {
 		line(c.HourAfterNote)
 	}
+	renderRandomized(line, c)
+}
+
+// renderRandomized is the guard's randomized holdout: how many events it held out, and the hour after an event it
+// acted on against one it held out, once both sides have enough.
+func renderRandomized(line func(string), c *measure.ColdResume) {
+	if c.HeldOut == 0 {
+		return
+	}
+	line(fmt.Sprintf("Held out %d at random: the guard did nothing there, for comparison (measured).", c.HeldOut))
+	if r := c.Randomized; r != nil {
+		line(fmt.Sprintf("In the hour after, the 5-hour meter moved %s points after an event it acted on (%d) and %s after one it held out (%d); difference %s points, 95%% interval %s to %s (measured, randomized, matched by rebuild size).",
+			signed(r.Acted.Value), r.Acted.N, signed(r.HeldOut.Value), r.HeldOut.N, signed(r.Diff.Value), signed(r.DiffLow), signed(r.DiffHi)))
+	}
+	if c.RandomizedNote != "" {
+		line(c.RandomizedNote)
+	}
 }
 
 // renderModelSwitch is the model-switch guard's section. It only ever warns, so there is nothing stopped and no
-// hour-after comparison: what matters is how often the switch went ahead anyway.
+// shadow hour-after comparison: what matters is how often the switch went ahead anyway, and, once it holds events
+// out at random, the randomized comparison.
 func renderModelSwitch(b *strings.Builder, c *measure.ColdResume, o Options) {
 	b.WriteString("\n" + heading("Model-switch guard (hook_model_switch)"))
 	line := func(s string) { b.WriteString(wrap(s, o.width(), "  ", "  ") + "\n") }
@@ -77,6 +95,7 @@ func renderModelSwitch(b *strings.Builder, c *measure.ColdResume, o Options) {
 	if c.WouldAdvise > 0 {
 		line(fmt.Sprintf("In shadow would have shown it %d %s (measured).", c.WouldAdvise, plural(c.WouldAdvise, "time", "times")))
 	}
+	renderRandomized(line, c)
 }
 
 func pct0(f *measure.Figure) string {

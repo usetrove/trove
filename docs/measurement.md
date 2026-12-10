@@ -342,10 +342,15 @@ agent's own session logs instead and says so:
   - Shadow and stopped prompts come from different periods.
 
   So read it as a direction, not a verdict.
+- **Randomized holdout** (measured, randomized): while the guard is on, about 10% of the events it would act on are
+  held out by chance (`call_holdout_percent`): it does nothing there and records `held_out`. The hour after an event
+  it acted on (stopped or warned) is compared with the hour after one it held out, matched and computed as above,
+  once each side has 10 matched events. Because chance picked the held-out events, this difference is the guard's
+  own effect, which the shadow comparison above cannot give.
 
 The model-switch guard (`model_switch` in `--json`) and the cold-compact guard (`cold_compact`) get the same
 section. For the model-switch guard "overridden" is the share of warnings after which the switch went ahead, and it
-has no hour-after comparison because it never stops anything. With the `opusplan` model setting, the report also
+has no shadow hour-after comparison because it never stops anything; it does get the randomized one. With the `opusplan` model setting, the report also
 shows the Opus↔Sonnet switches in history and what they rebuilt (measured; cost and limit share estimated), an upper
 bound because a `/model` switch between the same families looks the same.
 

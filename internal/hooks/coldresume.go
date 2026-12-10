@@ -247,6 +247,7 @@ func (h *handler) coldCheck(in Input, key string) ([]byte, error) {
 		st.do(op{T: "pin", N: pinColdArm, V: pinCleared}) // only the first prompt after the resume
 	}
 	state := h.snap.State(config.OptimizerHookColdResume, st.Pins[config.OptimizerHookColdResume], h.dir, h.getenv)
+	state = h.guardHoldOut(key, config.OptimizerHookColdResume, state)
 	if state == stateOff || coldFired(h.dir, key) {
 		return nil, nil
 	}

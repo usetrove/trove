@@ -32,6 +32,25 @@ type ColdResume struct {
 	HourAfter *HourAfter `json:"hour_after,omitempty"`
 	// HourAfterNote says why HourAfter is missing, or what it cannot see.
 	HourAfterNote string `json:"hour_after_note,omitempty"`
+	// HeldOut counts events the guard would have acted on but held out at random (measured).
+	HeldOut int `json:"held_out,omitempty"`
+	// Randomized compares the hour after an event the guard acted on (stopped or warned) with the hour after one it
+	// held out. Which was held out was decided by chance, so the difference is the guard's effect. Nil until both
+	// sides have MinColdResumeArm matched events.
+	Randomized *Randomized `json:"randomized,omitempty"`
+	// RandomizedNote says why Randomized is missing, or what it cannot see; "" when nothing was held out.
+	RandomizedNote string `json:"randomized_note,omitempty"`
+}
+
+// Randomized is the mean movement of the 5-hour meter, in percentage points, in the hour after each event the guard
+// acted on and each it held out.
+type Randomized struct {
+	Acted   Figure `json:"acted_points"`
+	HeldOut Figure `json:"held_out_points"`
+	// Diff is Acted - HeldOut, matched by rebuild size, with a 95% interval. Negative means less of the limit used.
+	Diff    Figure  `json:"difference_points"`
+	DiffLow float64 `json:"difference_low"`
+	DiffHi  float64 `json:"difference_high"`
 }
 
 // HourAfter is the mean movement of the 5-hour meter, in percentage points, in the hour after each event.
@@ -82,7 +101,7 @@ func GuardSummary(ctx context.Context, db *store.DB, w Window, optimizer string)
 		ts     int64
 		tokens int64
 	}
-	var guard, shadow []ev
+	var guard, shadow, actedEv, held []ev
 	c := &ColdResume{}
 	var avoided int64
 	for rows.Next() {
@@ -96,11 +115,16 @@ func GuardSummary(ctx context.Context, db *store.DB, w Window, optimizer string)
 		case "blocked":
 			c.Blocked++
 			guard = append(guard, e)
+			actedEv = append(actedEv, e)
+		case "held_out":
+			c.HeldOut++
+			held = append(held, e)
 		case "would_block":
 			c.WouldBlock++
 			shadow = append(shadow, e)
 		case "advised":
 			c.Advised++
+			actedEv = append(actedEv, e)
 		case "would_advise":
 			c.WouldAdvise++
 		case "overridden":
@@ -113,7 +137,7 @@ func GuardSummary(ctx context.Context, db *store.DB, w Window, optimizer string)
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
-	if c.Blocked+c.WouldBlock+c.Advised+c.WouldAdvise == 0 {
+	if c.Blocked+c.WouldBlock+c.Advised+c.WouldAdvise+c.HeldOut == 0 {
 		return nil, nil
 	}
 	c.TokensAvoided = Figure{Value: float64(avoided), Label: Estimated, N: c.Cleared}
@@ -142,7 +166,25 @@ func GuardSummary(ctx context.Context, db *store.DB, w Window, optimizer string)
 	}
 	g, s := moved(guard), moved(shadow)
 	c.HourAfter, c.HourAfterNote = compareHourAfter(g, s)
+	if c.HeldOut > 0 {
+		c.Randomized, c.RandomizedNote = compareRandomized(moved(actedEv), moved(held))
+	}
 	return c, nil
+}
+
+// compareRandomized is the acted-against-held-out comparison, with the same matching and interval as
+// compareHourAfter.
+func compareRandomized(a, h [][]float64) (*Randomized, string) {
+	d, ok := hourAfterDiff(a, h)
+	if !ok {
+		return nil, fmt.Sprintf("Not enough events yet for the randomized comparison: %d acted on and %d held out with meter readings in a matching size; %d of each are needed.",
+			d.ng, d.ns, MinColdResumeArm)
+	}
+	return &Randomized{
+		Acted:   Figure{Value: d.meanG, Label: Measured, N: d.totalG},
+		HeldOut: Figure{Value: d.meanS, Label: Measured, N: d.totalS},
+		Diff:    Figure{Value: d.diff, Label: Measured, N: d.ng + d.ns}, DiffLow: d.lo, DiffHi: d.hi,
+	}, "Randomized: chance decided which events the guard held out, so the difference is its effect. Meter changes no status line saw count as none."
 }
 
 // reading is one 5-hour meter value from the status line.
@@ -190,10 +232,19 @@ func hourMovement(rs []reading, ts int64) (float64, bool) {
 	return after.pct - before.pct, true
 }
 
-// compareHourAfter averages each side and takes the difference within each size bucket, weighted by the blocks
-// in it, with a normal 95% interval. Buckets with no event on one side are left out.
-func compareHourAfter(g, s [][]float64) (*HourAfter, string) {
-	var ng, ns int
+// hourDiff is the matched comparison of two sides' meter movements.
+type hourDiff struct {
+	ng, ns         int // matched events on each side
+	totalG, totalS int // every event with a reading
+	meanG, meanS   float64
+	diff, lo, hi   float64
+}
+
+// hourAfterDiff averages each side and takes the difference within each size bucket, weighted by the first side's
+// events in it, with a normal 95% interval. Buckets with no event on one side are left out. ok is false until both
+// sides have MinColdResumeArm matched events.
+func hourAfterDiff(g, s [][]float64) (hourDiff, bool) {
+	var d hourDiff
 	var sumG, sumS float64
 	var wsum, diff, varSum float64
 	for b := range g {
@@ -203,11 +254,13 @@ func compareHourAfter(g, s [][]float64) (*HourAfter, string) {
 		for _, v := range s[b] {
 			sumS += v
 		}
+		d.totalG += len(g[b])
+		d.totalS += len(s[b])
 		if len(g[b]) == 0 || len(s[b]) == 0 {
 			continue
 		}
-		ng += len(g[b])
-		ns += len(s[b])
+		d.ng += len(g[b])
+		d.ns += len(s[b])
 		mg, vg := meanVar(g[b])
 		ms, vs := meanVar(s[b])
 		w := float64(len(g[b]))
@@ -215,21 +268,28 @@ func compareHourAfter(g, s [][]float64) (*HourAfter, string) {
 		diff += w * (mg - ms)
 		varSum += w * w * (vg/float64(len(g[b])) + vs/float64(len(s[b])))
 	}
-	if ng < MinColdResumeArm || ns < MinColdResumeArm {
-		return nil, fmt.Sprintf("Not enough sessions yet to compare the hour after: %d stopped and %d shadow events with meter readings in a matching size; %d of each are needed.",
-			ng, ns, MinColdResumeArm)
+	if d.ng < MinColdResumeArm || d.ns < MinColdResumeArm {
+		return d, false
 	}
-	d := diff / wsum
+	d.diff = diff / wsum
 	se := math.Sqrt(varSum) / wsum
-	totalG, totalS := 0, 0
-	for b := range g {
-		totalG += len(g[b])
-		totalS += len(s[b])
+	d.lo, d.hi = d.diff-1.96*se, d.diff+1.96*se
+	d.meanG, d.meanS = sumG/float64(max(1, d.totalG)), sumS/float64(max(1, d.totalS))
+	return d, true
+}
+
+// compareHourAfter compares stops with shadow events of a similar rebuild size. The two come from different
+// periods, so this is not a randomized comparison.
+func compareHourAfter(g, s [][]float64) (*HourAfter, string) {
+	d, ok := hourAfterDiff(g, s)
+	if !ok {
+		return nil, fmt.Sprintf("Not enough sessions yet to compare the hour after: %d stopped and %d shadow events with meter readings in a matching size; %d of each are needed.",
+			d.ng, d.ns, MinColdResumeArm)
 	}
 	return &HourAfter{
-		Guard:  Figure{Value: sumG / float64(max(1, totalG)), Label: Measured, N: totalG},
-		Shadow: Figure{Value: sumS / float64(max(1, totalS)), Label: Measured, N: totalS},
-		Diff:   Figure{Value: d, Label: Measured, N: ng + ns}, DiffLow: d - 1.96*se, DiffHi: d + 1.96*se,
+		Guard:  Figure{Value: d.meanG, Label: Measured, N: d.totalG},
+		Shadow: Figure{Value: d.meanS, Label: Measured, N: d.totalS},
+		Diff:   Figure{Value: d.diff, Label: Measured, N: d.ng + d.ns}, DiffLow: d.lo, DiffHi: d.hi,
 	}, "The shadow prompts come from a different period than the stopped ones, so this is not a randomized comparison. Meter changes no status line saw count as none."
 }
 

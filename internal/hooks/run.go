@@ -219,6 +219,7 @@ type handler struct {
 	// toolUseID is the call's tool_use_id, held in memory for the per-call holdout's hash; held marks the hooks
 	// this call holds out (holdout.go).
 	toolUseID string
+	promptID  string
 	held      map[string]bool
 	// label is the session's latest prompt label, read with the session journal; events carry it.
 	label string
@@ -240,7 +241,7 @@ func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
 	}
 	snap, _ := LoadSnapshot(dir)
 	h := &handler{outBytes: -1, dir: dir, agent: agent, getenv: e.Getenv, now: e.Now, notify: e.Notify, notifyText: e.NotifyText, snap: snap, budget: callDeadline,
-		context: agentKey(in.AgentID), toolUseID: in.ToolUseID}
+		context: agentKey(in.AgentID), toolUseID: in.ToolUseID, promptID: in.PromptID}
 	if event == EventPostOutput || event == EventPostRead {
 		h.budget = postDeadline
 	}

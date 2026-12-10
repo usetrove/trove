@@ -145,6 +145,16 @@ func guardFigures(ctx context.Context, db *store.DB, w measure.Window, name stri
 		out = append(out, PolicyFigure{Text: fmt.Sprintf("5-hour meter moved %+.1f points in the hour after a stop against the same size of resume in shadow (95%% range %+.1f to %+.1f; not randomized)",
 			h.Diff.Value, h.DiffLow, h.DiffHi), Label: m})
 	}
+	if g.HeldOut > 0 {
+		t := fmt.Sprintf("held out %d at random for comparison", g.HeldOut)
+		if r := g.Randomized; r != nil {
+			t += fmt.Sprintf("; the 5-hour meter moved %+.1f points more in the hour after an event it acted on than after one it held out (95%% range %+.1f to %+.1f; randomized)",
+				r.Diff.Value, r.DiffLow, r.DiffHi)
+		} else {
+			t += "; not enough events yet to compare"
+		}
+		out = append(out, PolicyFigure{Text: t, Label: m})
+	}
 	return out
 }
 

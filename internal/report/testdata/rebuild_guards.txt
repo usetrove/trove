@@ -2,6 +2,9 @@ Model-switch guard (hook_model_switch)
   Showed the cost of a switch 2 times (measured). You switched anyway 1 time
   (50%); Claude Code's own confirmation decided.
   In shadow would have shown it 1 time (measured).
+  Held out 1 at random: the guard did nothing there, for comparison (measured).
+  Not enough events yet for the randomized comparison: 0 acted on and 0 held out
+  with meter readings in a matching size; 10 of each are needed.
 
 Cold-compact guard (hook_cold_compact)
   Stopped 2 /compacts once (measured). You ran 1 again (50%) and cleared 1
@@ -11,4 +14,7 @@ Cold-compact guard (hook_cold_compact)
   (estimated, less 450 per note you may have pasted).
   Not enough sessions yet to compare the hour after: 0 stopped and 0 shadow
   events with meter readings in a matching size; 10 of each are needed.
+  Held out 1 at random: the guard did nothing there, for comparison (measured).
+  Not enough events yet for the randomized comparison: 0 acted on and 0 held out
+  with meter readings in a matching size; 10 of each are needed.
 

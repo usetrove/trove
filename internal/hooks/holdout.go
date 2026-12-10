@@ -19,11 +19,15 @@ func HeldOut(sessionKey, callID, technique string, percent int) bool {
 }
 
 // callID is the id the holdout hashes: the agent's tool_use_id, sent with PreToolUse, PostToolUse and
-// PostToolUseFailure (code.claude.com/docs/en/hooks, read 2026-12-10). An agent that sends none gets the time of
-// the call in milliseconds, which is as random per call; only the hash is ever used, and it is not stored.
+// PostToolUseFailure (code.claude.com/docs/en/hooks, read 2026-12-10); for an event with no tool call, the prompt's
+// prompt_id. An agent that sends neither gets the time of the event in milliseconds, which is as random per event;
+// only the hash is ever used, and it is not stored.
 func (h *handler) callID() string {
-	if h.toolUseID != "" {
+	switch {
+	case h.toolUseID != "":
 		return h.toolUseID
+	case h.promptID != "":
+		return "p" + h.promptID
 	}
 	return "t" + strconv.FormatInt(h.now().UnixMilli(), 10)
 }
@@ -31,7 +35,17 @@ func (h *handler) callID() string {
 // holdOut runs a mid-session hook that is on in shadow for this call when the call falls in its holdout, and
 // marks it so its shadow decision is recorded as held_out. It returns the state to act in.
 func (h *handler) holdOut(key, name, st string) string {
-	if st != stateOn || !midSession[name] || !HeldOut(key, h.callID(), name, h.snap.CallHoldout) {
+	if !midSession[name] {
+		return st
+	}
+	return h.guardHoldOut(key, name, st)
+}
+
+// guardHoldOut is the holdout for one event of any optimizer that is on: the rebuild guards (hook_cold_resume,
+// hook_model_switch, hook_cold_compact) use it directly. A held-out event runs in shadow, so the guard does nothing
+// and records held_out.
+func (h *handler) guardHoldOut(key, name, st string) string {
+	if st != stateOn || !HeldOut(key, h.callID(), name, h.snap.CallHoldout) {
 		return st
 	}
 	if h.held == nil {
