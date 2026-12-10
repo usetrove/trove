@@ -54,8 +54,9 @@ type Input struct {
 	CacheTTL        string `json:"cache_ttl"`
 	// Trigger is PreCompact's "manual" (/compact) or "auto".
 	Trigger string `json:"trigger"`
-	// PromptText is UserPromptSubmit's prompt text. Only hook_routine_steer reads it, in memory, through
-	// routine.Classify; it is never stored, logged, hashed or written to the spool (rule 7).
+	// PromptText is UserPromptSubmit's prompt text. It is read in memory only, through routine.Classify
+	// (hook_routine_steer) and routine.PromptLabel (the label and length bucket in the session journal, both fixed
+	// words); it is never stored, logged, hashed or written to the spool (rule 7).
 	PromptText string `json:"prompt"`
 	// SubagentStart and SubagentStop (code.claude.com/docs/en/hooks, read 2026-11-24). The id is hashed and the
 	// type stored only as tasks.AgentTypeLabel; LastAssistantMessage is read in memory for its STATUS line by

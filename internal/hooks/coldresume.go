@@ -201,6 +201,10 @@ func (h *handler) promptSubmit(in Input, key string) ([]byte, error) {
 	if coldBlocks(cold) {
 		return cold, nil
 	}
+	// The prompt goes through, so it is the session's current prompt: record its label.
+	if err := h.notePromptLabel(in, key); err != nil {
+		logf(h.dir, EventPromptSubmit, "prompt label: %v", err)
+	}
 	steer, err := h.routineSteer(in, key)
 	if err != nil {
 		logf(h.dir, EventPromptSubmit, "routine steer: %v", err)
