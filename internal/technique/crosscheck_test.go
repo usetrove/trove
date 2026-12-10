@@ -353,9 +353,9 @@ func TestPriorOfReadsTheShippedPriors(t *testing.T) {
 // docRowRE matches a table row of docs/techniques.md and captures its ID.
 var docRowRE = regexp.MustCompile(`^\| ([BCW][0-9]+) \|`)
 
-// Every row of the tables in docs/techniques.md ends with the registry's agents, apply methods, checkpoints and
-// guardrails, in that order, so the document cannot drift from the code.
-func TestDocumentShowsAgentsApplyCheckpointsAndGuardrails(t *testing.T) {
+// Every row of the tables in docs/techniques.md ends with the registry's agents, apply methods, checkpoints,
+// guardrails, switch point, reads and origin, in that order, so the document cannot drift from the code.
+func TestDocumentShowsTheRegistryColumns(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "docs", "techniques.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -370,13 +370,13 @@ func TestDocumentShowsAgentsApplyCheckpointsAndGuardrails(t *testing.T) {
 			continue // TestRegistryMatchesTheDocument reports it
 		}
 		cells := strings.Split(strings.TrimSuffix(strings.TrimSpace(line), "|"), "|")
-		if len(cells) < 5 {
+		if len(cells) < 8 {
 			t.Errorf("%s: row has too few cells", x.ID)
 			continue
 		}
-		last := cells[len(cells)-4:]
-		want := []string{x.AgentsText(), x.ApplyText(), x.CheckpointsText(), x.GuardrailsText()}
-		for i, col := range []string{"Agents", "Apply", "Checkpoint", "Guardrails"} {
+		last := cells[len(cells)-7:]
+		want := []string{x.AgentsText(), x.ApplyText(), x.CheckpointsText(), x.GuardrailsText(), x.SwitchPointText(), x.ReadsText(), x.Origin}
+		for i, col := range []string{"Agents", "Apply", "Checkpoint", "Guardrails", "Switch", "Reads", "Origin"} {
 			if got := strings.TrimSpace(last[i]); got != want[i] {
 				t.Errorf("%s: %s column is %q, the registry says %q", x.ID, col, got, want[i])
 			}

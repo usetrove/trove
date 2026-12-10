@@ -443,7 +443,15 @@ func TestSharedOverheadIsDeclaredAlikeByEverySharer(t *testing.T) {
 
 // W8 (ccusage) reads usage logs after a session ends; nothing of it reaches the agent, so it has no apply method and
 // no checkpoint. Every other entry says how and when it acts.
-var actsOnNothing = map[string]string{"W8": "reads logs after the session; applies nothing"}
+var actsOnNothing = map[string]string{
+	"W8":  "reads logs after the session; applies nothing",
+	"W11": "excluded (rule 7)", "W12": "excluded (rule 7)",
+	"W13": "an API feature outside a coding-agent session", "W14": "an API feature outside a coding-agent session",
+	"W15": "an API feature outside a coding-agent session", "W16": "a one-shot prompt tool",
+	"W17": "a retrieval pipeline step", "W18": "another agent framework", "W19": "another gateway",
+	"W20": "self-hosted inference only", "W21": "a beta for one older model", "W23": "excluded",
+	"W24": "measurement only; applies nothing",
+}
 
 func TestEveryEntryDeclaresHowAndWhenItActs(t *testing.T) {
 	validApply := map[ApplyMethod]bool{ApplyHook: true, ApplySetting: true, ApplySubagentFile: true, ApplyContextText: true, ApplyWrappedTool: true, ApplyGateway: true}
@@ -601,5 +609,136 @@ func TestPriorOfLooksUpEveryNameOfTheTechnique(t *testing.T) {
 	}
 	if _, ok := PriorOf("noise_normalizer"); ok {
 		t.Error("noise_normalizer has no prior")
+	}
+}
+
+// withEntries adds test-only entries to the registry for the length of one test.
+func withEntries(t *testing.T, xs ...Technique) {
+	t.Helper()
+	saved := registry
+	registry = append(append([]Technique{}, registry...), xs...)
+	t.Cleanup(func() { registry = saved })
+}
+
+// A technique that switches mid-session must leave the cached prompt alone (rule 5), a gateway switch point needs
+// the gateway and an API key (rule 3), and a technique that reads the conversation must say what it keeps (rule 7).
+// Check and CanAdd refuse each case in plain English.
+func TestSwitchPointAndReadsAreRefusedWhereTheRulesSayNo(t *testing.T) {
+	hook := Technique{Layers: []Layer{LayerToolBoundary}, Status: StatusBuilt, Subscription: true, Origin: OriginTrove,
+		Apply: []ApplyMethod{ApplyHook}, Checkpoints: []Checkpoint{CheckpointToolCall}, SwitchPoint: SwitchPerCall}
+	mk := func(id string, f func(*Technique)) Technique {
+		x := hook
+		x.ID, x.Names = id, []string{"t_" + strings.ToLower(id)}
+		f(&x)
+		return x
+	}
+	sub := Context{Login: LoginSubscription}
+	key := Context{Login: LoginAPIKey, GatewayOn: true}
+	cases := []struct {
+		name string
+		x    Technique
+		ctx  Context
+		want string // "" means no refusal
+	}{
+		{"a per-call hook on the tool boundary", mk("C901", func(*Technique) {}), sub, ""},
+		{"a per-call technique that touches the cached prompt", mk("C902", func(x *Technique) { x.Prefix = true }), sub,
+			"can change the cached prompt, which may switch only at session boundaries (rule 5)"},
+		{"a per-call technique at the request layer", mk("C903", func(x *Technique) { x.Layers = []Layer{LayerToolBoundary, LayerRequest} }), sub,
+			"acts at the request layer"},
+		{"a per-prompt technique at the config layer", mk("C904", func(x *Technique) {
+			x.SwitchPoint, x.Layers, x.Checkpoints = SwitchPerPrompt, []Layer{LayerConfig}, []Checkpoint{CheckpointPromptSubmit}
+		}), sub, "would switch on each prompt but acts at the config layer"},
+		{"a per-prompt instruction added after the cached prompt", mk("C905", func(x *Technique) {
+			x.SwitchPoint, x.Layers, x.Checkpoints = SwitchPerPrompt, []Layer{LayerInstructions}, []Checkpoint{CheckpointPromptSubmit}
+		}), sub, ""},
+		{"a per-prompt instruction added at session start", mk("C906", func(x *Technique) {
+			x.SwitchPoint, x.Layers, x.Checkpoints = SwitchPerPrompt, []Layer{LayerInstructions}, []Checkpoint{CheckpointSessionStart, CheckpointPromptSubmit}
+		}), sub, "acts at session start, which is part of the cached prompt"},
+		{"a session-start technique may touch the cached prompt", mk("C907", func(x *Technique) {
+			x.SwitchPoint, x.Prefix, x.Layers = SwitchSessionStart, true, []Layer{LayerRequest}
+		}), key, ""},
+		{"a gateway switch point on a subscription", mk("C908", func(x *Technique) {
+			x.SwitchPoint, x.Layers = SwitchPerRequestGateway, []Layer{LayerRequest}
+		}), sub, "never touches a subscription login"},
+		{"a gateway switch point with an API key and the gateway", mk("C909", func(x *Technique) {
+			x.SwitchPoint, x.Layers = SwitchPerRequestGateway, []Layer{LayerRequest}
+		}), key, ""},
+		{"reads the prompt and keeps a label", mk("C910", func(x *Technique) { x.Reads, x.TextKept = []Read{ReadPrompt}, TextKeptLabel }), sub, ""},
+		{"reads the prompt and keeps text in the recovery store", mk("C911", func(x *Technique) { x.Reads, x.TextKept = []Read{ReadPrompt}, TextKeptRecovery }), sub, ""},
+		{"reads the prompt and declares nothing", mk("C912", func(x *Technique) { x.Reads = []Read{ReadPrompt} }), sub,
+			"reads the conversation text but does not declare what it keeps"},
+		{"reads replies and declares something else", mk("C913", func(x *Technique) { x.Reads, x.TextKept = []Read{ReadReply}, "database" }), sub,
+			"reads the conversation text but does not declare what it keeps"},
+		{"reads tool output only", mk("C914", func(x *Technique) { x.Reads = []Read{ReadToolOutput} }), sub, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			withEntries(t, c.x)
+			for _, r := range []Result{Check([]string{c.x.ID}, c.ctx), CanAdd(nil, c.x.ID, c.ctx)} {
+				got := strings.Join(r.Reasons(), " ")
+				if c.want == "" && !r.OK() {
+					t.Errorf("refused: %v", r.Reasons())
+				}
+				if c.want != "" && (r.OK() || !strings.Contains(got, c.want)) {
+					t.Errorf("reasons %v; want one mentioning %q", r.Reasons(), c.want)
+				}
+			}
+		})
+	}
+}
+
+// Every entry declares a switch point, what it reads and where its idea came from, and none of them breaks the
+// rules Check enforces on those fields.
+func TestEveryEntryDeclaresSwitchPointReadsAndOrigin(t *testing.T) {
+	validSP := map[SwitchPoint]bool{SwitchPerCall: true, SwitchPerPrompt: true, SwitchUserAction: true, SwitchSessionStart: true, SwitchPerRequestGateway: true}
+	validRead := map[Read]bool{ReadToolOutput: true, ReadToolInput: true, ReadPrompt: true, ReadReply: true, ReadRepoFiles: true, ReadRequest: true}
+	for _, x := range All() {
+		switch {
+		case x.SwitchPoint == "" && len(x.Apply) > 0:
+			t.Errorf("%s acts through %v but has no switch point", x.ID, x.Apply)
+		case x.SwitchPoint != "" && !validSP[x.SwitchPoint]:
+			t.Errorf("%s: unknown switch point %q", x.ID, x.SwitchPoint)
+		case x.SwitchPoint == SwitchPerCall && !x.hasCheckpoint(CheckpointToolCall):
+			t.Errorf("%s switches per call but does not act at tool_call", x.ID)
+		case x.SwitchPoint == SwitchPerPrompt && !x.hasCheckpoint(CheckpointPromptSubmit):
+			t.Errorf("%s switches per prompt but does not act at prompt_submit", x.ID)
+		case x.SwitchPoint == SwitchPerRequestGateway && !x.hasLayer(LayerRequest):
+			t.Errorf("%s switches per gateway request but has no request layer", x.ID)
+		}
+		seen := map[Read]bool{}
+		for _, r := range x.Reads {
+			if !validRead[r] || seen[r] {
+				t.Errorf("%s: read %q is unknown or listed twice", x.ID, r)
+			}
+			seen[r] = true
+		}
+		if x.TextKept != "" && !x.readsConversation() {
+			t.Errorf("%s declares what it keeps of the conversation but does not read it", x.ID)
+		}
+		if p := x.switchProblems(); len(p) > 0 {
+			t.Errorf("%s: %v", x.ID, p)
+		}
+		// An origin is Trove's own idea, a public page, or rows of the owner's tool survey, or Trove's own idea that
+		// the survey also lists.
+		o := x.Origin
+		if o != OriginTrove && !strings.HasPrefix(o, OriginTrove+"; "+surveyPrefix) && !strings.HasPrefix(o, surveyPrefix) && !strings.Contains(o, "https://") {
+			t.Errorf("%s: origin %q is not trove, a public page or a survey row", x.ID, o)
+		}
+		if x.Source != "" && !strings.Contains(x.Origin, x.Source) {
+			t.Errorf("%s: origin %q does not name its source %s", x.ID, x.Origin, x.Source)
+		}
+	}
+}
+
+func TestSwitchPointAndReadsText(t *testing.T) {
+	x := Technique{SwitchPoint: SwitchPerPrompt, Reads: []Read{ReadPrompt, ReadReply}, TextKept: TextKeptLabel}
+	if got := x.SwitchPointText(); got != "`per_prompt`" {
+		t.Errorf("SwitchPointText = %q", got)
+	}
+	if got, want := x.ReadsText(), "`prompt`, `reply` (keeps `label`)"; got != want {
+		t.Errorf("ReadsText = %q, want %q", got, want)
+	}
+	if got := (Technique{}).SwitchPointText() + (Technique{}).ReadsText(); got != "——" {
+		t.Errorf("empty texts = %q", got)
 	}
 }
