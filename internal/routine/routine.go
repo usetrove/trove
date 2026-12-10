@@ -92,7 +92,7 @@ func Classify(prompt string) Label {
 // can see it; symbols inside the text are kept so hasSymbols can see them.
 func normalise(s string) string {
 	s = strings.ToLower(s)
-	s = strings.NewReplacer("’", "'", "‘", "'", "…", ".", "—", " ", "–", " ").Replace(s)
+	s = punctReplacer.Replace(s)
 	var b strings.Builder
 	for _, r := range s {
 		switch r {
@@ -106,9 +106,15 @@ func normalise(s string) string {
 	out = strings.TrimRight(out, ".! ")
 	out = strings.TrimLeft(out, ".! ")
 	// "ok." "ok!" inside a combined prompt ("ok. continue") split into words cleanly.
-	out = strings.NewReplacer(". ", " ", "! ", " ").Replace(out)
+	out = stopReplacer.Replace(out)
 	return strings.Join(strings.Fields(out), " ")
 }
+
+// The replacers normalise uses, built once: building one is far slower than running it.
+var (
+	punctReplacer = strings.NewReplacer("’", "'", "‘", "'", "…", ".", "—", " ", "–", " ")
+	stopReplacer  = strings.NewReplacer(". ", " ", "! ", " ")
+)
 
 func firstLine(s string) string {
 	if i := strings.IndexAny(s, "\r\n"); i >= 0 {

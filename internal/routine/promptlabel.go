@@ -35,9 +35,12 @@ func PromptLabel(prompt string) string {
 	if !utf8.ValidString(prompt) {
 		return LabelOther
 	}
-	c := Classify(prompt)
+	// Only the opening labelScanBytes are read, by Classify too: a confirmation is short, and a correction shows in
+	// its first words. This keeps the label under its 1 ms budget on a long prompt.
+	head := clip(strings.TrimSpace(prompt), labelScanBytes)
+	c := Classify(head)
 	if c.Routine {
-		if hasAny(strings.Fields(normalise(strings.TrimSpace(prompt))), checkWords) {
+		if hasAny(strings.Fields(normalise(head)), checkWords) {
 			return LabelRunTests
 		}
 		return LabelConfirm
@@ -45,13 +48,7 @@ func PromptLabel(prompt string) string {
 	if c.Correction {
 		return LabelFix
 	}
-	text := strings.TrimSpace(prompt)
-	if len(text) > labelScanBytes {
-		text = text[:labelScanBytes]
-		for !utf8.ValidString(text) { // do not cut a rune in half
-			text = text[:len(text)-1]
-		}
-	}
+	text := head
 	words := labelWords(text)
 	if len(words) == 0 || !looksEnglish(text, words) {
 		return LabelOther
@@ -77,6 +74,18 @@ func PromptLabel(prompt string) string {
 		return LabelQuestion
 	}
 	return LabelOther
+}
+
+// clip cuts s to at most n bytes without cutting a rune in half.
+func clip(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	s = s[:n]
+	for !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s
 }
 
 // labelWords lower-cases the text and splits it into words of ASCII letters, apostrophes and hyphens; everything
