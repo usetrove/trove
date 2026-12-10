@@ -275,9 +275,9 @@ func TestCheckpointsMatchTheHookEventsEachOptimizerIsWiredTo(t *testing.T) {
 // (the pipeline's optimizers and third-party tools), net_cost for a third-party tool, and the rules internal/measure
 // keeps for a hook optimizer.
 func TestGuardrailsMatchTheRollbackRules(t *testing.T) {
-	real := map[string]bool{}
+	known := map[string]bool{}
 	for _, r := range measure.RuleNames() {
-		real[r] = true
+		known[r] = true
 	}
 	pipeline := map[string]bool{}
 	for _, n := range optimize.PipelineNames {
@@ -303,7 +303,7 @@ func TestGuardrailsMatchTheRollbackRules(t *testing.T) {
 		got := map[string]bool{}
 		for _, g := range x.Guardrails {
 			got[g] = true
-			if !real[g] {
+			if !known[g] {
 				t.Errorf("%s: guardrail %q is not a rule internal/measure records", x.ID, g)
 			}
 		}
