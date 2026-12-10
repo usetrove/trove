@@ -3,6 +3,8 @@ package recommend
 import (
 	"os"
 	"testing"
+
+	"github.com/usetrove/trove/internal/experiment"
 )
 
 // The benchmark lab (usetrove/trove-data) generates defaults.toml (python -m trovebench defaults). This test loads a
@@ -28,8 +30,9 @@ func TestGeneratedDefaultsLoad(t *testing.T) {
 	for _, r := range d.Rules {
 		if r.Evidence == EvidenceBenchmark {
 			bench++
-			if r.Source == "" {
-				t.Errorf("rule %q is benchmark evidence without a source", r.ID)
+			if !experiment.IsBenchmarkSource(r.Source) {
+				t.Errorf("rule %q is benchmark evidence without a benchmark study source (%s<study>@<hash>), got %q",
+					r.ID, experiment.BenchSourcePrefix, r.Source)
 			}
 		}
 	}

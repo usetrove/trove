@@ -240,7 +240,7 @@ func TestPriorShrinksNoisyEstimateAndGatesPromotion(t *testing.T) {
 			t.Fatalf("%+v should not support promotion", bad)
 		}
 	}
-	pr, err := LoadPriors([]byte("version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"bench:s@abc\"\nagent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"api_key\"\n"))
+	pr, err := LoadPriors([]byte("version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"trove-data:s@abc\"\nagent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"api_key\"\n"))
 	if err != nil || pr.Optimizers["x"].Pairs != 40 {
 		t.Fatalf("%+v %v", pr, err)
 	}
@@ -255,11 +255,54 @@ func TestShippedPriorsAreSourcedAndHonest(t *testing.T) {
 		t.Fatalf("the shipped priors file is invalid: %v", err)
 	}
 	for n, p := range pr.Optimizers {
-		if !strings.HasPrefix(p.Source, "bench:") {
+		if !IsBenchmarkSource(p.Source) {
 			t.Errorf("shipped prior %q must come from a benchmark study (source %q)", n, p.Source)
 		}
 		if ok, why := p.Supports(); !ok {
 			t.Errorf("shipped prior %q does not clear the ship rule: %s", n, why)
+		}
+	}
+}
+
+func TestBenchmarkSourceForms(t *testing.T) {
+	for _, c := range []struct {
+		src  string
+		want bool
+	}{
+		{"trove-data:launch-3@cfc8f2404fc4", true},
+		{"bench:launch-3@cfc8f2404fc4", true}, // written before the lab moved; accepted for one release
+		{"  trove-data:s@abc  ", true},
+		{"trove-data:", false},
+		{"bench:", false},
+		{"trovedata:s@abc", false},
+		{"contribute:x", false},
+		{"", false},
+	} {
+		if got := IsBenchmarkSource(c.src); got != c.want {
+			t.Errorf("IsBenchmarkSource(%q) = %v, want %v", c.src, got, c.want)
+		}
+	}
+}
+
+func TestLoadPriorsAcceptsBothBenchmarkSourceForms(t *testing.T) {
+	const body = "version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\n" +
+		"agent=\"claude_code\"\nauth=\"api_key\"\n"
+	for _, c := range []struct{ name, source, version, wantErr string }{
+		{"current form", "trove-data:s@abc", "2.1.319", ""},
+		{"legacy form, one release", "bench:s@abc", "2.1.319", ""},
+		{"current form needs the pinned agent version", "trove-data:s@abc", "", "agent version"},
+		{"legacy form needs it too", "bench:s@abc", "", "agent version"},
+	} {
+		extra := "source=\"" + c.source + "\"\n"
+		if c.version != "" {
+			extra += "agent_version=\"" + c.version + "\"\n"
+		}
+		pr, err := LoadPriors([]byte(body + extra))
+		switch {
+		case c.wantErr == "" && (err != nil || pr.Optimizers["x"].Source != c.source):
+			t.Errorf("%s: should load with its source kept, got %+v, %v", c.name, pr, err)
+		case c.wantErr != "" && (err == nil || !strings.Contains(err.Error(), c.wantErr)):
+			t.Errorf("%s: err = %v; want mention of %q", c.name, err, c.wantErr)
 		}
 	}
 }
@@ -270,15 +313,15 @@ func TestLoadPriorsRejectsUnsourcedOrDishonest(t *testing.T) {
 	good := func(extra string) []byte {
 		return []byte("version = 1\n[optimizers.x]\n" + ok + extra)
 	}
-	if _, err := LoadPriors(good("source=\"bench:s@abc\"\n")); err != nil {
+	if _, err := LoadPriors(good("source=\"trove-data:s@abc\"\n")); err != nil {
 		t.Fatalf("a sourced prior should load: %v", err)
 	}
 	for _, c := range []struct{ name, toml, want string }{
 		{"no source", string(good("")), "source"},
 		{"blank source", string(good("source=\"  \"\n")), "source"},
 		{"unknown source kind", string(good("source=\"hand-written\"\n")), "source"},
-		{"estimate outside its own range", "version = 1\n[optimizers.x]\ncost_change=0.2\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"bench:s@abc\"\n", "inside"},
-		{"success estimate below its own lower bound", "version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\nsuccess_diff=-0.2\nsuccess_ci_low=-0.1\npairs=40\nsource=\"bench:s@abc\"\n", "success"},
+		{"estimate outside its own range", "version = 1\n[optimizers.x]\ncost_change=0.2\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"trove-data:s@abc\"\n", "inside"},
+		{"success estimate below its own lower bound", "version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\nsuccess_diff=-0.2\nsuccess_ci_low=-0.1\npairs=40\nsource=\"trove-data:s@abc\"\n", "success"},
 	} {
 		_, err := LoadPriors([]byte(c.toml))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -288,7 +331,7 @@ func TestLoadPriorsRejectsUnsourcedOrDishonest(t *testing.T) {
 }
 
 func TestPriorRecordsAgentAndAuth(t *testing.T) {
-	base := "version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"bench:s@abc\"\n"
+	base := "version = 1\n[optimizers.x]\ncost_change=-0.1\ncost_ci_low=-0.14\ncost_ci_high=-0.06\npairs=40\nsource=\"trove-data:s@abc\"\n"
 	pr, err := LoadPriors([]byte(base + "agent=\"claude_code\"\nagent_version=\"2.1.319\"\nauth=\"api_key\"\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -310,7 +353,7 @@ func TestPriorRecordsAgentAndAuth(t *testing.T) {
 
 func TestAPIKeyPriorIsWidenedForASubscriber(t *testing.T) {
 	key := Prior{CostChange: -0.20, CostCILow: -0.25, CostCIHigh: -0.15, SuccessCILow: 0, Pairs: 60,
-		Source: "bench:s@abc", Agent: "claude_code", AgentVersion: "2.1.319", Auth: AuthAPIKey}
+		Source: "trove-data:s@abc", Agent: "claude_code", AgentVersion: "2.1.319", Auth: AuthAPIKey}
 	sub := key
 	sub.Auth = AuthSubscription
 	if got, want := key.sd(true), key.sd(false); got <= want {
@@ -331,7 +374,7 @@ func TestAPIKeyPriorIsWidenedForASubscriber(t *testing.T) {
 }
 
 func TestPriorNeverHidesAMeasuredLoss(t *testing.T) {
-	p := Prior{CostChange: -0.15, CostCILow: -0.20, CostCIHigh: -0.10, SuccessCILow: 0, Pairs: 60, Source: "bench:s@abc"}
+	p := Prior{CostChange: -0.15, CostCILow: -0.20, CostCIHigh: -0.10, SuccessCILow: 0, Pairs: 60, Source: "trove-data:s@abc"}
 	// The user's own range is wholly above zero: their sessions got more expensive.
 	// A benchmark that says "cheaper" must not turn that into a saving.
 	for _, c := range []struct{ est, lo, hi float64 }{

@@ -83,10 +83,31 @@ func LoadPriors(b []byte) (Priors, error) {
 	return p, nil
 }
 
-// sourcePrefixes are the evidence kinds a prior may come from, in the order the
-// plan uses them: benchmark studies first, then opt-in contributed data, then
-// team pools.
-var sourcePrefixes = []string{"bench:", "contribute:", "team:"}
+// BenchSourcePrefix starts the source of a prior or threshold that came from a
+// pre-registered study in the benchmark lab: "trove-data:<study>@<lock hash>".
+const BenchSourcePrefix = "trove-data:"
+
+// legacyBenchSourcePrefix is the same kind of source written before the lab moved
+// from bench/ to usetrove/trove-data (2026-12-09). It is accepted for one release
+// so an older priors or thresholds file still loads. Remove it after 0.7.0.
+const legacyBenchSourcePrefix = "bench:"
+
+// IsBenchmarkSource reports whether src names a benchmark study, in the current
+// or the legacy form, with something after the prefix.
+func IsBenchmarkSource(src string) bool {
+	src = strings.TrimSpace(src)
+	for _, pre := range []string{BenchSourcePrefix, legacyBenchSourcePrefix} {
+		if strings.HasPrefix(src, pre) && len(src) > len(pre) {
+			return true
+		}
+	}
+	return false
+}
+
+// otherSourcePrefixes are the evidence kinds a prior may come from besides a
+// benchmark study, in the order the plan uses them: opt-in contributed data,
+// then team pools.
+var otherSourcePrefixes = []string{"contribute:", "team:"}
 
 // validate rejects a prior that does not name where it came from or whose
 // numbers contradict each other. A prior nobody can trace, or one whose
@@ -96,15 +117,15 @@ func (p Prior) validate(name string) error {
 	if p.Pairs < 1 || p.CostCIHigh < p.CostCILow {
 		return fmt.Errorf("benchmark prior for %q needs pairs of at least 1 and cost_ci_high not below cost_ci_low", name)
 	}
-	named := false
 	src := strings.TrimSpace(p.Source)
-	for _, pre := range sourcePrefixes {
+	named := IsBenchmarkSource(src)
+	for _, pre := range otherSourcePrefixes {
 		if strings.HasPrefix(src, pre) && len(src) > len(pre) {
 			named = true
 		}
 	}
 	if !named {
-		return fmt.Errorf("benchmark prior for %q must name its source (a source starting with bench:, contribute: or team:); regenerate the file with `python -m trovebench defaults`", name)
+		return fmt.Errorf("benchmark prior for %q must name its source (a source starting with %s, contribute: or team:); regenerate the file with `python -m trovebench defaults`", name, BenchSourcePrefix)
 	}
 	if p.CostChange < p.CostCILow || p.CostChange > p.CostCIHigh {
 		return fmt.Errorf("benchmark prior for %q has a cost_change that is not inside its own cost range", name)
@@ -115,7 +136,7 @@ func (p Prior) validate(name string) error {
 	if strings.TrimSpace(p.Agent) == "" {
 		return fmt.Errorf("benchmark prior for %q must name the agent it was measured with", name)
 	}
-	if strings.HasPrefix(src, "bench:") && strings.TrimSpace(p.AgentVersion) == "" {
+	if IsBenchmarkSource(src) && strings.TrimSpace(p.AgentVersion) == "" {
 		return fmt.Errorf("benchmark prior for %q comes from a study, so it must name the agent version the study pinned", name)
 	}
 	if p.Auth != AuthAPIKey && p.Auth != AuthSubscription {

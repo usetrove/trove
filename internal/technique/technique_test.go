@@ -590,7 +590,7 @@ func TestPriorOfLooksUpEveryNameOfTheTechnique(t *testing.T) {
 	}
 	priorLookup = func(name string) (BenchPrior, bool) {
 		if name == "model_default" {
-			return BenchPrior{CostChange: -0.1, Pairs: 30, Source: "bench:x"}, true
+			return BenchPrior{CostChange: -0.1, Pairs: 30, Source: "trove-data:x"}, true
 		}
 		return BenchPrior{}, false
 	}
