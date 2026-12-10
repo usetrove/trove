@@ -74,6 +74,47 @@ const (
 	LoginUnknown      Login = "unknown"
 )
 
+// SwitchPoint is when a technique may be switched on or off, which PRINCIPLES.md rule 5 limits: anything that can
+// change the cached prompt switches only at session boundaries; a hook that changes only the current tool call or its
+// output, or context added after the cached prompt for the current prompt, may switch at any time.
+type SwitchPoint string
+
+// The switch points.
+const (
+	SwitchPerCall           SwitchPoint = "per_call"            // decided on each tool call, at the tool boundary
+	SwitchPerPrompt         SwitchPoint = "per_prompt"          // decided on each prompt, with context added after the cached prompt
+	SwitchUserAction        SwitchPoint = "user_action"         // acts only when the user does something: a model switch, a /compact, applying a notice
+	SwitchSessionStart      SwitchPoint = "session_start"       // fixed when a session starts: settings, files, tool lists, anything in the cached prompt
+	SwitchPerRequestGateway SwitchPoint = "per_request_gateway" // acts on each API request in the gateway (API key only), switched at session boundaries
+)
+
+// switchesMidSession reports whether the switch point lets a technique change state inside a running session.
+func (s SwitchPoint) switchesMidSession() bool { return s == SwitchPerCall || s == SwitchPerPrompt }
+
+// Read is something a technique reads in memory to decide or act. Sizes, counts and hashes are not listed: every
+// technique may read those (PRINCIPLES.md rule 7).
+type Read string
+
+// The reads.
+const (
+	ReadToolOutput Read = "tool_output" // what a tool call returned
+	ReadToolInput  Read = "tool_input"  // a tool call's arguments: a command, a path, the content of a Write
+	ReadPrompt     Read = "prompt"      // the text the user typed
+	ReadReply      Read = "reply"       // the text of the model's replies, as the transcript holds it
+	ReadRepoFiles  Read = "repo_files"  // files on disk: the project, its context files, the agent's settings
+	ReadRequest    Read = "request"     // the API request body, in the gateway
+)
+
+// TextKept is what a technique that reads the conversation (the prompt or the model's replies) keeps of that text.
+// Nothing else is allowed (PRINCIPLES.md rule 7).
+type TextKept string
+
+// The allowed values.
+const (
+	TextKeptLabel    TextKept = "label"          // a label derived from the text, or nothing at all
+	TextKeptRecovery TextKept = "recovery_store" // text only in the opt-in local recovery store (0600, capped, expiring)
+)
+
 // Resources a technique can claim. Two techniques that claim the same resource for
 // different owners cannot both be on.
 const (
@@ -238,6 +279,75 @@ type Technique struct {
 	Checkpoints []Checkpoint `json:"checkpoints"`
 	// Guardrails names the rules in guardrail_events (internal/measure) that can roll it back.
 	Guardrails []string `json:"guardrails,omitempty"`
+	// SwitchPoint is when it may be switched on or off. Empty only for an entry that acts on nothing (no Apply).
+	SwitchPoint SwitchPoint `json:"switch_point,omitempty"`
+	// Reads lists what it reads in memory beyond sizes, counts and hashes. Empty means metadata only.
+	Reads []Read `json:"reads,omitempty"`
+	// TextKept is what it keeps of the conversation text; required when Reads has ReadPrompt or ReadReply.
+	TextKept TextKept `json:"text_kept,omitempty"`
+	// Origin is where the idea came from: "trove" for Trove's own, or the source tool's name and the public page it
+	// was read from. Ideas from other tools are taken from their public description only, never their code.
+	Origin string `json:"origin"`
+}
+
+// OriginTrove is the Origin of a technique that is Trove's own idea.
+const OriginTrove = "trove"
+
+// switchProblems says why the technique's switch point or reads are not allowed, whatever the setup.
+func (t Technique) switchProblems() []string {
+	var out []string
+	if t.SwitchPoint.switchesMidSession() {
+		when := "on each tool call"
+		if t.SwitchPoint == SwitchPerPrompt {
+			when = "on each prompt"
+		}
+		if t.Prefix {
+			out = append(out, "it would switch "+when+" but can change the cached prompt, which may switch only at session boundaries (rule 5)")
+		}
+		for _, l := range t.Layers {
+			if l != LayerToolBoundary && l != LayerInstructions {
+				out = append(out, "it would switch "+when+" but acts at the "+string(l)+" layer; only hooks on the current call and context added after the cached prompt may switch mid-session (rule 5)")
+			}
+		}
+		if t.hasCheckpoint(CheckpointSessionStart) {
+			out = append(out, "it would switch "+when+" but acts at session start, which is part of the cached prompt (rule 5)")
+		}
+	}
+	if t.readsConversation() {
+		switch t.TextKept {
+		case TextKeptLabel, TextKeptRecovery:
+		default:
+			out = append(out, "it reads the conversation text but does not declare what it keeps; only a label, or text in the local recovery store, may be kept (rule 7)")
+		}
+	}
+	return out
+}
+
+// readsConversation reports whether the technique reads the prompt or the model's replies.
+func (t Technique) readsConversation() bool {
+	for _, x := range t.Reads {
+		if x == ReadPrompt || x == ReadReply {
+			return true
+		}
+	}
+	return false
+}
+
+// SwitchPointText is the Switch column of docs/techniques.md.
+func (t Technique) SwitchPointText() string {
+	if t.SwitchPoint == "" {
+		return "—"
+	}
+	return "`" + string(t.SwitchPoint) + "`"
+}
+
+// ReadsText is the Reads column of docs/techniques.md: what it reads, and what it keeps of the conversation.
+func (t Technique) ReadsText() string {
+	s := joinOrDash(t.Reads)
+	if t.TextKept != "" {
+		s += " (keeps `" + string(t.TextKept) + "`)"
+	}
+	return s
 }
 
 // The agents a technique can declare support for: the ones `trove hook --agent` serves, and OpenCode's plugin.
@@ -585,7 +695,10 @@ func (t Technique) unmet(ctx Context) []string {
 	case StatusExcluded:
 		out = append(out, "it is not allowed: "+t.Note)
 	}
-	if t.Gateway {
+	out = append(out, t.switchProblems()...)
+	// A gateway switch point needs the gateway whatever the entry's Gateway flag says: the gateway never touches a
+	// subscription login (rule 3).
+	if t.Gateway || t.SwitchPoint == SwitchPerRequestGateway {
 		switch {
 		case ctx.Login == LoginSubscription:
 			out = append(out, "it needs the gateway, which works only with an API key or API credits; Trove never touches a subscription login")
