@@ -173,14 +173,16 @@ func TrialPolicy() Policy { return PolicyV3() }
 //     routine steer, the routine subagents and the Explore override, and Ponytail (T2 and T3), held until a benchmark
 //     verdict exists and then tried on the user's own sessions; and the subagent cache lifetime, through the settings
 //     policy's own rules.
-//   - Shadow only: the two code-write nudges.
+//   - Shadow only: the two code-write nudges and the command output filters.
 func PolicyOptimize() Policy {
 	p := PolicyV2()
 	p.Name = config.AutopilotPolicyOptimize
 	p.Probation = []string{optimize.OptimizerEffortRoutinePrompts, optimize.OptimizerThinkingClear}
 	p.Direct = []string{config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact}
 	p.Held = []string{config.OptimizerHookRoutineSteer, tasks.FeatureRoutine, tasks.FeatureExplore, RuleTrialName("ponytail")}
-	p.ShadowOnly = []string{config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch}
+	// The command filter was added to shadow only by the owner on 2026-12-10 (plan Phase 3, shadow first): its
+	// estimates and held-out calls build up before anyone decides to arm it, which would need a new yes.
+	p.ShadowOnly = []string{config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch, config.OptimizerHookCommandFilter}
 	p.Outcome = OutcomeBill
 	return p
 }
