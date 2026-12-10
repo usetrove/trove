@@ -209,6 +209,10 @@ type handler struct {
 	// size (zero: the default ratio). They are set by sess and recorded with each estimate.
 	bpt  float64
 	bptN int
+	// context is the hashed agent_id of the subagent that made the call, or "" for the main conversation. The
+	// engine keeps reads apart per context, because a subagent does not see the main conversation's reads, nor
+	// the main conversation a subagent's.
+	context string
 }
 
 func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
@@ -226,7 +230,8 @@ func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
 		return nil, nil
 	}
 	snap, _ := LoadSnapshot(dir)
-	h := &handler{dir: dir, agent: agent, getenv: e.Getenv, now: e.Now, notify: e.Notify, notifyText: e.NotifyText, snap: snap, budget: callDeadline}
+	h := &handler{dir: dir, agent: agent, getenv: e.Getenv, now: e.Now, notify: e.Notify, notifyText: e.NotifyText, snap: snap, budget: callDeadline,
+		context: agentKey(in.AgentID)}
 	if event == EventPostOutput || event == EventPostRead {
 		h.budget = postDeadline
 	}

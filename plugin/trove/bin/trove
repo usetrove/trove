@@ -74,22 +74,44 @@ command -v curl >/dev/null 2>&1 || give_up "${1:-}" "curl is required to fetch t
 
 # One downloader at a time: the MCP server and the session-start command both
 # call this at the start of a session. The other waits for the first to finish.
+# The lock is a folder holding the owner's PID. A lock is stale, and is taken over,
+# when its owner is no longer running, when it has no PID after a moment (an older
+# wrapper's lock, or an owner killed before it wrote one), or when it is older than
+# any download could take. Without this, an owner killed by SIGKILL (a hook timeout,
+# a crash) would leave a lock that made every later session wait and then give up.
+# If two waiters take over the same stale lock at once, both may download: that is
+# harmless, because each works in its own temporary folder and the final mv is atomic.
 mkdir -p "$data" 2>/dev/null || give_up "${1:-}" "cannot create $data."
 lock="$data/.lock-$ver"
-if ! mkdir "$lock" 2>/dev/null; then
+take_lock() { mkdir "$lock" 2>/dev/null && echo $$ >"$lock/pid"; }
+lock_stale() {
+  [ -d "$lock" ] || return 1
+  [ -n "$(find "$lock" -maxdepth 0 -mmin +10 2>/dev/null)" ] && return 0
+  owner=$(cat "$lock/pid" 2>/dev/null)
+  if [ -z "$owner" ]; then
+    [ -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]
+    return
+  fi
+  ! kill -0 "$owner" 2>/dev/null
+}
+if ! take_lock; then
   i=0
-  while [ $i -lt 80 ] && [ ! -x "$cached" ]; do
+  while :; do
+    [ -x "$cached" ] && exec "$cached" "$@"
+    if lock_stale; then
+      rm -rf "$lock"
+      take_lock && break
+    fi
+    [ $i -lt 80 ] || give_up "${1:-}" "another download did not finish in time. Start a new session to retry."
     sleep 1
     i=$((i + 1))
   done
-  [ -x "$cached" ] && exec "$cached" "$@"
-  give_up "${1:-}" "another download did not finish in time. Start a new session to retry."
 fi
 tmp=$(mktemp -d 2>/dev/null) || {
-  rmdir "$lock" 2>/dev/null
+  rm -rf "$lock"
   give_up "${1:-}" "cannot create a temporary folder."
 }
-trap 'rm -rf "$tmp"; rmdir "$lock" 2>/dev/null' EXIT INT TERM
+trap 'rm -rf "$tmp" "$lock"' EXIT INT TERM
 
 file="trove_${ver}_${os}_${arch}.tar.gz"
 curl -fsSL -o "$tmp/$file" "$base/v$ver/$file" || give_up "${1:-}" "download failed for version $ver. Check your network, or install trove $ver yourself."
@@ -109,7 +131,6 @@ mkdir -p "$data/trove-$ver" || give_up "${1:-}" "cannot create $data/trove-$ver.
 if ! { cp "$tmp/trove" "$cached.part" && chmod 755 "$cached.part" && mv "$cached.part" "$cached"; }; then
   give_up "${1:-}" "could not write $cached."
 fi
-rm -rf "$tmp"
-rmdir "$lock" 2>/dev/null
+rm -rf "$tmp" "$lock"
 trap - EXIT INT TERM
 exec "$cached" "$@"

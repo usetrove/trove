@@ -15,6 +15,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `docs/benchmark-methodology.md` is now a short public page: what a study is, pre-registration, the ship rule (30 pairs, the whole cost interval at or below -5%, success no more than 5 points lower) and how results reach Trove. The in-product methods (sections 4a and 11) are unchanged. Measured results cite their study as `trove-data:<study>@<lock hash>`.
 - Session end reads the agent's history while a hook judged per use is on, not only during a trial, and before the guardrail runs, so the session that just ended is valued at once.
 
+### Fixed
+- `hook_repeat_read` judged a Read against reads from other context windows in the same session: after a subagent read a file, the main conversation's first Read of it was denied as "already in your context" (and the other way round, and between two subagents). Reads are now kept apart per context window, keyed by the hook input's `agent_id` (hashed). The main conversation's keys are unchanged, so session journals written before the upgrade still apply.
+- The plugin wrapper (`plugin/trove/bin/trove`) could leave its download lock behind when it was killed (SIGKILL at a hook timeout, or a crash), so every later session waited 80 seconds and then failed with "another download did not finish in time" until the lock folder was deleted by hand. The lock now holds the owner's PID. A lock whose owner has exited, one with no PID after a minute (including locks left by older wrappers), or one older than 10 minutes is taken over.
+
 ## [0.6.0] - 2026-11-26
 
 ### Added
