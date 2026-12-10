@@ -240,7 +240,9 @@ func validKind(k string) bool {
 	case KindBlocked, KindWouldBlock, KindAdvised, KindWouldAdvise, KindRereadAnyway, KindRewritten, KindWouldRewrite, KindReissued, KindFetchedBack, KindExtraRead, KindAdopted, KindOverridden, KindCleared, KindArmOn, KindArmOff, KindTestRun, KindSubagentStart, KindSubagentStop, KindSubagentSpawn,
 		// The routine steer's kinds (migration 0028) and the session checkpoint's (migration 0030).
 		KindSteered, KindWouldSteer, KindReprompted, KindTurnEnd,
-		KindCheckpointed, KindRestored, KindPointed, KindWouldRestore, KindRereadUnchanged, KindRepeatFailure, KindRecovered:
+		KindCheckpointed, KindRestored, KindPointed, KindWouldRestore, KindRereadUnchanged, KindRepeatFailure, KindRecovered,
+		// A mid-session switch (migration 0033).
+		KindSwitchedOn:
 		return true
 	}
 	return false
