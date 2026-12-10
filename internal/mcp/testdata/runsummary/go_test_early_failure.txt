@@ -1,0 +1,650 @@
+=== RUN   TestCart00
+--- PASS: TestCart00 (0.00s)
+=== RUN   TestCart01
+--- PASS: TestCart01 (0.00s)
+=== RUN   TestCart02
+--- PASS: TestCart02 (0.00s)
+=== RUN   TestCart03
+--- PASS: TestCart03 (0.00s)
+=== RUN   TestCart04
+--- PASS: TestCart04 (0.00s)
+=== RUN   TestCart05
+--- PASS: TestCart05 (0.00s)
+=== RUN   TestCart06
+--- PASS: TestCart06 (0.00s)
+=== RUN   TestCart07
+--- PASS: TestCart07 (0.00s)
+=== RUN   TestCart08
+--- PASS: TestCart08 (0.00s)
+=== RUN   TestCart09
+--- PASS: TestCart09 (0.00s)
+=== RUN   TestCart10
+--- PASS: TestCart10 (0.00s)
+=== RUN   TestCart11
+--- PASS: TestCart11 (0.00s)
+=== RUN   TestCart12
+--- PASS: TestCart12 (0.00s)
+=== RUN   TestCart13
+--- PASS: TestCart13 (0.00s)
+=== RUN   TestCart14
+--- PASS: TestCart14 (0.00s)
+=== RUN   TestCart15
+--- PASS: TestCart15 (0.00s)
+=== RUN   TestCart16
+--- PASS: TestCart16 (0.00s)
+=== RUN   TestCart17
+--- PASS: TestCart17 (0.00s)
+=== RUN   TestCart18
+--- PASS: TestCart18 (0.00s)
+=== RUN   TestCart19
+--- PASS: TestCart19 (0.00s)
+=== RUN   TestCartTotal
+    cart_test.go:41: total = 1999, want 2000
+--- FAIL: TestCartTotal (0.00s)
+=== RUN   TestPricing000
+--- PASS: TestPricing000 (0.00s)
+=== RUN   TestPricing001
+--- PASS: TestPricing001 (0.00s)
+=== RUN   TestPricing002
+--- PASS: TestPricing002 (0.00s)
+=== RUN   TestPricing003
+--- PASS: TestPricing003 (0.00s)
+=== RUN   TestPricing004
+--- PASS: TestPricing004 (0.00s)
+=== RUN   TestPricing005
+--- PASS: TestPricing005 (0.00s)
+=== RUN   TestPricing006
+--- PASS: TestPricing006 (0.00s)
+=== RUN   TestPricing007
+--- PASS: TestPricing007 (0.00s)
+=== RUN   TestPricing008
+--- PASS: TestPricing008 (0.00s)
+=== RUN   TestPricing009
+--- PASS: TestPricing009 (0.00s)
+=== RUN   TestPricing010
+--- PASS: TestPricing010 (0.00s)
+=== RUN   TestPricing011
+--- PASS: TestPricing011 (0.00s)
+=== RUN   TestPricing012
+--- PASS: TestPricing012 (0.00s)
+=== RUN   TestPricing013
+--- PASS: TestPricing013 (0.00s)
+=== RUN   TestPricing014
+--- PASS: TestPricing014 (0.00s)
+=== RUN   TestPricing015
+--- PASS: TestPricing015 (0.00s)
+=== RUN   TestPricing016
+--- PASS: TestPricing016 (0.00s)
+=== RUN   TestPricing017
+--- PASS: TestPricing017 (0.00s)
+=== RUN   TestPricing018
+--- PASS: TestPricing018 (0.00s)
+=== RUN   TestPricing019
+--- PASS: TestPricing019 (0.00s)
+=== RUN   TestPricing020
+--- PASS: TestPricing020 (0.00s)
+=== RUN   TestPricing021
+--- PASS: TestPricing021 (0.00s)
+=== RUN   TestPricing022
+--- PASS: TestPricing022 (0.00s)
+=== RUN   TestPricing023
+--- PASS: TestPricing023 (0.00s)
+=== RUN   TestPricing024
+--- PASS: TestPricing024 (0.00s)
+=== RUN   TestPricing025
+--- PASS: TestPricing025 (0.00s)
+=== RUN   TestPricing026
+--- PASS: TestPricing026 (0.00s)
+=== RUN   TestPricing027
+--- PASS: TestPricing027 (0.00s)
+=== RUN   TestPricing028
+--- PASS: TestPricing028 (0.00s)
+=== RUN   TestPricing029
+--- PASS: TestPricing029 (0.00s)
+=== RUN   TestPricing030
+--- PASS: TestPricing030 (0.00s)
+=== RUN   TestPricing031
+--- PASS: TestPricing031 (0.00s)
+=== RUN   TestPricing032
+--- PASS: TestPricing032 (0.00s)
+=== RUN   TestPricing033
+--- PASS: TestPricing033 (0.00s)
+=== RUN   TestPricing034
+--- PASS: TestPricing034 (0.00s)
+=== RUN   TestPricing035
+--- PASS: TestPricing035 (0.00s)
+=== RUN   TestPricing036
+--- PASS: TestPricing036 (0.00s)
+=== RUN   TestPricing037
+--- PASS: TestPricing037 (0.00s)
+=== RUN   TestPricing038
+--- PASS: TestPricing038 (0.00s)
+=== RUN   TestPricing039
+--- PASS: TestPricing039 (0.00s)
+=== RUN   TestPricing040
+--- PASS: TestPricing040 (0.00s)
+=== RUN   TestPricing041
+--- PASS: TestPricing041 (0.00s)
+=== RUN   TestPricing042
+--- PASS: TestPricing042 (0.00s)
+=== RUN   TestPricing043
+--- PASS: TestPricing043 (0.00s)
+=== RUN   TestPricing044
+--- PASS: TestPricing044 (0.00s)
+=== RUN   TestPricing045
+--- PASS: TestPricing045 (0.00s)
+=== RUN   TestPricing046
+--- PASS: TestPricing046 (0.00s)
+=== RUN   TestPricing047
+--- PASS: TestPricing047 (0.00s)
+=== RUN   TestPricing048
+--- PASS: TestPricing048 (0.00s)
+=== RUN   TestPricing049
+--- PASS: TestPricing049 (0.00s)
+=== RUN   TestPricing050
+--- PASS: TestPricing050 (0.00s)
+=== RUN   TestPricing051
+--- PASS: TestPricing051 (0.00s)
+=== RUN   TestPricing052
+--- PASS: TestPricing052 (0.00s)
+=== RUN   TestPricing053
+--- PASS: TestPricing053 (0.00s)
+=== RUN   TestPricing054
+--- PASS: TestPricing054 (0.00s)
+=== RUN   TestPricing055
+--- PASS: TestPricing055 (0.00s)
+=== RUN   TestPricing056
+--- PASS: TestPricing056 (0.00s)
+=== RUN   TestPricing057
+--- PASS: TestPricing057 (0.00s)
+=== RUN   TestPricing058
+--- PASS: TestPricing058 (0.00s)
+=== RUN   TestPricing059
+--- PASS: TestPricing059 (0.00s)
+=== RUN   TestPricing060
+--- PASS: TestPricing060 (0.00s)
+=== RUN   TestPricing061
+--- PASS: TestPricing061 (0.00s)
+=== RUN   TestPricing062
+--- PASS: TestPricing062 (0.00s)
+=== RUN   TestPricing063
+--- PASS: TestPricing063 (0.00s)
+=== RUN   TestPricing064
+--- PASS: TestPricing064 (0.00s)
+=== RUN   TestPricing065
+--- PASS: TestPricing065 (0.00s)
+=== RUN   TestPricing066
+--- PASS: TestPricing066 (0.00s)
+=== RUN   TestPricing067
+--- PASS: TestPricing067 (0.00s)
+=== RUN   TestPricing068
+--- PASS: TestPricing068 (0.00s)
+=== RUN   TestPricing069
+--- PASS: TestPricing069 (0.00s)
+=== RUN   TestPricing070
+--- PASS: TestPricing070 (0.00s)
+=== RUN   TestPricing071
+--- PASS: TestPricing071 (0.00s)
+=== RUN   TestPricing072
+--- PASS: TestPricing072 (0.00s)
+=== RUN   TestPricing073
+--- PASS: TestPricing073 (0.00s)
+=== RUN   TestPricing074
+--- PASS: TestPricing074 (0.00s)
+=== RUN   TestPricing075
+--- PASS: TestPricing075 (0.00s)
+=== RUN   TestPricing076
+--- PASS: TestPricing076 (0.00s)
+=== RUN   TestPricing077
+--- PASS: TestPricing077 (0.00s)
+=== RUN   TestPricing078
+--- PASS: TestPricing078 (0.00s)
+=== RUN   TestPricing079
+--- PASS: TestPricing079 (0.00s)
+=== RUN   TestPricing080
+--- PASS: TestPricing080 (0.00s)
+=== RUN   TestPricing081
+--- PASS: TestPricing081 (0.00s)
+=== RUN   TestPricing082
+--- PASS: TestPricing082 (0.00s)
+=== RUN   TestPricing083
+--- PASS: TestPricing083 (0.00s)
+=== RUN   TestPricing084
+--- PASS: TestPricing084 (0.00s)
+=== RUN   TestPricing085
+--- PASS: TestPricing085 (0.00s)
+=== RUN   TestPricing086
+--- PASS: TestPricing086 (0.00s)
+=== RUN   TestPricing087
+--- PASS: TestPricing087 (0.00s)
+=== RUN   TestPricing088
+--- PASS: TestPricing088 (0.00s)
+=== RUN   TestPricing089
+--- PASS: TestPricing089 (0.00s)
+=== RUN   TestPricing090
+--- PASS: TestPricing090 (0.00s)
+=== RUN   TestPricing091
+--- PASS: TestPricing091 (0.00s)
+=== RUN   TestPricing092
+--- PASS: TestPricing092 (0.00s)
+=== RUN   TestPricing093
+--- PASS: TestPricing093 (0.00s)
+=== RUN   TestPricing094
+--- PASS: TestPricing094 (0.00s)
+=== RUN   TestPricing095
+--- PASS: TestPricing095 (0.00s)
+=== RUN   TestPricing096
+--- PASS: TestPricing096 (0.00s)
+=== RUN   TestPricing097
+--- PASS: TestPricing097 (0.00s)
+=== RUN   TestPricing098
+--- PASS: TestPricing098 (0.00s)
+=== RUN   TestPricing099
+--- PASS: TestPricing099 (0.00s)
+=== RUN   TestPricing100
+--- PASS: TestPricing100 (0.00s)
+=== RUN   TestPricing101
+--- PASS: TestPricing101 (0.00s)
+=== RUN   TestPricing102
+--- PASS: TestPricing102 (0.00s)
+=== RUN   TestPricing103
+--- PASS: TestPricing103 (0.00s)
+=== RUN   TestPricing104
+--- PASS: TestPricing104 (0.00s)
+=== RUN   TestPricing105
+--- PASS: TestPricing105 (0.00s)
+=== RUN   TestPricing106
+--- PASS: TestPricing106 (0.00s)
+=== RUN   TestPricing107
+--- PASS: TestPricing107 (0.00s)
+=== RUN   TestPricing108
+--- PASS: TestPricing108 (0.00s)
+=== RUN   TestPricing109
+--- PASS: TestPricing109 (0.00s)
+=== RUN   TestPricing110
+--- PASS: TestPricing110 (0.00s)
+=== RUN   TestPricing111
+--- PASS: TestPricing111 (0.00s)
+=== RUN   TestPricing112
+--- PASS: TestPricing112 (0.00s)
+=== RUN   TestPricing113
+--- PASS: TestPricing113 (0.00s)
+=== RUN   TestPricing114
+--- PASS: TestPricing114 (0.00s)
+=== RUN   TestPricing115
+--- PASS: TestPricing115 (0.00s)
+=== RUN   TestPricing116
+--- PASS: TestPricing116 (0.00s)
+=== RUN   TestPricing117
+--- PASS: TestPricing117 (0.00s)
+=== RUN   TestPricing118
+--- PASS: TestPricing118 (0.00s)
+=== RUN   TestPricing119
+--- PASS: TestPricing119 (0.00s)
+=== RUN   TestPricing120
+--- PASS: TestPricing120 (0.00s)
+=== RUN   TestPricing121
+--- PASS: TestPricing121 (0.00s)
+=== RUN   TestPricing122
+--- PASS: TestPricing122 (0.00s)
+=== RUN   TestPricing123
+--- PASS: TestPricing123 (0.00s)
+=== RUN   TestPricing124
+--- PASS: TestPricing124 (0.00s)
+=== RUN   TestPricing125
+--- PASS: TestPricing125 (0.00s)
+=== RUN   TestPricing126
+--- PASS: TestPricing126 (0.00s)
+=== RUN   TestPricing127
+--- PASS: TestPricing127 (0.00s)
+=== RUN   TestPricing128
+--- PASS: TestPricing128 (0.00s)
+=== RUN   TestPricing129
+--- PASS: TestPricing129 (0.00s)
+=== RUN   TestPricing130
+--- PASS: TestPricing130 (0.00s)
+=== RUN   TestPricing131
+--- PASS: TestPricing131 (0.00s)
+=== RUN   TestPricing132
+--- PASS: TestPricing132 (0.00s)
+=== RUN   TestPricing133
+--- PASS: TestPricing133 (0.00s)
+=== RUN   TestPricing134
+--- PASS: TestPricing134 (0.00s)
+=== RUN   TestPricing135
+--- PASS: TestPricing135 (0.00s)
+=== RUN   TestPricing136
+--- PASS: TestPricing136 (0.00s)
+=== RUN   TestPricing137
+--- PASS: TestPricing137 (0.00s)
+=== RUN   TestPricing138
+--- PASS: TestPricing138 (0.00s)
+=== RUN   TestPricing139
+--- PASS: TestPricing139 (0.00s)
+=== RUN   TestPricing140
+--- PASS: TestPricing140 (0.00s)
+=== RUN   TestPricing141
+--- PASS: TestPricing141 (0.00s)
+=== RUN   TestPricing142
+--- PASS: TestPricing142 (0.00s)
+=== RUN   TestPricing143
+--- PASS: TestPricing143 (0.00s)
+=== RUN   TestPricing144
+--- PASS: TestPricing144 (0.00s)
+=== RUN   TestPricing145
+--- PASS: TestPricing145 (0.00s)
+=== RUN   TestPricing146
+--- PASS: TestPricing146 (0.00s)
+=== RUN   TestPricing147
+--- PASS: TestPricing147 (0.00s)
+=== RUN   TestPricing148
+--- PASS: TestPricing148 (0.00s)
+=== RUN   TestPricing149
+--- PASS: TestPricing149 (0.00s)
+=== RUN   TestPricing150
+--- PASS: TestPricing150 (0.00s)
+=== RUN   TestPricing151
+--- PASS: TestPricing151 (0.00s)
+=== RUN   TestPricing152
+--- PASS: TestPricing152 (0.00s)
+=== RUN   TestPricing153
+--- PASS: TestPricing153 (0.00s)
+=== RUN   TestPricing154
+--- PASS: TestPricing154 (0.00s)
+=== RUN   TestPricing155
+--- PASS: TestPricing155 (0.00s)
+=== RUN   TestPricing156
+--- PASS: TestPricing156 (0.00s)
+=== RUN   TestPricing157
+--- PASS: TestPricing157 (0.00s)
+=== RUN   TestPricing158
+--- PASS: TestPricing158 (0.00s)
+=== RUN   TestPricing159
+--- PASS: TestPricing159 (0.00s)
+=== RUN   TestPricing160
+--- PASS: TestPricing160 (0.00s)
+=== RUN   TestPricing161
+--- PASS: TestPricing161 (0.00s)
+=== RUN   TestPricing162
+--- PASS: TestPricing162 (0.00s)
+=== RUN   TestPricing163
+--- PASS: TestPricing163 (0.00s)
+=== RUN   TestPricing164
+--- PASS: TestPricing164 (0.00s)
+=== RUN   TestPricing165
+--- PASS: TestPricing165 (0.00s)
+=== RUN   TestPricing166
+--- PASS: TestPricing166 (0.00s)
+=== RUN   TestPricing167
+--- PASS: TestPricing167 (0.00s)
+=== RUN   TestPricing168
+--- PASS: TestPricing168 (0.00s)
+=== RUN   TestPricing169
+--- PASS: TestPricing169 (0.00s)
+=== RUN   TestPricing170
+--- PASS: TestPricing170 (0.00s)
+=== RUN   TestPricing171
+--- PASS: TestPricing171 (0.00s)
+=== RUN   TestPricing172
+--- PASS: TestPricing172 (0.00s)
+=== RUN   TestPricing173
+--- PASS: TestPricing173 (0.00s)
+=== RUN   TestPricing174
+--- PASS: TestPricing174 (0.00s)
+=== RUN   TestPricing175
+--- PASS: TestPricing175 (0.00s)
+=== RUN   TestPricing176
+--- PASS: TestPricing176 (0.00s)
+=== RUN   TestPricing177
+--- PASS: TestPricing177 (0.00s)
+=== RUN   TestPricing178
+--- PASS: TestPricing178 (0.00s)
+=== RUN   TestPricing179
+--- PASS: TestPricing179 (0.00s)
+=== RUN   TestPricing180
+--- PASS: TestPricing180 (0.00s)
+=== RUN   TestPricing181
+--- PASS: TestPricing181 (0.00s)
+=== RUN   TestPricing182
+--- PASS: TestPricing182 (0.00s)
+=== RUN   TestPricing183
+--- PASS: TestPricing183 (0.00s)
+=== RUN   TestPricing184
+--- PASS: TestPricing184 (0.00s)
+=== RUN   TestPricing185
+--- PASS: TestPricing185 (0.00s)
+=== RUN   TestPricing186
+--- PASS: TestPricing186 (0.00s)
+=== RUN   TestPricing187
+--- PASS: TestPricing187 (0.00s)
+=== RUN   TestPricing188
+--- PASS: TestPricing188 (0.00s)
+=== RUN   TestPricing189
+--- PASS: TestPricing189 (0.00s)
+=== RUN   TestPricing190
+--- PASS: TestPricing190 (0.00s)
+=== RUN   TestPricing191
+--- PASS: TestPricing191 (0.00s)
+=== RUN   TestPricing192
+--- PASS: TestPricing192 (0.00s)
+=== RUN   TestPricing193
+--- PASS: TestPricing193 (0.00s)
+=== RUN   TestPricing194
+--- PASS: TestPricing194 (0.00s)
+=== RUN   TestPricing195
+--- PASS: TestPricing195 (0.00s)
+=== RUN   TestPricing196
+--- PASS: TestPricing196 (0.00s)
+=== RUN   TestPricing197
+--- PASS: TestPricing197 (0.00s)
+=== RUN   TestPricing198
+--- PASS: TestPricing198 (0.00s)
+=== RUN   TestPricing199
+--- PASS: TestPricing199 (0.00s)
+=== RUN   TestPricing200
+--- PASS: TestPricing200 (0.00s)
+=== RUN   TestPricing201
+--- PASS: TestPricing201 (0.00s)
+=== RUN   TestPricing202
+--- PASS: TestPricing202 (0.00s)
+=== RUN   TestPricing203
+--- PASS: TestPricing203 (0.00s)
+=== RUN   TestPricing204
+--- PASS: TestPricing204 (0.00s)
+=== RUN   TestPricing205
+--- PASS: TestPricing205 (0.00s)
+=== RUN   TestPricing206
+--- PASS: TestPricing206 (0.00s)
+=== RUN   TestPricing207
+--- PASS: TestPricing207 (0.00s)
+=== RUN   TestPricing208
+--- PASS: TestPricing208 (0.00s)
+=== RUN   TestPricing209
+--- PASS: TestPricing209 (0.00s)
+=== RUN   TestPricing210
+--- PASS: TestPricing210 (0.00s)
+=== RUN   TestPricing211
+--- PASS: TestPricing211 (0.00s)
+=== RUN   TestPricing212
+--- PASS: TestPricing212 (0.00s)
+=== RUN   TestPricing213
+--- PASS: TestPricing213 (0.00s)
+=== RUN   TestPricing214
+--- PASS: TestPricing214 (0.00s)
+=== RUN   TestPricing215
+--- PASS: TestPricing215 (0.00s)
+=== RUN   TestPricing216
+--- PASS: TestPricing216 (0.00s)
+=== RUN   TestPricing217
+--- PASS: TestPricing217 (0.00s)
+=== RUN   TestPricing218
+--- PASS: TestPricing218 (0.00s)
+=== RUN   TestPricing219
+--- PASS: TestPricing219 (0.00s)
+=== RUN   TestPricing220
+--- PASS: TestPricing220 (0.00s)
+=== RUN   TestPricing221
+--- PASS: TestPricing221 (0.00s)
+=== RUN   TestPricing222
+--- PASS: TestPricing222 (0.00s)
+=== RUN   TestPricing223
+--- PASS: TestPricing223 (0.00s)
+=== RUN   TestPricing224
+--- PASS: TestPricing224 (0.00s)
+=== RUN   TestPricing225
+--- PASS: TestPricing225 (0.00s)
+=== RUN   TestPricing226
+--- PASS: TestPricing226 (0.00s)
+=== RUN   TestPricing227
+--- PASS: TestPricing227 (0.00s)
+=== RUN   TestPricing228
+--- PASS: TestPricing228 (0.00s)
+=== RUN   TestPricing229
+--- PASS: TestPricing229 (0.00s)
+=== RUN   TestPricing230
+--- PASS: TestPricing230 (0.00s)
+=== RUN   TestPricing231
+--- PASS: TestPricing231 (0.00s)
+=== RUN   TestPricing232
+--- PASS: TestPricing232 (0.00s)
+=== RUN   TestPricing233
+--- PASS: TestPricing233 (0.00s)
+=== RUN   TestPricing234
+--- PASS: TestPricing234 (0.00s)
+=== RUN   TestPricing235
+--- PASS: TestPricing235 (0.00s)
+=== RUN   TestPricing236
+--- PASS: TestPricing236 (0.00s)
+=== RUN   TestPricing237
+--- PASS: TestPricing237 (0.00s)
+=== RUN   TestPricing238
+--- PASS: TestPricing238 (0.00s)
+=== RUN   TestPricing239
+--- PASS: TestPricing239 (0.00s)
+=== RUN   TestPricing240
+--- PASS: TestPricing240 (0.00s)
+=== RUN   TestPricing241
+--- PASS: TestPricing241 (0.00s)
+=== RUN   TestPricing242
+--- PASS: TestPricing242 (0.00s)
+=== RUN   TestPricing243
+--- PASS: TestPricing243 (0.00s)
+=== RUN   TestPricing244
+--- PASS: TestPricing244 (0.00s)
+=== RUN   TestPricing245
+--- PASS: TestPricing245 (0.00s)
+=== RUN   TestPricing246
+--- PASS: TestPricing246 (0.00s)
+=== RUN   TestPricing247
+--- PASS: TestPricing247 (0.00s)
+=== RUN   TestPricing248
+--- PASS: TestPricing248 (0.00s)
+=== RUN   TestPricing249
+--- PASS: TestPricing249 (0.00s)
+=== RUN   TestPricing250
+--- PASS: TestPricing250 (0.00s)
+=== RUN   TestPricing251
+--- PASS: TestPricing251 (0.00s)
+=== RUN   TestPricing252
+--- PASS: TestPricing252 (0.00s)
+=== RUN   TestPricing253
+--- PASS: TestPricing253 (0.00s)
+=== RUN   TestPricing254
+--- PASS: TestPricing254 (0.00s)
+=== RUN   TestPricing255
+--- PASS: TestPricing255 (0.00s)
+=== RUN   TestPricing256
+--- PASS: TestPricing256 (0.00s)
+=== RUN   TestPricing257
+--- PASS: TestPricing257 (0.00s)
+=== RUN   TestPricing258
+--- PASS: TestPricing258 (0.00s)
+=== RUN   TestPricing259
+--- PASS: TestPricing259 (0.00s)
+=== RUN   TestPricing260
+--- PASS: TestPricing260 (0.00s)
+=== RUN   TestPricing261
+--- PASS: TestPricing261 (0.00s)
+=== RUN   TestPricing262
+--- PASS: TestPricing262 (0.00s)
+=== RUN   TestPricing263
+--- PASS: TestPricing263 (0.00s)
+=== RUN   TestPricing264
+--- PASS: TestPricing264 (0.00s)
+=== RUN   TestPricing265
+--- PASS: TestPricing265 (0.00s)
+=== RUN   TestPricing266
+--- PASS: TestPricing266 (0.00s)
+=== RUN   TestPricing267
+--- PASS: TestPricing267 (0.00s)
+=== RUN   TestPricing268
+--- PASS: TestPricing268 (0.00s)
+=== RUN   TestPricing269
+--- PASS: TestPricing269 (0.00s)
+=== RUN   TestPricing270
+--- PASS: TestPricing270 (0.00s)
+=== RUN   TestPricing271
+--- PASS: TestPricing271 (0.00s)
+=== RUN   TestPricing272
+--- PASS: TestPricing272 (0.00s)
+=== RUN   TestPricing273
+--- PASS: TestPricing273 (0.00s)
+=== RUN   TestPricing274
+--- PASS: TestPricing274 (0.00s)
+=== RUN   TestPricing275
+--- PASS: TestPricing275 (0.00s)
+=== RUN   TestPricing276
+--- PASS: TestPricing276 (0.00s)
+=== RUN   TestPricing277
+--- PASS: TestPricing277 (0.00s)
+=== RUN   TestPricing278
+--- PASS: TestPricing278 (0.00s)
+=== RUN   TestPricing279
+--- PASS: TestPricing279 (0.00s)
+=== RUN   TestPricing280
+--- PASS: TestPricing280 (0.00s)
+=== RUN   TestPricing281
+--- PASS: TestPricing281 (0.00s)
+=== RUN   TestPricing282
+--- PASS: TestPricing282 (0.00s)
+=== RUN   TestPricing283
+--- PASS: TestPricing283 (0.00s)
+=== RUN   TestPricing284
+--- PASS: TestPricing284 (0.00s)
+=== RUN   TestPricing285
+--- PASS: TestPricing285 (0.00s)
+=== RUN   TestPricing286
+--- PASS: TestPricing286 (0.00s)
+=== RUN   TestPricing287
+--- PASS: TestPricing287 (0.00s)
+=== RUN   TestPricing288
+--- PASS: TestPricing288 (0.00s)
+=== RUN   TestPricing289
+--- PASS: TestPricing289 (0.00s)
+=== RUN   TestPricing290
+--- PASS: TestPricing290 (0.00s)
+=== RUN   TestPricing291
+--- PASS: TestPricing291 (0.00s)
+=== RUN   TestPricing292
+--- PASS: TestPricing292 (0.00s)
+=== RUN   TestPricing293
+--- PASS: TestPricing293 (0.00s)
+=== RUN   TestPricing294
+--- PASS: TestPricing294 (0.00s)
+=== RUN   TestPricing295
+--- PASS: TestPricing295 (0.00s)
+=== RUN   TestPricing296
+--- PASS: TestPricing296 (0.00s)
+=== RUN   TestPricing297
+--- PASS: TestPricing297 (0.00s)
+=== RUN   TestPricing298
+--- PASS: TestPricing298 (0.00s)
+=== RUN   TestPricing299
+--- PASS: TestPricing299 (0.00s)
+=== RUN   TestPricingSkip
+    pricing_test.go:9: needs network
+--- SKIP: TestPricingSkip (0.00s)
+FAIL
+FAIL	github.com/acme/shop/internal/cart	0.412s
+ok  	github.com/acme/shop/internal/pricing	0.201s
+FAIL

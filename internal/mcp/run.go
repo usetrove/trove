@@ -109,9 +109,9 @@ func PendingCommands(r *root.Root) (map[string]Command, string, error) {
 }
 
 // Run implements trove_run. It runs only commands named in the project's
-// allowlist, directly and not through a shell, and returns a condensed result.
-// The full output is stored first; if it cannot be stored, the output is not
-// shortened.
+// allowlist, directly and not through a shell, and returns a condensed result,
+// or for an output of summaryMinBytes or more a summary (runSummary). The full
+// output is stored first; if it cannot be stored, the output is not shortened.
 func Run(ctx context.Context, r *root.Root, store Blob, trust Trust, a RunArgs) (string, error) {
 	cmds, hash, err := PendingCommands(r)
 	if err != nil {
@@ -161,20 +161,17 @@ func Run(ctx context.Context, r *root.Root, store Blob, trust Trust, a RunArgs) 
 		return b.String(), nil
 	}
 	shown := text
-	if cond, changed := optimize.Condense(text); changed {
+	if len(text) >= summaryMinBytes {
+		// Big output: stored whole, summarized by rules (runsummary.go).
+		shown = runSummary(text, id)
+	} else if cond, changed := optimize.Condense(text); changed {
 		shown = cond
-	} else if len(text) > maxInlineBytes {
-		// Too uniform to condense by rules: show the head and tail.
-		lines := splitLines(text)
-		head, n := joinLimited(lines, maxInlineBytes/2)
-		tailStart := max(n, len(lines)-40)
-		shown = head + fmt.Sprintf("[Trove: %d lines trimmed; full output sha256:%s]\n", tailStart-n, id) + strings.Join(lines[tailStart:], "")
 	}
 	b.WriteString(shown)
 	if !strings.HasSuffix(shown, "\n") {
 		b.WriteString("\n")
 	}
-	fmt.Fprintf(&b, "output_id: %s (%d lines; trove_fetch_full returns all of it)\n", id, strings.Count(text, "\n")+1)
+	fmt.Fprintf(&b, "output_id: %s (%d lines; trove_fetch_full returns all of it)\n", id, len(strings.Split(strings.TrimRight(text, "\n"), "\n")))
 	return b.String(), nil
 }
 

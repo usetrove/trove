@@ -575,3 +575,25 @@ func recoveryID(text string) string {
 	h := sha256.Sum256([]byte(text))
 	return hex.EncodeToString(h[:8])
 }
+
+// FirstFailure finds the first line of output that reports a failure and the block the trimmer would keep around
+// it: contextBefore lines before, contextAfter lines after, and the stack trace that follows. lines[from:to] is that
+// block and at is the failure line's index; ok is false when no line reports a failure.
+func FirstFailure(lines []string) (from, at, to int, ok bool) {
+	for i, l := range lines {
+		if !IsFailureLine(l) {
+			continue
+		}
+		keep := make([]bool, len(lines))
+		keepAround(keep, lines, i)
+		from, to = i, i+1
+		for from > 0 && keep[from-1] {
+			from--
+		}
+		for to < len(lines) && keep[to] {
+			to++
+		}
+		return from, i, to, true
+	}
+	return 0, 0, 0, false
+}

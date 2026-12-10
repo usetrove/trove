@@ -30,6 +30,8 @@ func TestHelperProcess(_ *testing.T) {
 	switch args[0] {
 	case "pass":
 		fmt.Println("ok  \texample/pkg\t0.01s")
+	case "bigpass":
+		fmt.Print(bigPassingOutput())
 	case "fail":
 		fmt.Print(bigFailingGoTest())
 		os.Exit(1)
@@ -52,6 +54,15 @@ func bigFailingGoTest() string {
 	b.WriteString("=== RUN   TestBad\n    bad_test.go:12: got 1, want 2\n--- FAIL: TestBad (0.00s)\n")
 	b.WriteString("panic: boom\n\ngoroutine 7 [running]:\nexample/pkg.Do(...)\n\t/src/pkg/do.go:44 +0x1d\n")
 	b.WriteString("FAIL\texample/pkg\t0.123s\nFAIL\n")
+	return b.String()
+}
+
+func bigPassingOutput() string {
+	var b strings.Builder
+	for i := 0; i < 600; i++ {
+		fmt.Fprintf(&b, "=== RUN   TestCase%d\n--- PASS: TestCase%d (0.00s)\n", i, i)
+	}
+	b.WriteString("PASS\nok  \texample/pkg\t0.321s\n")
 	return b.String()
 }
 
@@ -106,7 +117,9 @@ func TestRunPass(t *testing.T) {
 	}
 }
 
-func TestRunFailCondensesAndIsRecoverable(t *testing.T) {
+// A failing run over summaryMinBytes comes back as a summary: status, failing names, counts, the first error and the
+// last lines, and the stored output is the command's own, byte for byte.
+func TestRunFailSummarizesAndIsRecoverable(t *testing.T) {
 	r := runProject(t, map[string][]string{"test": {"fail"}}, nil)
 	blob := &memBlob{}
 	got, err := Run(context.Background(), r, blob, allowAll{}, RunArgs{Name: "test"})
@@ -114,7 +127,8 @@ func TestRunFailCondensesAndIsRecoverable(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := bigFailingGoTest()
-	for _, want := range []string{"test: FAIL (exit 1", "failing: TestBad", "panic: boom", "do.go:44", "bad_test.go:12: got 1, want 2", "lines trimmed; full output sha256:"} {
+	for _, want := range []string{"test: FAIL (exit 1", "failing: TestBad", "panic: boom", "do.go:44", "bad_test.go:12: got 1, want 2",
+		"so it was stored and summarized", "tests: 300 passed, 1 failed, 0 skipped", "first error (line 603)", "last 15 lines:", "(610 lines;"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("result missing %q:\n%s", want, got)
 		}

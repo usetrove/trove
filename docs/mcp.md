@@ -38,7 +38,7 @@ Their definitions are sent with every request, so they are short. `trove mcp sch
 |---|---|
 | `trove_read(path, symbol?, start?, end?)` | Files up to 8 KB and 200 lines come back whole. Larger files return an outline (functions and types with line ranges) plus the symbol or lines you ask for. Outlines exist for Go, Python, JavaScript/TypeScript, Rust, Java, Kotlin, C#, Swift; other types show the first 60 lines. |
 | `trove_search(query, glob?)` | Case-insensitive text search of the project. Ranked (definitions and file-name matches first), identical lines merged, at most 40 results and 5 per file, 6 KB, with a count of what was left out. Skips `.git`, `node_modules`, `vendor`, build folders and `.gitignore`d paths. |
-| `trove_run(name)` | Runs a command from `.trove/commands.toml`. Returns pass or fail, failing test names, errors and stack traces, a short summary, and an `output_id`. |
+| `trove_run(name)` | Runs a command from `.trove/commands.toml`. Returns pass or fail, failing test names, errors and stack traces, a short summary, and an `output_id`. An output of 12 KB or more is stored whole and only summarized: counts, the first error with its trace, and the last 15 lines (below). |
 | `trove_fetch_full(output_id, start?, end?)` | Returns the full stored output, or a line range of it. |
 
 ### Safety
@@ -64,6 +64,21 @@ Their definitions are sent with every request, so they are short. `trove mcp sch
   hashes in `~/.trove/mcp_trust.json` (no paths) and applies to that exact version of the file: any edit,
   such as a `git pull`, withdraws it. `trove mcp trust` works only at a real terminal and has no `--yes`
   flag, so an agent cannot approve a file through its own shell. `trove mcp trust --revoke` withdraws it.
+
+### What `trove_run` returns
+
+Every run starts with the command's name and `PASS`, `FAIL (exit N, …)` or `TIMEOUT`, then the failing test or
+check names it found. The full output is written to the recovery store first; if that fails, nothing is shortened.
+
+- Under 12 KB, the output comes back whole, or condensed the way the output trimmer does it (failures, stack
+  traces, their context and the first and last lines, with marker lines for the rest).
+- From 12 KB, it is summarized by fixed rules, with no model call: a line giving the output's size and its
+  `output_id`; counts of lines that report a failure or a warning, and of passed, failed and skipped tests where
+  the runner prints one line per test (go test, cargo test); the runner's own result line (pytest, jest, vitest,
+  cargo, mocha, rspec); the first error with its context and stack trace, at most 40 lines; and the last 15
+  lines. Lines are clipped at 300 bytes. Every count is counted from the output itself.
+
+`trove_fetch_full(output_id)` returns the whole output byte for byte, or `start` and `end` for a line range.
 
 ### `.trove/commands.toml`
 
