@@ -12,15 +12,6 @@ __pycache__/
 .venv/
 .DS_Store
 
-# bench
-bench/results/
-bench/runs/
-bench/tasks/*/
-!bench/tasks/smoke/
-!bench/tasks/largeout/
-*.egg-info/
-.pytest_cache/
-bench/cache/
 
 # Cloudflare: local deploy config (holds your database id) and build cache
 server/worker/wrangler.local.toml
@@ -32,9 +23,6 @@ server/worker/.dev.vars
 /trove-export-*/
 /trove-*.json
 
-# launch-study VM setup (bench/scripts/launch/00_vm_setup.sh)
-.venv-bench/
-
 # Local-only working files: launch drafts, the internal plan, agent instructions,
 # the demo-video project and repo backups. Kept on disk, never published.
 /docs/launch/
@@ -45,4 +33,3 @@ server/worker/.dev.vars
 /AGENTS.md
 /*.bundle
 /trove-dev-backup.exe
-/bench/VERIFY.md

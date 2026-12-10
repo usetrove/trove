@@ -222,7 +222,7 @@ Known gaps are listed in the changelog. The main ones: T2 and T3 items have no b
 > [!IMPORTANT]
 > **Bottom line.** In a pre-registered study of 30 long Claude Code sessions on Sonnet (`launch-3`, 2026-11-18), Trove's full setup with model routing on cut the estimated cost per session by **25%** (98% interval 21% to 29%), with no drop in tasks passed (measured). The saving comes from model routing, an opt-in option for API-key traffic that sends tool turns to a cheaper model; it never runs on a subscription. To try it, see [Optional: model routing](#optional-model-routing-api-key-users). The Claude Code plugin alone and the safe optimizers have not yet shown a saving on real tasks: on the tasks studied they had almost nothing to remove. Trove makes no savings promise beyond what a study shows.
 
-Trove's benchmark harness (`bench/`) runs real coding tasks in Docker with your own API key. For each run it records whether the task passed and what it cost. Each study is pre-registered: the question, the decision rule and the budget are locked before the first run.
+Trove's benchmark lab runs real coding tasks in Docker on an API key. For each run it records whether the task passed and what it cost. Each study is pre-registered: the question, the decision rule and the budget are locked before the first run. The lab and its run files are kept in a private repository (usetrove/trove-data), so the sources below name files there and cannot be checked from this repository; the method and the decision rule are public in [benchmark methodology](docs/benchmark-methodology.md).
 
 **Decision rule.** Trove recommends an optimizer for automatic use only if its cost reduction is at least 5% and the whole 95% interval lies at or below −5%, with the success rate not falling by more than 5 points and at least 30 pairs. Otherwise the verdict is NEED MORE DATA or DON'T SHIP. A result is never rounded up.
 
@@ -240,7 +240,7 @@ Does the Trove plugin cut cost, and does the plugin plus the gateway with model 
 - **Limits.** Every arm passed every task, so the tasks were easy; the study shows no loss of success, not quality on harder work. Sessions with routing took a median 9.4 s longer (measured). One model, one Claude Code version, this suite only.
 - An earlier launch study (`launch-1`) is published with a correction: its baseline ran Claude Code with `--bare` and the plugin arms could not, so its plugin comparison is confounded. `launch-3` launches every arm the same way.
 
-Report, per-run metadata and the lock: [`bench/published/launch-3/`](bench/published/launch-3/report.md). Reproduce with the runbook in [`bench/scripts/launch/`](bench/scripts/launch/README.md).
+Report, per-run metadata and the lock: `trove-data:published/launch-3/report.md@78bec35542c4` (private). The runbook that produced it is `trove-data:scripts/launch/README.md@78bec35542c4`.
 
 ### 2. Real tasks, two pre-registered studies
 
@@ -260,7 +260,7 @@ The two studies point in opposite directions, which shows how wide the noise is.
 
 **Why nothing shows up.** The gateway's own records say the optimizers had almost nothing to remove. In the SWE-bench study the median session was 5 turns, and `all_safe` removed about 0.2% of input tokens (estimated). A saving of that size cannot move a bill. A longer, tool-heavy session is a different case, which is what the scripted workflows below explore.
 
-Study files and locks are committed in `bench/studies/`; the method is in [benchmark methodology](docs/benchmark-methodology.md). The SWE-bench study ran on a separate bench machine, and its result files are not yet in this repository. To reproduce the first study, fetch the tasks with `python -m trovebench fetch polyglot -n 30 --seed 20261108`, then from `bench/` run `python -m trovebench run --study studies/gateway-cost-2.yaml --tasks <that folder> --batch <folder> --yes`.
+Study files and locks: `trove-data:studies/gateway-cost-2.yaml@78bec35542c4` and `trove-data:studies/swebench-gateway-2.yaml@78bec35542c4` (private); the method is in [benchmark methodology](docs/benchmark-methodology.md). The SWE-bench study ran on a separate bench machine, and its result files were never committed to either repository.
 
 ### 3. Scripted everyday sessions, replayed through the real engine
 

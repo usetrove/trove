@@ -9,7 +9,7 @@ import (
 )
 
 // Resamples is the number of bootstrap resamples. It matches the benchmark
-// lab (bench/config.yaml bootstrap_resamples is larger because it runs offline;
+// lab (bootstrap_resamples in usetrove/trove-data's config.yaml is larger because it runs offline;
 // this runs on every analysis pass, so it is smaller).
 const Resamples = 2000
 

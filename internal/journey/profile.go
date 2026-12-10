@@ -5,7 +5,7 @@
 // synthetic but seeded agent sessions through the real optimizer engine
 // (internal/optimize) and prices both arms with the pinned pricing table
 // (internal/pricing). Every number it produces is ESTIMATED. The live tier
-// (bench/, Python) is the only place a bill is measured.
+// (the benchmark lab, Python, in usetrove/trove-data) is the only place a bill is measured.
 package journey
 
 // Kind is the type of one tool output in a simulated session.

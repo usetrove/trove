@@ -1,7 +1,11 @@
 # Benchmark methodology
 
-How the Trove benchmark lab (`bench/`, Python package `trovebench`) compares coding-agent setups, and
+How the Trove benchmark lab (Python package `trovebench`) compares coding-agent setups, and
 how a result becomes a recommendation. This page is written to be published with the results.
+
+The lab itself, its studies, locks and run files are kept in a private repository, usetrove/trove-data (moved
+there from `bench/` on 2026-12-09). Paths in sections 1 to 10 are in that repository. A published figure names its
+source as `trove-data:<path>@<commit>`. Sections 4a and 11 describe methods that run in Trove itself.
 
 Two rules frame everything: **honest measurement is the product**, and **a wrong number is worse than no
 number**. Every figure is labeled *measured* or *estimated*, and a comparison that cannot be made
@@ -34,7 +38,7 @@ report names task IDs and shows aggregates.
 
 ## 2. Pre-registration
 
-A study is a file in `bench/studies/`. It states, before any run: the hypothesis, the primary
+A study is a file in the lab's `studies/` folder. It states, before any run: the hypothesis, the primary
 metric, the baseline, the conditions, the effort levels, the repeats, the order seed, the analysis
 settings and the ship rule.
 
@@ -86,7 +90,7 @@ All procedures are deterministic given the seed stored in the study.
   interval. If the interval of the gateway's own saving includes zero, the ratio is reported as
   **not estimable**.
 
-The implementation is `bench/trovebench/inference.py`; its tests compare against brute-force
+The implementation is `trovebench/inference.py` in the lab; its tests compare against brute-force
 enumeration and SciPy.
 
 ### 4a. Covariate adjustment in the in-product A/B (pre-registered 2026-11-17)
@@ -133,8 +137,9 @@ to trade against cost.
 ## 6. From results to recommendations
 
 `python -m trovebench defaults --results <study folder>...` generates
-`internal/recommend/defaults.toml` and `internal/experiment/priors.toml` from result folders. Nothing
-is hand-written. It starts from `bench/defaults_seed.toml` (rules of thumb, `evidence = "none"`), and:
+`internal/recommend/defaults.toml` and `internal/experiment/priors.toml` from result folders; the lab's
+`scripts/sync-to-trove.sh` brings them into Trove as a pull request. Nothing
+is hand-written. It starts from the lab's `defaults_seed.toml` (rules of thumb, `evidence = "none"`), and:
 
 - a rule becomes `evidence = "benchmark"`, with the study id and lock hash as `source`, only when the
   study registered a recommendation for it, its pooled result is "ship", and **no effort level is a
@@ -162,7 +167,7 @@ The generated file starts with a header naming its inputs, and CI loads it with 
 
 | | Study | Question | Status |
 |---|---|---|---|
-| a | Parity | No Trove vs plugin only vs gateway only vs both on one Claude Code version: what share of the gateway's saving does the plugin deliver? | harness, analysis and report built; `bench/studies/parity.yaml` registered-ready; real run pending |
+| a | Parity | No Trove vs plugin only vs gateway only vs both on one Claude Code version: what share of the gateway's saving does the plugin deliver? | harness, analysis and report built; `studies/parity.yaml` in the lab registered-ready; real run pending |
 | b | Cascading | Cheap model first, escalate on failing tests, vs the strong model alone | not built |
 | c | Scout subagent | With vs without | not built |
 | d | Settings profiles | Each profile vs default settings | not built |
@@ -194,12 +199,14 @@ only (never generated code or text). Reports publish task IDs and aggregates.
 
 ## 10. Reproducing a study
 
+In the lab repository (usetrove/trove-data), with a Trove checkout next to it:
+
 ```
-pip install -e "bench[dev,report]"
-python -m trovebench prereg bench/studies/parity.yaml      # lock the design
-python -m trovebench plan   --study bench/studies/parity.yaml    # estimate; spends nothing
-python -m trovebench run    --study bench/studies/parity.yaml --yes
-python -m trovebench report --batch bench/results/<date>/<study-id>
+pip install -e ".[dev,report]"
+python -m trovebench prereg studies/parity.yaml      # lock the design
+python -m trovebench plan   --study studies/parity.yaml    # estimate; spends nothing
+python -m trovebench run    --study studies/parity.yaml --yes
+python -m trovebench report --batch results/<date>/<study-id>
 ```
 
 `--simulate <effects.yaml>` runs synthetic, Docker-free runs to exercise the pipeline. It measures

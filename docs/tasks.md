@@ -10,7 +10,7 @@ active. Nothing is on by default.
 
 Read as raw page text on 2026-11-05 (append `.md` to a code.claude.com docs URL;
 the fetch tool's summaries are not evidence). Claude Code 2.1.318 is pinned in
-`bench/`. The machine-readable form is `internal/tasks/catalog/claude_code.toml`;
+the benchmark lab (usetrove/trove-data). The machine-readable form is `internal/tasks/catalog/claude_code.toml`;
 a field not marked `verified = "verbatim"` there is never written.
 
 | Detail | Source | Result |
@@ -267,7 +267,7 @@ does not undo anything itself.
 - **The agent may not follow the command.** The cascade is instructions, not
   enforcement; the "which model finished" statement is the agent's own words,
   which Trove does not read.
-- **No benchmark comparison yet.** `bench/` has one model per run and no
+- **No benchmark comparison yet.** The benchmark lab has one model per run and no
   cascade condition. Cascade vs strong-only on cost and success needs a
   per-condition model and a fixture where the cheap model fails. It costs API
   money to run, so it has not been run. No savings figure is claimed anywhere.

@@ -14,8 +14,9 @@ import (
 //go:embed priors.toml
 var embeddedPriors []byte
 
-// Ship rule from the benchmark lab (bench/config.yaml). An optimizer is only
-// suggested when the lab's evidence clears it.
+// Ship rule from the benchmark lab (config.yaml in usetrove/trove-data, whose
+// trovebench/defaults_gen.py mirrors these constants and tests that they match).
+// An optimizer is only suggested when the lab's evidence clears it.
 const (
 	ShipMinCostReduction = 0.05 // min_cost_reduction_pct
 	ShipSuccessMargin    = 0.05 // success_margin_pts, as a fraction

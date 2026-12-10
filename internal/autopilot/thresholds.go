@@ -26,7 +26,8 @@ func UsePlaceholderThresholdsForTest() (restore func()) {
 }
 
 // TierThresholds are the trial numbers a pre-registered benchmark set for one technique tier (plan item 10.7).
-// `python -m trovebench thresholds` writes them from published results; bench/scripts/launch/04_report.sh runs it.
+// `python -m trovebench thresholds` in usetrove/trove-data writes them from published results, and that repository's
+// scripts/sync-to-trove.sh brings them here as a pull request.
 type TierThresholds struct {
 	ProbationMinSessionsPerArm int     `toml:"probation_min_sessions_per_arm"`
 	TestFailMarginPts          float64 `toml:"test_fail_margin_pts"`

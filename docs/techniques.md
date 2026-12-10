@@ -73,8 +73,8 @@ The last four columns come from the registry (`internal/technique`), and a test 
 
 - **Agents**: per agent, `tested` where [supported-agents.md](supported-agents.md) records a real run with the technique
   on, `documented` where it was built from the agent's documentation and not run there yet, `none` where the agent's
-  adapter cannot express it. The only recorded run is `launch-3` (Claude Code 2.1.319, 2026-11-18), so only what
-  launch-3 had on is tested. Codex, Cursor and Gemini CLI follow their hook adapters; OpenCode follows
+  adapter cannot express it. The only recorded run is `launch-3` (Claude Code 2.1.319, 2026-11-18; its files are in the private
+  benchmark lab, usetrove/trove-data), so only what launch-3 had on is tested. Codex, Cursor and Gemini CLI follow their hook adapters; OpenCode follows
   [opencode.md](opencode.md). A dash means nothing runs it yet.
 - **Apply**: how it reaches the agent: `hook`, `setting`, `subagent_file`, `context_text`, `wrapped_tool` or `gateway`.
 - **Checkpoint**: when in a session it acts: `session_start`, `prompt_submit`, `pre_compaction`, `subagent_spawn`,

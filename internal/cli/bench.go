@@ -67,7 +67,7 @@ func newJourneys(a *App) *cobra.Command {
 				return journeyCalibrate(a, calibrate, outDir)
 			}
 			if tier != "offline" {
-				return fmt.Errorf("the %q tier is not available from this command. The live tier runs real agent sessions on your API key and needs a budget you approve first; it runs from the bench/ directory", tier)
+				return fmt.Errorf("the %q tier is not available from this command. The live tier runs real agent sessions on your API key and needs a budget you approve first; it runs in the benchmark lab, which is kept in a separate repository and is not part of this command", tier)
 			}
 			ver, err := mcp.MeasureSchema(context.Background(), mcp.Options{Version: "bench"})
 			if err != nil {

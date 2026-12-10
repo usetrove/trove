@@ -11,6 +11,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Before and after (docs/report.md): with `optimize-v2` on, `trove report` compares your sessions before the hooks were armed with those since, per session (cost, tokens sent per request, requests, tool errors), with sample sizes and a 95% check. Labeled as not a controlled test.
 
 ### Changed
+- The benchmark lab (`bench/`) moved to a private repository, usetrove/trove-data, with its history. The three files it generates (`internal/recommend/defaults.toml`, `internal/experiment/priors.toml`, `internal/autopilot/thresholds.toml`) stay here and now arrive by pull request from that repository. Published figures name their source as `trove-data:<path>@<commit>`. `scripts/workflows.sh` and `docs/workflows/` (the scripted-workflows replay) stay public.
 - Session end reads the agent's history while a hook judged per use is on, not only during a trial, and before the guardrail runs, so the session that just ended is valued at once.
 
 ## [0.6.0] - 2026-11-26

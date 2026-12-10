@@ -20,8 +20,8 @@ func init() {
 // launch-3 (2026-11-18, Claude Code 2.1.319: gateway, model routing, plugin hooks and the MCP server), and launch-3 had
 // on: the hooks hook_repeat_read, hook_read_limit, hook_quiet_commands, noise_normalizer, hook_output_dedup,
 // hook_read_outline, hook_large_output and output_trimmer, and in the gateway noise_normalizer,
-// duplicate_result_collapser, verbosity_steer and model_router (bench/trovebench/conditions.py at the study's locked
-// commit 72caa71). Every other technique is documented at best. Codex, Cursor and Gemini CLI follow what their hook
+// duplicate_result_collapser, verbosity_steer and model_router (trovebench/conditions.py in usetrove/trove-data, at
+// the study's locked commit 72caa71, a Trove commit from before the lab moved there). Every other technique is documented at best. Codex, Cursor and Gemini CLI follow what their hook
 // adapters can express (internal/hooks/agents.go, internal/cli/hooks.go); OpenCode follows docs/opencode.md.
 var (
 	claudeTested = AgentSupport{Agent: AgentClaudeCode, MinVersion: "2.1.319", MaxVersion: "2.1.319", Status: SupportTested}

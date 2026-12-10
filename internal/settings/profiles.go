@@ -26,7 +26,7 @@ type Value struct {
 	Key     string   `toml:"key" json:"key"`
 	Value   string   `toml:"value" json:"value,omitempty"` // int, enum and string settings
 	List    []string `toml:"list" json:"list,omitempty"`   // string_list settings
-	// Evidence is "none" or a reference such as "bench:2026-12-01-quickfix" or
+	// Evidence is "none" or a reference such as "trove-data:2026-12-01-quickfix" or
 	// "ab:<id>". It is a pointer to a result, never a claim by itself.
 	Evidence string `toml:"evidence" json:"evidence"`
 	// Regressed is set when a benchmark or A/B showed worse task success.

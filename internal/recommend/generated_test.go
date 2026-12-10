@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The benchmark lab generates defaults.toml (python -m trovebench defaults). This test loads a
+// The benchmark lab (usetrove/trove-data) generates defaults.toml (python -m trovebench defaults). This test loads a
 // generated file through the real loader so a schema drift between the generator and Go fails
 // here, not in a user's `trove recommend`. It runs only when TROVE_GENERATED_DEFAULTS names a file.
 func TestGeneratedDefaultsLoad(t *testing.T) {
