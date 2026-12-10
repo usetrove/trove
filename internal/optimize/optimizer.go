@@ -78,6 +78,9 @@ type Session struct {
 	// or a hash of the subagent's id. A subagent has its own context, so what one of them read is not in the
 	// other's, and repeat_read only judges a read against earlier reads from the same context.
 	Context string
+	// Stat describes the file a Read call is about, for repeat_read and read_limit. Nil means StatFile, which
+	// looks at the file on disk now; a replay of a session log supplies the file as the log recorded it.
+	Stat func(path string, limit int, hash bool) (FileStat, bool)
 	// TroveRun is true when Trove's MCP server is registered with the agent, so
 	// trove_run exists to be suggested.
 	TroveRun bool
