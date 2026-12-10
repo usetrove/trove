@@ -30,6 +30,11 @@ prompt text and no credentials.
 `PRINCIPLES.md` rule 6 reads: every optimization is opt-in, one at a time or by agreeing once to a named policy.
 Autopilot is that policy. The project owner approved the change on 2026-11-13.
 
+Promotions happen at session boundaries, with one exception: a hook that rule 5 lets switch at any time (it changes
+only the current tool call or its output, or adds context after the cached prefix for the current prompt) may be
+promoted mid-session, measured per call against a randomized holdout of the calls it would act on. A technique that
+is on and acts on some calls but not others, because of its trigger or the holdout, is not being switched.
+
 On 2026-11-24 the owner approved one exception: a named policy may switch on, at the next session boundary and
 without shadow evidence, a **T1 guard that never changes a request** (it only warns the user, or stops one prompt
 once). It is still measured and rolled back by its own guardrail. The optimize policy uses it for three guards and
@@ -154,8 +159,9 @@ off -> shadow -> candidate -> on -> (rolled_back -> shadow)
 
 - Gateway optimizers, and anything that changes the cached prefix, change state only when a new session starts.
 - A hook that changes only the current tool call or its output, or adds context after the cached prefix for the
-  current prompt, may switch on or off at any time. Today Autopilot still pins every hook's state at `SessionStart`;
-  switching hooks per call needs per-call measurement first.
+  current prompt, may switch on or off at any time, and rule 6 lets a policy promote one mid-session once it is
+  measured per call against a randomized holdout. Today Autopilot still pins every hook's state at `SessionStart`;
+  per-call measurement is not built yet.
 - Anything may switch off at any time (the kill switch, a guardrail rollback).
 - Within a session, transforms are pure functions of the request. The same history gives byte-identical output.
 - An optimizer that touches the cached prefix needs a stricter promotion rule than one that does not.
