@@ -173,8 +173,8 @@ func TrialPolicy() Policy { return PolicyV3() }
 //     routine steer, the routine subagents and the Explore override, and Ponytail (T2 and T3), held until a benchmark
 //     verdict exists and then tried on the user's own sessions; and the subagent cache lifetime, through the settings
 //     policy's own rules.
-//   - Shadow only: the two code-write nudges, the command output filters, the delta re-read, the search grouping and
-//     the repeated-failure note.
+//   - Shadow only: the two code-write nudges, the command output filters, the delta re-read, the search grouping, the
+//     repeated-failure note and the MCP trim.
 func PolicyOptimize() Policy {
 	p := PolicyV2()
 	p.Name = config.AutopilotPolicyOptimize
@@ -182,11 +182,11 @@ func PolicyOptimize() Policy {
 	p.Direct = []string{config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact}
 	p.Held = []string{config.OptimizerHookRoutineSteer, tasks.FeatureRoutine, tasks.FeatureExplore, RuleTrialName("ponytail")}
 	// The command filter, the delta re-read and the search grouping were added to shadow only by the owner on
-	// 2026-12-10, and the repeated-failure note on 2026-12-13 (plan Phase 3, shadow first): their estimates and held-out
+	// 2026-12-10, and the repeated-failure note and the MCP trim on 2026-12-13 (plan Phase 3, shadow first): their estimates and held-out
 	// calls build up before anyone decides to arm them, which would need a new yes (and, for the T2 note, a benchmark
 	// verdict).
 	p.ShadowOnly = []string{config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch, config.OptimizerHookCommandFilter,
-		config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookRepeatFailure}
+		config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookRepeatFailure, config.OptimizerHookMCPTrim}
 	p.Outcome = OutcomeBill
 	return p
 }

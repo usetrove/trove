@@ -21,7 +21,7 @@ var optT0 = time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 
 // The policy names exactly the list the owner approved on 2026-11-24, in its three groups, and no name twice. The
 // owner added hook_command_filter, hook_delta_reread and hook_search_group to shadow only on 2026-12-10, and
-// hook_repeat_failure on 2026-12-13.
+// hook_repeat_failure and hook_mcp_trim on 2026-12-13.
 func TestOptimizePolicyNamesTheApprovedList(t *testing.T) {
 	p := PolicyOptimize()
 	want := map[string][]string{
@@ -30,7 +30,7 @@ func TestOptimizePolicyNamesTheApprovedList(t *testing.T) {
 		"probation": {optimize.OptimizerEffortRoutinePrompts, optimize.OptimizerThinkingClear},
 		"held":      {config.OptimizerHookRoutineSteer, tasks.FeatureRoutine, tasks.FeatureExplore, "ext_ponytail"},
 		"shadowOnly": {config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch, config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread,
-			config.OptimizerHookSearchGroup, config.OptimizerHookRepeatFailure},
+			config.OptimizerHookSearchGroup, config.OptimizerHookRepeatFailure, config.OptimizerHookMCPTrim},
 	}
 	got := map[string][]string{"direct": p.Direct, "eligible": p.Eligible, "probation": p.Probation, "held": p.Held, "shadowOnly": p.ShadowOnly}
 	for g, w := range want {
