@@ -215,7 +215,7 @@ func hookRewritesCheck(a *App, dir string, optimizerState func(string) string) c
 	d := "every enabled rewrite has been seen to work"
 	if v := installedClaudeVersion(a); v != "" {
 		for _, e := range caps.Entries {
-			if e.Agent == "claude" && (e.Method == "live" || e.Method == "session") && e.AgentVersion != v {
+			if e.Agent == "claude" && (e.Method == "live" || e.Method == "session" || e.Method == hookcaps.MethodShipped) && e.AgentVersion != v {
 				return check{name, statusWarn, fmt.Sprintf("tested on Claude Code %s, but %s is installed now; an update can change what hooks may rewrite", e.AgentVersion, v),
 					"run `trove hooks verify` again"}
 			}
@@ -236,10 +236,38 @@ func capReason(c hooks.Capabilities, tool string) string {
 	switch {
 	case !ok:
 		return "never probed on this machine"
-	case e.Method != "live" && e.Method != "session":
+	case e.Method != "live" && e.Method != "session" && e.Method != hookcaps.MethodShipped:
 		return "only the documentation was read; no test in a real session yet"
 	}
 	return e.Evidence
+}
+
+// applyShipped stores the hook rewrite results Trove ships for the installed Claude Code version
+// (docs/hook-capabilities.json), so a user on a listed version skips the manual hook test for the tools it covers.
+// It never overrides the user's own live or session result for that version. It returns the version and the tools
+// now covered by a shipped or own result; a version not listed covers none, and its rewrites stay in shadow.
+func applyShipped(a *App, dir string) (version string, covered []string, err error) {
+	version = installedClaudeVersion(a)
+	if version == "" {
+		return "", nil, nil
+	}
+	return applyShippedFor(dir, version)
+}
+
+func applyShippedFor(dir, version string) (string, []string, error) {
+	caps, n := hookcaps.ApplyShipped(hooks.LoadCapabilities(dir), "claude", version)
+	if n > 0 {
+		if err := hooks.SaveCapabilities(dir, caps); err != nil {
+			return version, nil, fmt.Errorf("could not save the shipped hook test results: %v. Check the permissions of %s", err, dir)
+		}
+	}
+	var covered []string
+	for _, s := range hookcaps.Shipped("claude", version) {
+		if e, ok := caps.Find("claude", s.Tool); ok && e.AgentVersion == version && (e.Method == hookcaps.MethodShipped || e.Method == "live" || e.Method == "session") {
+			covered = append(covered, s.Tool)
+		}
+	}
+	return version, covered, nil
 }
 
 func installedClaudeVersion(a *App) string {

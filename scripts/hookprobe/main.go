@@ -6,6 +6,10 @@
 //	go run ./scripts/hookprobe --live --max-usd 0.25            # real sessions; costs a few cents
 //	go run ./scripts/hookprobe --live --max-usd 0.25 --record-dir internal/hooks/testdata/recorded
 //
+// A live run also merges its results into the hook test results Trove ships (--ship, by default
+// docs/hook-capabilities.json and its embedded copy internal/hookcaps/known.json), so users on that Claude Code
+// version skip the manual hook test. A documentation-only run ships nothing.
+//
 // --live runs your own `claude`, and it is refused unless ANTHROPIC_API_KEY is set:
 // Trove does not start model requests on a Claude.ai login. It never reads the key.
 // The same code backs `trove hooks probe`; this is the version that needs no built
@@ -21,6 +25,7 @@ import (
 	"os/signal"
 	"strings"
 
+	"github.com/usetrove/trove/internal/hookcaps"
 	"github.com/usetrove/trove/internal/hooks/probe"
 )
 
@@ -34,7 +39,8 @@ func main() {
 	model := flag.String("model", "claude-haiku-5-5", "model for the probe sessions")
 	claude := flag.String("claude", "claude", "path of the Claude Code binary")
 	tools := flag.String("tools", strings.Join(probe.DefaultTools, ","), "comma-separated tools to probe")
-	out := flag.String("out", "docs/hook-capabilities.json", "where to write the JSON result ('-' for stdout, '' for none)")
+	out := flag.String("out", "", "where to write the whole probe report as JSON ('-' for stdout, '' for none)")
+	ship := flag.String("ship", "docs/hook-capabilities.json", "after a live run, merge its results into this shipped file and its embedded copy ('' for none)")
 	record := flag.String("record-dir", "", "save redacted copies of the hook inputs the agent sent (test fixtures)")
 	flag.Parse()
 
@@ -61,6 +67,18 @@ func main() {
 	default:
 		if err := os.WriteFile(*out, append(b, '\n'), 0o644); err != nil { //nolint:gosec // a committed report
 			fail(err)
+		}
+	}
+	if *ship != "" && rep.Live {
+		k := hookcaps.LoadKnown().WithLive(rep.Capabilities.Entries)
+		b, err := k.Marshal()
+		if err != nil {
+			fail(err)
+		}
+		for _, p := range []string{*ship, "internal/hookcaps/known.json"} {
+			if err := os.WriteFile(p, b, 0o644); err != nil { //nolint:gosec // committed files
+				fail(fmt.Errorf("%v; run this from the repository root", err))
+			}
 		}
 	}
 	mode := "docs only (nothing was run)"

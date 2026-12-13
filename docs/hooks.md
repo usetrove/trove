@@ -259,7 +259,16 @@ Codex CLI could not be run here. Its documentation says a `PreToolUse` hook can 
 "are parsed but not supported yet". So Codex gets the Bash input rewrite from documentation only, no output
 rewriting, and the probe records that as a docs result, not a measurement.
 
-The last probe result on this repo's development machine is `docs/hook-capabilities.json`.
+**Shipped results.** `docs/hook-capabilities.json` lists the live probe results the Trove project ran, per Claude Code
+version (under `known`), with what each agent's documentation says (under `documented`, never counted). The binary
+carries a copy. `trove setup`, `trove hooks verify` and the plugin's session start (after a Claude Code update) read
+it: on a listed version, the tools it covers are stored as tested (`method: shipped`, with the version and the
+probe's date in the evidence), so you skip the manual test for them; `trove hooks verify` then tests only the other
+tools, or says nothing is left to test. Your own live or session result for the same version always wins. A version
+that is not listed gets nothing from it, so its rewriting optimizers stay in shadow until a probe or
+`trove hooks verify` passes; an exact version match is required, never a nearby one. A new version is added by a live
+run of `go run ./scripts/hookprobe --live --max-usd 0.25`, which merges its results into the file and its embedded
+copy (`--ship`); a documentation-only run ships nothing.
 
 ### Guarantees
 

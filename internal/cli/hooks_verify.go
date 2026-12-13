@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -22,6 +23,7 @@ type hooksVerifyFlags struct {
 	sawBlock    string
 	sawSystem   string
 	promptCtx   bool
+	toolsSet    bool // --tools was given: test exactly those, shipped results or not
 }
 
 func newHooksVerify(a *App) *cobra.Command {
@@ -37,7 +39,10 @@ func newHooksVerify(a *App) *cobra.Command {
 			"model was shown, so for the output result you say whether the model's reply contained the replacement text, with\n" +
 			"--saw-output. That result is stored as reported by you. The test hooks stop on their own after an hour.",
 		Args: cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error { return runHooksVerify(a, fl) },
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			fl.toolsSet = cmd.Flags().Changed("tools")
+			return runHooksVerify(a, fl)
+		},
 	}
 	c.Flags().BoolVar(&fl.finish, "finish", false, "read the record of the session you ran and store the result")
 	c.Flags().BoolVar(&fl.cancel, "cancel", false, "remove a prepared session and its settings file")
@@ -82,6 +87,19 @@ func runHooksVerify(a *App, fl hooksVerifyFlags) error {
 		return a.emit(verifyReport{Notes: []string{"Removed the prepared session."}}, "Removed the prepared session.")
 	case fl.finish:
 		return finishVerify(a, dir, state, fl)
+	}
+	// On a Claude Code version Trove ships live results for, the tools they cover need no test of their own.
+	ver, covered, err := applyShipped(a, dir)
+	if err != nil {
+		return err
+	}
+	if len(covered) > 0 && !fl.toolsSet {
+		fl.tools = withoutTools(fl.tools, covered)
+		note := fmt.Sprintf("Trove ships hook test results for Claude Code %s, so %s need no test; they are stored as tested.", ver, strings.Join(covered, ", "))
+		if len(fl.tools) == 0 {
+			return a.emit(verifyReport{AgentVersion: ver, Notes: []string{note}}, note+"\nNothing to test. To test them anyway, run `trove hooks verify --tools "+strings.Join(covered, ",")+"`.")
+		}
+		_, _ = fmt.Fprintf(a.Err, "%s Testing the rest: %s.\n\n", note, strings.Join(fl.tools, ", "))
 	}
 	bin, err := troveBinary(a)
 	if err != nil {
@@ -171,5 +189,16 @@ func mergeTools(old hooks.Capabilities, fresh []hooks.Capability) hooks.Capabili
 		}
 	}
 	out.Entries = append(out.Entries, fresh...)
+	return out
+}
+
+// withoutTools is tools less the ones in drop, in order.
+func withoutTools(tools, drop []string) []string {
+	var out []string
+	for _, t := range tools {
+		if !slices.Contains(drop, t) {
+			out = append(out, t)
+		}
+	}
 	return out
 }

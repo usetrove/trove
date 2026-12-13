@@ -116,7 +116,9 @@ use, so it stays out.
   period and no probation. Each still acts only on a call that meets its trigger.
 - **Held when it cannot act.** If something it needs is missing (the MCP server, or a hook test showing Claude Code
   honours a replaced output), Autopilot keeps it in shadow and `trove status` says what is missing. Documentation
-  alone never counts as that test (`hookcaps`); `trove hooks verify` runs it in a session you start.
+  alone never counts as that test (`hookcaps`); `trove hooks verify` runs it in a session you start. On a Claude Code version Trove
+  ships live results for (`docs/hook-capabilities.json`), setup stores them and the test is skipped for the tools
+  they cover.
 - **Judged per use, rolled back on its own.** Its existing guardrail (fetch-back, re-read) and the net-value rule
   (`hook_net_value`) both apply. A rollback holds it in shadow for the cool-down, after which it is armed again, at
   most `MaxAttempts` times, the same state machine as the guards.
