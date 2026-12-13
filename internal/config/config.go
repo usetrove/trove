@@ -350,6 +350,10 @@ const (
 	// OptimizerHookEditBatch adds a note on the third Edit to the same file in one turn, suggesting one Write or a
 	// single sed when the edits are mechanical (T2, technique B27). It never denies.
 	OptimizerHookEditBatch = "hook_edit_batch"
+	// OptimizerHookRepeatFailure adds a one-line note beside a shell command's third failure in a row with the same
+	// error, suggesting a different approach (PostToolUseFailure additionalContext; T2, technique C19). It changes no
+	// command or output; the session ledger keeps only a hash of the command and error, and the count.
+	OptimizerHookRepeatFailure = "hook_repeat_failure"
 	// OptimizerHookSessionCheckpoint keeps a short note of the session's state (task, files changed, branch,
 	// failing tests) at PreCompact, SessionEnd and context-fill milestones, and adds it back, fenced as recovered
 	// data, at SessionStart after /compact or /clear (T2, technique B31). The note is kept only in the recovery

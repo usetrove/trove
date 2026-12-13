@@ -175,6 +175,7 @@ var OptimizerNames = []string{
 	config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline, config.OptimizerHookOutputPreview,
 	config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact,
 	config.OptimizerHookRoutineSteer, config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch,
+	config.OptimizerHookRepeatFailure,
 	config.OptimizerHookSessionCheckpoint,
 }
 

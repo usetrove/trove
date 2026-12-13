@@ -24,7 +24,10 @@ func OptimizerRules(name string) []string {
 		out = append(out, RuleHookNetValue)
 	}
 	for _, a := range codeWriteActs {
-		if a.optimizer == name {
+		switch {
+		case a.optimizer == name && a.testsOnly:
+			out = append(out, RuleCodeTestsAfter)
+		case a.optimizer == name:
 			out = append(out, RuleCodeEditFailures, RuleCodeTestsAfter)
 		}
 	}

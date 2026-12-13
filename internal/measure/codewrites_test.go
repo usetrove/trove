@@ -16,6 +16,12 @@ import (
 // deny that fails in testsFailOn of the acted sessions.
 func codeWriteSessions(t *testing.T, db *store.DB, n, editsPer, failOn, failOff, testsFailOn int) {
 	t.Helper()
+	nudgeSessions(t, db, config.OptimizerHookWriteToEdit, "blocked", n, editsPer, failOn, failOff, testsFailOn)
+}
+
+// nudgeSessions is codeWriteSessions for any nudge and the hook_events kind that means it acted.
+func nudgeSessions(t *testing.T, db *store.DB, optimizer, kind string, n, editsPer, failOn, failOff, testsFailOn int) {
+	t.Helper()
 	ctx := context.Background()
 	exec := func(q string, args ...any) {
 		t.Helper()
@@ -28,7 +34,7 @@ func codeWriteSessions(t *testing.T, db *store.DB, n, editsPer, failOn, failOff,
 		key := fmt.Sprintf("cw%03d", i)
 		at := t0.Add(time.Duration(i) * time.Hour)
 		if acted {
-			exec(`INSERT INTO hook_events(ts, session_key, hook, kind) VALUES(?,?,?,?)`, at.UnixMilli(), key, config.OptimizerHookWriteToEdit, "blocked")
+			exec(`INSERT INTO hook_events(ts, session_key, hook, kind) VALUES(?,?,?,?)`, at.UnixMilli(), key, optimizer, kind)
 		}
 		for e := 0; e < editsPer; e++ {
 			rk := fmt.Sprintf("%s-%d", key, e)
@@ -79,6 +85,41 @@ func TestCodeWriteGuardrailsStayQuietWhenNothingIsWorse(t *testing.T) {
 	}
 	if len(evs) != 0 {
 		t.Fatalf("no rule should trip: %+v", evs)
+	}
+}
+
+// hook_repeat_failure (C19) is judged by the failing-tests rule only: Edit failures say nothing about a note beside a
+// failed command.
+func TestRepeatFailureNoteIsJudgedByFailingTestsOnly(t *testing.T) {
+	cases := []struct {
+		name                      string
+		failOn, failOff, testsBad int
+		want                      string
+	}{
+		{"edit failures do not roll it back", 3, 0, 0, ""},
+		{"failing tests right after do", 0, 0, 30, RuleCodeTestsAfter},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			db := openDB(t)
+			nudgeSessions(t, db, config.OptimizerHookRepeatFailure, "advised", 40, 5, c.failOn, c.failOff, c.testsBad)
+			evs, err := EvaluateHooks(context.Background(), db, config.Default().Measure, t0.Add(100*time.Hour))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := ""
+			for _, e := range evs {
+				if e.Optimizer == config.OptimizerHookRepeatFailure {
+					got = e.Rule
+				}
+			}
+			if got != c.want {
+				t.Fatalf("rule %q, want %q (events %+v)", got, c.want, evs)
+			}
+		})
+	}
+	if got := OptimizerRules(config.OptimizerHookRepeatFailure); len(got) != 1 || got[0] != RuleCodeTestsAfter {
+		t.Fatalf("OptimizerRules = %v", got)
 	}
 }
 

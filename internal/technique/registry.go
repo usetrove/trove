@@ -130,6 +130,11 @@ const (
 	editBatchTokens   = 100
 )
 
+// repeatFailureTokens is the most hook_repeat_failure's note costs each time it is sent: the 85-byte note plus up to
+// 68 bytes of Claude Code's wrapper, at 3.5 bytes per token, rounded up with room to spare. A test in
+// internal/optimize keeps the note and this in step.
+const repeatFailureTokens = 50
+
 // sessionCheckpointTokens is the most hook_session_checkpoint adds at one /compact or /clear: its 2,000-byte cap
 // plus up to 68 bytes of Claude Code's wrapper, at 3.5 bytes per token, rounded up. A test in internal/hooks keeps
 // hooks.RestoreTokens, the cap and this in step.
@@ -525,11 +530,13 @@ var registry = []Technique{
 		Agents: agents(claudeDoc, nope, nope, nope, "")},
 	{ID: "C19", SwitchPoint: SwitchPerCall, Reads: []Read{ReadToolInput, ReadToolOutput},
 		Origin: survey("row 34: alexgreensh Token Optimizer, loop detection (GitHub README)"),
-		Class:  ClassBehavior, Title: "Add a short note when the same command fails the same way three times",
-		Layers: []Layer{LayerToolBoundary}, Route: RouteNative, Status: StatusCandidate, Effect: tierBehavior,
-		Subscription: true, AddsText: true, OverheadNote: "one short note per detected loop, to be declared as a per-use cost",
-		Licence: "Trove project", Note: "group A: also the trigger for the rewind notice (C23)",
-		Apply: []ApplyMethod{ApplyHook}, Checkpoints: cpTool},
+		Class:  ClassBehavior, Title: "Add a short note when the same command fails the same way three times", Names: []string{"hook_repeat_failure"},
+		Layers: []Layer{LayerToolBoundary}, Route: RouteNative, Status: StatusBuilt, Effect: tierBehavior, NoSavingEstimate: true,
+		Subscription: true, AddsText: true, Overhead: none(), UseOverhead: use(repeatFailureTokens),
+		OverheadNote: "a one-line note beside the third failure in a row (PostToolUseFailure additionalContext, code.claude.com/docs/en/hooks, 2026-12-13), at most about 50 tokens per note with Claude Code's wrapper (estimated); once per streak",
+		Licence:      "Trove project",
+		Note:         "group A: off by default, explicit opt-in, shadow until a benchmark verdict, in no Autopilot policy; a Bash command (whitespace collapsed) failing with the same error (digits and hex ids normalized) three times in a row in one context gets the note once; a success or a different failure ends the streak, other tools between do not; only hashes and a count in the session ledger (rule 7); counts failed_again when the streak goes on past the note; guardrail: failing tests right after; also the trigger for the rewind notice (C23)",
+		Apply:        []ApplyMethod{ApplyHook}, Checkpoints: cpTool, Guardrails: []string{gCodeTestsAfter}, Agents: claudeOnly()},
 	{ID: "C20", SwitchPoint: SwitchPerCall, Reads: []Read{ReadToolOutput},
 		Origin: survey("row 26: lean-ctx (awesome-llm-token-optimization); row 70: browser and web-fetch output format (awesome-llm-token-optimization; firecrawl.dev)"),
 		Class:  ClassRecoverable, Title: "Trim browser accessibility trees and other large MCP tool output",

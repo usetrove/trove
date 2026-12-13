@@ -110,6 +110,10 @@ type Session struct {
 	// SearchMaxPerFile and SearchMaxTotal are hook_search_group's limits (optimize.search_max_per_file and
 	// search_max_total). Zero means the default (SearchLimits).
 	SearchMaxPerFile, SearchMaxTotal int
+	// Outcome is how the call ended, OutcomeSucceeded or OutcomeFailed, when the adapter knows it; "" otherwise.
+	// hook_repeat_failure acts only when it is set: the hooks set it from post_tool_test_result, which sees every
+	// Bash call once, so the other output hooks leave it empty and it never counts a call twice.
+	Outcome string
 	// Keep stores a text in the recovery store whatever the optimizer's state and returns its id; Recall returns a
 	// stored text by id. hook_delta_reread keeps each version of a file the agent read with them, so it can diff a
 	// later read, in shadow too. Nil means no store: it then does nothing.

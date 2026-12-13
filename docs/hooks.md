@@ -23,7 +23,7 @@ trove hooks install --rewrite   # also install the hooks that rewrite tool input
 | `post_tool_edit_record` | Claude Code `PostToolUse` on `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | Records that a file was edited, for the session features ([features.md](features.md)). Never prints anything and never changes the call. |
 | `session_reset` | `SessionStart`, Claude Code `PreCompact` | Pins the optimizer states for the session. With `hook_session_checkpoint` on, saves a note at `PreCompact` and adds it back after `/compact` or `/clear` (see [below](#session-checkpoint)). Forgets earlier reads after a compaction or resume, because the agent no longer has those files in context. During a rule-set trial (`trove autopilot trial <rule set>`), it assigns the session an arm, and in the "on" arm returns the rule set's text as SessionStart `additionalContext`. It does this at startup and again after a resume, `/clear` or compaction, for Claude Code only (see [autopilot.md](autopilot.md)). |
 | `session_end_receipt` | `SessionEnd` | Moves the hook counters into the database, runs the hook guardrail, writes the session receipt, refreshes the snapshot the other hooks read, then writes the session's features and, if stale, the repo's ([features.md](features.md)). |
-| `post_tool_test_result` | Claude Code `PostToolUse` and `PostToolUseFailure` on `Bash` | The test-pass signal. When the command is exactly one of the project's test commands in `.trove/commands.toml` (an entry named `test`, or starting or ending with `test-`, `test_`, `-test`, `_test`; arguments compared after splitting on whitespace), it records the exit code and a hash of the command in `test_runs`. A successful call counts as exit 0; a failure's code is read from the first line of its error (`Exit code N`). Interrupted runs and failures without that line are not recorded. Never prints anything and never changes the call. The session roll-up carries the last status (pass, fail or none) and the run and failure counts. |
+| `post_tool_test_result` | Claude Code `PostToolUse` and `PostToolUseFailure` on `Bash` | The test-pass signal. When the command is exactly one of the project's test commands in `.trove/commands.toml` (an entry named `test`, or starting or ending with `test-`, `test_`, `-test`, `_test`; arguments compared after splitting on whitespace), it records the exit code and a hash of the command in `test_runs`. A successful call counts as exit 0; a failure's code is read from the first line of its error (`Exit code N`). Interrupted runs and failures without that line are not recorded. The session roll-up carries the last status (pass, fail or none) and the run and failure counts. With `hook_repeat_failure` on (off by default; see [below](#repeated-failure-note)), it adds a one-line note beside the third failure in a row of the same command with the same error. It never changes the call or its output. |
 | `pre_tool_subagent` | `PreToolUse` on `Agent` (`Task` before Claude Code v2.1.63; checked 2026-11-17) | Does nothing unless a scout, routine agents or an Explore override is installed and this session is in the "off" arm of that feature's A/B trial. Then it declines a call to the scout, `trove-test-runner` or `trove-lint-fixer` with a short message asking the agent to do the work directly. For Trove's Explore, it sets the call's model to the main conversation's model instead. See docs/tasks.md. Also records each call (hashed ids, agent type label, time) in `subagent_spawns` for the sibling-stagger shadow ([sibling-stagger.md](sibling-stagger.md)); it holds nothing. |
 | `subagent_record` | `SubagentStart` and `SubagentStop`, no matcher (fields checked 2026-11-24) | Records one `subagent_runs` row per subagent run: hashed session and agent ids, the agent type (Trove's and built-in names; any other name as `user`), start and stop times, and the STATUS word of the reply, read in memory. Never prints anything and never stores the reply. Feeds the per-agent figures in docs/tasks.md. |
 | `user_prompt_cold_check` | Claude Code `UserPromptSubmit` | The cold-resume guard (`hook_cold_resume`, off by default; see [below](#cold-resume-guard)). When a large session's prompt cache has expired, it warns about what the next prompt will cost, or stops the first prompt after a cold resume once. Then, for a prompt the guard let through, the routine steer (`hook_routine_steer`, off by default; see [below](#routine-steer)). Returns at once while both are off. |
@@ -562,6 +562,40 @@ Guardrails (each sets the nudge back to shadow; the thresholds are placeholders)
   acted than in the rest, by more than 10 points, beyond chance (from `history_tool_calls.error`).
 - **Failing tests right after** (`code_tests_after`): the first allowlisted test run within 15 minutes of the nudge
   failed more often than test runs in sessions where it did not act, by more than 10 points, beyond chance.
+
+## Repeated-failure note
+
+`hook_repeat_failure` (C19) is a T2 technique: it changes what the agent is told. It is off by default, is turned on
+only by you, and stays in shadow (counts, nothing added) until a benchmark verdict. No Autopilot policy names it.
+
+```toml
+[optimizers]
+hook_repeat_failure = "shadow"   # off (default) | shadow | on
+```
+
+When the same `Bash` command fails the same way three times in a row, it adds one line beside the third failure:
+"Trove: same failure 3 times in a row for this command; consider a different approach." How it works:
+- It runs in `post_tool_test_result`, which sees every `Bash` call once: `PostToolUse` for a success and
+  `PostToolUseFailure` for a failure. The note is `PostToolUseFailure` `additionalContext`, "added to Claude's context
+  alongside the error" and shown next to the tool result (code.claude.com/docs/en/hooks, read 2026-12-13). It never
+  changes the command or its output.
+- "The same command" is the command with its whitespace collapsed. "The same way" is the failure text (`Exit code N`
+  and the output) with numbers and hex ids replaced and whitespace collapsed, so a timestamp, a duration or a line
+  number that moved does not make two failures look different. Both are hashed in memory. The session ledger keeps
+  only that hash and the count, never the command or its output.
+- A success of any command ends the streak, and so does a failure of another command or in another way. Other
+  tools between the failures, such as an `Edit`, do not: running the same failing command again after a change is the
+  loop it looks for. An interrupted call leaves the streak as it is. Each subagent has its own streak.
+- The note is added once per streak, at the third failure. If the same failure comes a fourth time, that is counted
+  (`failed_again`), in shadow too, so the share of streaks that went on can be compared with and without the note
+  (measured).
+- The note costs at most about 50 tokens per use (estimated), declared in the registry and charged.
+- Claude Code only: Cursor and Gemini CLI have no field that shows the note, and Codex does not report a failure the
+  same way.
+
+Guardrail: **failing tests right after** (`code_tests_after`), as for the code-write nudges. The first allowlisted
+test run within 15 minutes of the note must not fail more often than test runs in sessions where it did not act, by
+more than 10 points, beyond chance; if it does, the note goes back to shadow. The threshold is a placeholder.
 
 ## Model-switch and cold-compact guards
 

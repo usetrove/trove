@@ -25,6 +25,7 @@ var optimizerHandlers = map[string][]string{
 	config.OptimizerHookColdCompact:   {EventCompactCheck},
 	config.OptimizerHookWriteToEdit:   {EventCodeWrite},
 	config.OptimizerHookEditBatch:     {EventCodeWrite},
+	config.OptimizerHookRepeatFailure: {EventTestResult},
 	// Saved at PreCompact (session_reset) and added back at SessionStart after /compact or /clear (session_reset).
 	config.OptimizerHookSessionCheckpoint: {EventReset},
 }

@@ -51,7 +51,8 @@ const (
 	// EventSubagent runs before an Agent (formerly Task) call and declines the scout in the off arm of its trial.
 	EventSubagent = "pre_tool_subagent"
 	// EventTestResult runs after Bash (PostToolUse and PostToolUseFailure) and records the exit code of an
-	// allowlisted test command, the test-pass signal. It never changes anything.
+	// allowlisted test command, the test-pass signal. hook_repeat_failure may add a note beside a failure; nothing
+	// else is ever changed.
 	EventTestResult = "post_tool_test_result"
 	// EventCodeWrite runs before Write, Edit and MultiEdit: hook_write_to_edit may deny a Write once, and
 	// hook_edit_batch may add a note to an Edit.
@@ -278,7 +279,9 @@ func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
 	case EventSubagent:
 		out, err = h.subagent(in, key)
 	case EventTestResult:
-		err = h.testResult(in, key)
+		if err = h.testResult(in, key); err == nil {
+			out, err = h.repeatFailure(in, key)
+		}
 	case EventSubagentRecord:
 		err = h.subagentRecord(in, key)
 	case EventPromptSubmit:

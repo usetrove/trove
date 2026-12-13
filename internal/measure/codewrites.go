@@ -10,7 +10,8 @@ import (
 	"github.com/usetrove/trove/internal/store"
 )
 
-// Guardrails for the code-write nudges (hook_write_to_edit, B26; hook_edit_batch, B27). Beside the retry rule in
+// Guardrails for the code-write nudges (hook_write_to_edit, B26; hook_edit_batch, B27), whose failing-tests rule
+// also judges the repeated-failure note (hook_repeat_failure, C19). Beside the retry rule in
 // hookRules (the agent sent a denied Write again), two rules look for harm the hooks cannot see themselves:
 //
 //   - Edit failures: the share of Edit and MultiEdit calls that failed (history_tool_calls.error) in sessions where
@@ -40,10 +41,16 @@ const (
 	CodeTestsAfterWindow = 15 * time.Minute
 )
 
-// codeWriteActs maps each code-write nudge to the hook_events kind that means it acted.
-var codeWriteActs = []struct{ optimizer, kind string }{
-	{config.OptimizerHookWriteToEdit, "blocked"},
-	{config.OptimizerHookEditBatch, "advised"},
+// codeWriteActs maps each code-write nudge to the hook_events kind that means it acted. testsOnly marks a nudge that
+// is judged by the failing-tests rule alone: hook_repeat_failure (C19) has nothing to do with Edit calls, but a note
+// that pushes the agent into a worse fix shows up in the next test run like a broken edit does.
+var codeWriteActs = []struct {
+	optimizer, kind string
+	testsOnly       bool
+}{
+	{config.OptimizerHookWriteToEdit, "blocked", false},
+	{config.OptimizerHookEditBatch, "advised", false},
+	{config.OptimizerHookRepeatFailure, "advised", true},
 }
 
 // CodeRate is one side of a code-write rule: bad events out of n (measured).
@@ -155,6 +162,9 @@ func evaluateCodeWrites(ctx context.Context, db *store.DB, m config.Measure, now
 			{RuleCodeEditFailures, EditFailuresByNudge, "Edit calls failed %.0f%% of the time (%d of %d) in sessions where it acted, against %.0f%% (%d of %d) in the rest"},
 			{RuleCodeTestsAfter, TestsAfterNudge, "the first test run within 15 minutes after it acted failed %.0f%% of the time (%d of %d), against %.0f%% of test runs (%d of %d) in sessions where it did not act"},
 		} {
+			if a.testsOnly && r.name != RuleCodeTestsAfter {
+				continue
+			}
 			on, off, err := r.read(ctx, db, a.optimizer, a.kind, since)
 			if err != nil {
 				return events, err
