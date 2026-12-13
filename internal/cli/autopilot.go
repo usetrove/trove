@@ -37,6 +37,8 @@ var optimizeItems = map[string]string{
 	config.OptimizerHookSearchGroup:   "Search grouping: a long Grep or Glob result would be grouped by file or directory, at most 5 hits per file and 50 in all, with counts of the rest; estimated only",
 	config.OptimizerHookOutputDedup:   "Repeat-output collapse: an output identical to an earlier one in the session becomes a one-line pointer; the agent can fetch it back",
 	config.OptimizerOutputTrimmer:     "Test and build trimmer: long test and build output keeps its failures and the first and last lines; the agent can fetch the whole output back",
+	config.OptimizerHookReadLimit:     "Read limit: the first full read of a file of 40 KB or more gets its first 400 lines and a note saying how to read the rest; the agent can read more with offset and limit",
+	config.OptimizerHookReadOutline:   "Read outline: the first full read of a source file of 40 KB or more gets an outline of its functions and types with line ranges; reading it whole again goes through, or the agent can fetch it",
 	config.OptimizerHookRepeatRead:    "Repeat-read block: a second full read of a file that has not changed since is refused with a note; the agent can read it again",
 }
 
@@ -104,7 +106,7 @@ Also on from your next session, and each one acts only when its trigger appears.
 sees, but never lose anything: the full text stays on your machine and the agent can get it back. Every use is
 valued on your own sessions, and each one goes back to shadow by itself if the agent keeps getting the text back
 or it costs more than it saves:
-%s  - The preview, the collapse and the trimmer need the Trove MCP server (about 350 tokens of tool definitions on
+%s  - The preview, the collapse, the trimmer and the outline need the Trove MCP server (about 350 tokens of tool definitions on
     every request, counted against what they save) and a one-time hook test (` + "`trove hooks verify`" + `); until
     then they only estimate, and ` + "`trove status`" + ` says why.
 `

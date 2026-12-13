@@ -170,14 +170,19 @@ func TestNetValueRule(t *testing.T) {
 		{"pays", config.OptimizerHookOutputPreview, 20, 2, 0, false},
 		{"too few uses", config.OptimizerHookOutputPreview, 19, 2, 2, false},
 		{"one session", config.OptimizerHookOutputPreview, 20, 1, 2, false},
-		{"upper bound only", config.OptimizerHookReadLimit, 20, 2, 2, false},
+		{"upper bound only", config.OptimizerHookQuietCommands, 20, 2, 2, false},
+		{"read limit is judged", config.OptimizerHookReadLimit, 20, 2, 2, true},
+		{"read outline is judged", config.OptimizerHookReadOutline, 20, 2, 2, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			db := openDB(t)
 			ctx := context.Background()
 			undo := "fetched_back"
-			if c.hook == config.OptimizerHookReadLimit {
+			switch c.hook {
+			case config.OptimizerHookReadLimit, config.OptimizerHookReadOutline:
 				undo = "extra_read"
+			case config.OptimizerHookQuietCommands:
+				undo = "reissued"
 			}
 			for i := 0; i < c.uses; i++ {
 				key := fmt.Sprintf("c-%d", i%c.sessions)

@@ -162,10 +162,12 @@ can cost more than the 20 previews saved. So Trove also values each use on the s
   your own [limit fit](limit-fit.md) for a subscriber, and in **dollars at API prices** for a subscriber with no fit
   yet. It is always labeled estimated: sizes come from byte counts.
 
-Coverage: `hook_output_preview`, `hook_output_dedup`, `output_trimmer` and `hook_repeat_read` record the size of both
-the use and the undo, so their value is complete. `hook_quiet_commands`, `hook_read_limit` and `hook_read_outline` do
-not record the size of an undo, so their value is an upper bound: it is shown with "at most" and never used to roll
-one back or keep one on.
+Coverage: `hook_output_preview`, `hook_output_dedup`, `output_trimmer`, `hook_repeat_read`, `hook_read_limit` and
+`hook_read_outline` record the size of both the use and the undo, so their value is complete. The outline's
+`extra_read` carries the bytes that came back (the whole re-read output, or the fetched file); the read limit's carries
+the same per-line estimate (60 bytes a line, capped at the agent's read cap) it makes of what it kept out, so both sides
+are estimated alike. `hook_quiet_commands` records no size on either side (the verbose output it avoided is never
+seen), so its value is an upper bound: it is shown with "at most" and never used to roll it back or keep it on.
 
 **Rule `hook_net_value`.** A hook with complete coverage goes back to `shadow` when, since its last clear and within
 14 days, at least 20 valued uses (`measure.MinValuedUses`) from at least 2 finished sessions add up to a net below
@@ -727,7 +729,7 @@ Each decision is one row in `hook_events`: hook, kind, bytes, estimated tokens, 
 | `rewritten` / `would_rewrite` | an input or output was changed / would have been | measured count |
 | `reissued` | the agent ran a quieted command again as first written | measured count |
 | `fetched_back` | the agent fetched back an output a hook trimmed | measured count |
-| `extra_read` | the agent read more of a file after `hook_read_limit` limited a read of it (once per file) | measured count |
+| `extra_read` | the agent read more of a file after `hook_read_limit` limited a read of it, or read whole a file `hook_read_outline` outlined (once per file) | measured count; its size is measured for the outline and estimated for the read limit |
 | `adopted` | the agent used `trove_run` (once per session) | measured count |
 | `overridden` | you sent a prompt again after the cold-resume guard stopped one | measured count |
 | `cleared` | the session ended with `/clear` after the cold-resume guard stopped a prompt | measured count |

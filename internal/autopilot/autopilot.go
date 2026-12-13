@@ -193,8 +193,8 @@ func PolicyOptimize() Policy {
 }
 
 // ArmedHooks are the hooks optimize-v2 arms: the ones whose every use the net-value rule can value on both sides
-// (measure.PerUseJudged). The others that only an upper bound can be put on stay out until they record the size of
-// an undo.
+// (measure.PerUseJudged). The read limit and the read outline joined on 2026-12-13; the quiet commands, which record
+// no size on either side, stay out.
 func ArmedHooks() []string { return measure.PerUseJudged() }
 
 // PolicyOptimizeV2 is "optimize-v2", what `trove setup` offers since 2026-12-04: optimize-v1, plus the hooks in

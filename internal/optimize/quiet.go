@@ -134,6 +134,9 @@ func limitedKey(path string) string { return "l:" + ReadKey(path, 0, 0) }
 // Only a read that goes past what the limit gave counts: one that ends after line ReadLimitLines, or that has
 // no limit of its own and starts later in the file. A read inside the first lines, which the agent already
 // has, does not. It never changes the call.
+//
+// The count carries the size of what the read will put back (extraReadBytes), estimated the same way the limit
+// estimated what it kept out, so the net-value rule can weigh the two (measure.CoverageComplete).
 func countExtraRead(a readArgs, s Session) Report {
 	reachesPast := a.Limit == 0 || int(a.Offset)+int(a.Limit) > ReadLimitLines
 	if s.Ledger == nil || !reachesPast {
@@ -149,7 +152,33 @@ func countExtraRead(a readArgs, s Session) Report {
 	if err := s.Ledger.Save(); err != nil {
 		return Report{} // an uncounted read is a missing count, never a failure of the call
 	}
-	return Report{Name: config.OptimizerHookReadLimit, Decision: &Decision{Kind: KindExtraRead}}
+	n := extraReadBytes(a, s)
+	return Report{Name: config.OptimizerHookReadLimit, Decision: &Decision{Kind: KindExtraRead, Bytes: n, Tokens: EstTokensAt(n, s.bytesPerToken())}}
+}
+
+// extraReadBytes estimates what a Read with offset and limit returns: limit lines (or the rest of the file from
+// offset when it has no limit), at bytesPerLine, never more than the file past offset, capped at the agent's own
+// read cap. It is the same estimate ReadLimit makes of what it kept out. A file that cannot be looked at now is
+// sized at its line count alone.
+func extraReadBytes(a readArgs, s Session) int64 {
+	from := max(int64(a.Offset)-1, 0) * bytesPerLine // Read's offset is the 1-based line to start at
+	var n int64
+	if fs, ok := s.stat(a.FilePath, 0, false); ok {
+		n = max(fs.Size-from, 0)
+		if a.Limit > 0 {
+			n = min(n, int64(a.Limit)*bytesPerLine)
+		}
+	} else {
+		lines := int64(a.Limit)
+		if lines == 0 {
+			lines = ReadLimitLines
+		}
+		n = lines * bytesPerLine
+	}
+	if c, ok := outputCapBytes("Read", s.bytesPerToken()); ok {
+		n = min(n, c)
+	}
+	return n
 }
 
 // QuietRule is one allowlisted rewrite: when a command is exactly Prefix followed

@@ -120,6 +120,12 @@ func TestALargeReadIsOutlinedInTheReadShapeAndTheFullTextIsFetchable(t *testing.
 	if k := strings.Join(r.kinds(), ","); k != rwOutline+":rewritten,"+rwOutline+":extra_read" {
 		t.Fatalf("events = %s", k)
 	}
+	// The fetch is the extra read, sized by what it brought back.
+	for _, e := range r.events() {
+		if e.Kind == KindExtraRead && (e.Bytes != int64(len("(the rest of the output)")) || e.Tokens <= 0) {
+			t.Fatalf("the fetch carries %d bytes / %d tokens", e.Bytes, e.Tokens)
+		}
+	}
 }
 
 func TestAFullReReadAfterAnOutlineIsNotDeniedAndIsCounted(t *testing.T) {
@@ -140,6 +146,12 @@ func TestAFullReReadAfterAnOutlineIsNotDeniedAndIsCounted(t *testing.T) {
 	}
 	if k := strings.Join(r.kinds(), ","); k != rwOutline+":rewritten,"+rwOutline+":extra_read" {
 		t.Fatalf("events = %s", k)
+	}
+	// The re-read put the whole file back: the event carries its size, measured.
+	for _, e := range r.events() {
+		if e.Kind == KindExtraRead && (e.Bytes < int64(len(src))-int64(len(src))/10 || e.Tokens <= 0) {
+			t.Fatalf("the re-read carries %d bytes / %d tokens; the file is %d bytes", e.Bytes, e.Tokens, len(src))
+		}
 	}
 }
 

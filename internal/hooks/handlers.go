@@ -82,7 +82,7 @@ func (h *handler) postRead(in Input, key string) ([]byte, error) {
 			continue
 		}
 		if r.Decision != nil {
-			if err := h.emit(key, r.Name, r.Decision.Kind, 0, 0); err != nil {
+			if err := h.emit(key, r.Name, r.Decision.Kind, r.Decision.Bytes, r.Decision.Tokens); err != nil {
 				return nil, err
 			}
 			continue
@@ -506,7 +506,8 @@ func (h *handler) postFetch(in Input, key string) error {
 		}
 	}
 	if outlineFetched {
-		return h.emit(key, config.OptimizerHookReadOutline, KindExtraRead, 0, 0)
+		// The fetch put the whole file back: the extra read is the size of what came back.
+		return h.emit(key, config.OptimizerHookReadOutline, KindExtraRead, fetched, tokens)
 	}
 	return nil
 }

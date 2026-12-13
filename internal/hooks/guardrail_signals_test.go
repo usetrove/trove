@@ -67,6 +67,10 @@ func TestReadingMoreOfALimitedFileIsCountedOncePerFile(t *testing.T) {
 		if e.Kind == KindExtraRead && e.Hook != config.OptimizerHookReadLimit {
 			t.Fatalf("attributed to %s", e.Hook)
 		}
+		// The read from line 400 for 400 lines puts back 400 lines' worth: the net-value rule weighs it.
+		if e.Kind == KindExtraRead && (e.Bytes != 400*60 || e.Tokens <= 0) {
+			t.Fatalf("extra read carries %d bytes / %d tokens, want %d bytes", e.Bytes, e.Tokens, 400*60)
+		}
 	}
 }
 

@@ -105,9 +105,12 @@ this version. It is `optimize-v1` with one more group, **armed, judged per use**
 | `hook_output_dedup` | an output identical to an earlier one becomes a one-line pointer | MCP server, recovery store, the hook test |
 | `output_trimmer` (B3) | long test and build output keeps its failures and first and last lines | MCP server, recovery store, the hook test |
 | `hook_repeat_read` | a second full read of an unchanged file is refused with a note | nothing |
+| `hook_read_limit` | the first full read of a file of 40 KB or more gets its first 400 lines and a note on reading the rest | the hook test for `Read` input |
+| `hook_read_outline` | the first full read of a large source file gets an outline with line ranges; a second full read goes through | MCP server, recovery store, the hook test for `Read` output |
 
-They are the hooks the net-value rule can judge (`measure.PerUseJudged`): the others (`hook_quiet_commands`,
-`hook_read_limit`, `hook_read_outline`) do not record the size of an undo yet, so they stay out.
+They are the hooks the net-value rule can judge (`measure.PerUseJudged`). `hook_read_limit` and `hook_read_outline`
+joined on 2026-12-13, once their extra reads carried a size. `hook_quiet_commands` records no size on either side of a
+use, so it stays out.
 
 - **On from the next session.** The yes turns each one on for every session that starts afterwards, with no shadow
   period and no probation. Each still acts only on a call that meets its trigger.
@@ -117,7 +120,7 @@ They are the hooks the net-value rule can judge (`measure.PerUseJudged`): the ot
 - **Judged per use, rolled back on its own.** Its existing guardrail (fetch-back, re-read) and the net-value rule
   (`hook_net_value`) both apply. A rollback holds it in shadow for the cool-down, after which it is armed again, at
   most `MaxAttempts` times, the same state machine as the guards.
-- **Not on trial as well.** With trials on, the trimmer and the repeat-read block are armed instead; the other trial
+- **Not on trial as well.** With trials on, the trimmer, the repeat-read block and the read limit are armed instead; the other trial
   candidates are unchanged.
 - **A new yes.** A user on `optimize-v1` keeps it until they agree to v2 (`trove autopilot on`), which shows the list.
 
