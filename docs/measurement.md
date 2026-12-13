@@ -275,7 +275,7 @@ signals), so a re-run gives the same answer.
 
 A session A/B needs hundreds of sessions per arm. The hooks that change only the current tool call
 (`hook_repeat_read`, `hook_read_limit`, `hook_quiet_commands`, `hook_output_preview`, `hook_output_dedup`,
-`hook_read_outline`, `hook_command_filter`, `hook_delta_reread`, `hook_search_group`, `hook_mcp_trim`) are compared call by call instead. While one is on, about 10% of the calls it would act on
+`hook_read_outline`, `hook_command_filter`, `hook_delta_reread`, `hook_search_group`, `hook_mcp_trim`, `hook_subagent_model`) are compared call by call instead. While one is on, about 10% of the calls it would act on
 are held out at random (`call_holdout_percent`, see [hooks.md](hooks.md)): it changes nothing there and records
 `held_out`. Acted and held-out calls come from the same sessions and moments, so the difference between what
 follows them is the hook's effect. Within `call_window_turns` turns (default 5) after each call, Trove compares:

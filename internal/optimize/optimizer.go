@@ -114,6 +114,12 @@ type Session struct {
 	// Nil and zero mean the defaults (MCPTrimSettings).
 	MCPTrimTools    []string
 	MCPTrimMaxDepth int
+	// SubagentRules are hook_subagent_model's [[subagent_model]] rules; PromptLabel is the label of the prompt the
+	// call belongs to ("" when none was recorded); MainModel returns the main conversation's model alias, or "" when
+	// it is unknown. Nil MainModel means unknown.
+	SubagentRules []config.SubagentModelRule
+	PromptLabel   string
+	MainModel     func() string
 	// Outcome is how the call ended, OutcomeSucceeded or OutcomeFailed, when the adapter knows it; "" otherwise.
 	// hook_repeat_failure acts only when it is set: the hooks set it from post_tool_test_result, which sees every
 	// Bash call once, so the other output hooks leave it empty and it never counts a call twice.

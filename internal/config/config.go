@@ -27,22 +27,24 @@ const (
 
 // Config is the full Trove configuration.
 type Config struct {
-	Gateway       Gateway            `toml:"gateway"`
-	Upstreams     Upstreams          `toml:"upstreams"`
-	Optimizers    map[string]string  `toml:"optimizers"`
-	Optimize      Optimize           `toml:"optimize"`
-	Triggers      map[string]Trigger `toml:"triggers"`
-	Budget        Budget             `toml:"budget"`
-	Measure       Measure            `toml:"measure"`
-	Experiment    Experiment         `toml:"experiment"`
-	Notifications Notifications      `toml:"notifications"`
-	History       History            `toml:"history"`
-	Fixer         Fixer              `toml:"fixer"`
-	Settings      Settings           `toml:"settings"`
-	Tasks         Tasks              `toml:"tasks"`
-	Recovery      Recovery           `toml:"recovery"`
-	Contribute    Contribute         `toml:"contribute"`
-	RetentionDays int                `toml:"retention_days"`
+	Gateway    Gateway            `toml:"gateway"`
+	Upstreams  Upstreams          `toml:"upstreams"`
+	Optimizers map[string]string  `toml:"optimizers"`
+	Optimize   Optimize           `toml:"optimize"`
+	Triggers   map[string]Trigger `toml:"triggers"`
+	// SubagentModel are hook_subagent_model's per-spawn rules, in order ([[subagent_model]]).
+	SubagentModel []SubagentModelRule `toml:"subagent_model"`
+	Budget        Budget              `toml:"budget"`
+	Measure       Measure             `toml:"measure"`
+	Experiment    Experiment          `toml:"experiment"`
+	Notifications Notifications       `toml:"notifications"`
+	History       History             `toml:"history"`
+	Fixer         Fixer               `toml:"fixer"`
+	Settings      Settings            `toml:"settings"`
+	Tasks         Tasks               `toml:"tasks"`
+	Recovery      Recovery            `toml:"recovery"`
+	Contribute    Contribute          `toml:"contribute"`
+	RetentionDays int                 `toml:"retention_days"`
 
 	// autopilot holds the states Autopilot chose for optimizers the user did not set
 	// themselves (see autopilot.go). It is not part of config.toml.
@@ -339,6 +341,10 @@ const (
 	// optimize.mcp_trim_max_depth; the whole output stays fetchable. Like the output trimmer it needs the Trove MCP
 	// server and the recovery store before "on" takes effect.
 	OptimizerHookMCPTrim = "hook_mcp_trim"
+	// OptimizerHookSubagentModel picks the model of each subagent spawn from the [[subagent_model]] rules (agent type
+	// and the parent prompt's label), through the Agent call's per-invocation model (T3, technique C7). It never
+	// touches a fork, a teammate, a call that names a model, or a subagent whose file sets a model the user wrote.
+	OptimizerHookSubagentModel = "hook_subagent_model"
 	// OptimizerHookColdResume warns, or asks once, before a prompt that would write a large session's whole
 	// context to the cache again because the cache expired (UserPromptSubmit, docs/hooks.md). It changes no
 	// request; optimize.cold_resume_action says which.
@@ -475,8 +481,8 @@ openai = "https://api.openai.com"
 # Each optimizer is "off", "shadow" (estimate only, change nothing) or "on".
 # Optimizers not listed here are off. Changes take effect at the next session, with one
 # exception: hook_repeat_read, hook_read_limit, hook_quiet_commands, hook_output_preview,
-# hook_output_dedup, hook_read_outline, hook_command_filter, hook_delta_reread, hook_search_group and
-# hook_mcp_trim change only the current tool call or its output, so one you set from "shadow" to "on" here comes on
+# hook_output_dedup, hook_read_outline, hook_command_filter, hook_delta_reread, hook_search_group,
+# hook_mcp_trim and hook_subagent_model change only the current tool call or its output, so one you set from "shadow" to "on" here comes on
 # in running sessions too, at their next call. hook_command_filter's rules are in ~/.trove/command-filters.toml if you add one.
 # example = "shadow"
 
@@ -486,6 +492,13 @@ openai = "https://api.openai.com"
 # tools = ["Bash"]               # tool names; "mcp" means every MCP tool
 # min_output_bytes = 20000       # only outputs at least this large
 # labels = ["explore", "other"]  # only in prompts labelled confirm, run_tests, question, fix, refactor, explore or other
+
+# [[subagent_model]] rules pick the model of each subagent spawn for hook_subagent_model, first match
+# wins. There is no default rule. For example:
+# [[subagent_model]]
+# agent = "Explore"              # the subagent type, or "*" for any
+# labels = ["explore", "question"] # only in prompts with these labels; leave out for any
+# model = "haiku"                # haiku, sonnet, opus, fable, or "main" for the main conversation's model
 
 [optimize]
 # Agent labels you explicitly mark as custom agents, for optimizers that give a
@@ -711,6 +724,7 @@ func (c Config) Validate() error {
 		}
 	}
 	c.validateTriggers(add)
+	c.validateSubagentModel(add)
 	for _, a := range c.Optimize.CustomAgents {
 		if a != "sdk" && a != "other" {
 			add("optimize.custom_agents contains %q; only \"sdk\" and \"other\" can be marked custom. Claude Code and Codex manage their own prompts and caching.", a)

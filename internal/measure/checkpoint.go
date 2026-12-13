@@ -184,7 +184,7 @@ func evaluateCheckpoint(ctx context.Context, db *store.DB, m config.Measure, now
 	rules = append(rules, rule{RuleCheckpointTestsAfter, on, off,
 		"the first test run within 15 minutes after a restore failed %.0f%% of the time (%d of %d), against %.0f%% of test runs (%d of %d) in sessions without one"})
 	for _, r := range rules {
-		trips, limit := codeRuleTrips(r.on, r.off, m.MinSessions)
+		trips, limit := codeRuleTrips(r.on, r.off, m.MinSessions, CodeWriteMarginPts)
 		if !trips {
 			continue
 		}

@@ -21,6 +21,7 @@ var MidSessionHooks = []string{
 	config.OptimizerHookRepeatRead, config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands,
 	config.OptimizerHookOutputPreview, config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline,
 	config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookMCPTrim,
+	config.OptimizerHookSubagentModel,
 }
 
 var midSession = setOf(MidSessionHooks...)

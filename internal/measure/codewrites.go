@@ -37,6 +37,9 @@ const (
 	// CodeWriteMarginPts is how many percentage points above the other sessions' rate the rate with the nudge may
 	// be before a rule trips.
 	CodeWriteMarginPts = 10
+	// RoutingMarginPts is the margin for a T3 routing hook (hook_subagent_model), stricter than the nudges' because
+	// T3 takes the strictest rollback threshold (PRINCIPLES.md, technique tiers). A placeholder too.
+	RoutingMarginPts = 5
 	// CodeTestsAfterWindow is how soon after a nudge a test run counts as "right after".
 	CodeTestsAfterWindow = 15 * time.Minute
 )
@@ -44,13 +47,18 @@ const (
 // codeWriteActs maps each code-write nudge to the hook_events kind that means it acted. testsOnly marks a nudge that
 // is judged by the failing-tests rule alone: hook_repeat_failure (C19) has nothing to do with Edit calls, but a note
 // that pushes the agent into a worse fix shows up in the next test run like a broken edit does.
+//
+// hook_subagent_model (C7, T3) is judged the same way on the spawns it rewrote, at RoutingMarginPts: a subagent on a
+// weaker model that leaves the work broken shows up in the next test run.
 var codeWriteActs = []struct {
 	optimizer, kind string
 	testsOnly       bool
+	marginPts       int // 0: CodeWriteMarginPts
 }{
-	{config.OptimizerHookWriteToEdit, "blocked", false},
-	{config.OptimizerHookEditBatch, "advised", false},
-	{config.OptimizerHookRepeatFailure, "advised", true},
+	{config.OptimizerHookWriteToEdit, "blocked", false, 0},
+	{config.OptimizerHookEditBatch, "advised", false, 0},
+	{config.OptimizerHookRepeatFailure, "advised", true, 0},
+	{config.OptimizerHookSubagentModel, "rewritten", true, RoutingMarginPts},
 }
 
 // CodeRate is one side of a code-write rule: bad events out of n (measured).
@@ -129,8 +137,8 @@ func TestsAfterNudge(ctx context.Context, db *store.DB, optimizer, kind string, 
 
 // codeRuleTrips is the shared test: enough events with the nudge, and its rate above the other sessions' by more
 // than the margin at every look.
-func codeRuleTrips(on, off CodeRate, minN int) (bool, float64) {
-	limit := off.Rate() + CodeWriteMarginPts/100.0
+func codeRuleTrips(on, off CodeRate, minN, marginPts int) (bool, float64) {
+	limit := off.Rate() + float64(marginPts)/100.0
 	if on.N < minN || on.N == 0 || limit >= 1 {
 		return false, limit
 	}
@@ -169,7 +177,11 @@ func evaluateCodeWrites(ctx context.Context, db *store.DB, m config.Measure, now
 			if err != nil {
 				return events, err
 			}
-			trips, limit := codeRuleTrips(on, off, m.MinSessions)
+			margin := a.marginPts
+			if margin == 0 {
+				margin = CodeWriteMarginPts
+			}
+			trips, limit := codeRuleTrips(on, off, m.MinSessions, margin)
 			if !trips {
 				continue
 			}
@@ -177,7 +189,7 @@ func evaluateCodeWrites(ctx context.Context, db *store.DB, m config.Measure, now
 			ev := Event{At: now.UTC(), Optimizer: a.optimizer, Rule: r.name, Observed: on.Rate(), Threshold: limit,
 				SampleOn: on.N, SampleRef: off.N, Reference: RefOffSessions,
 				Reason: fmt.Sprintf("Trove set %s back to shadow because %s, more than the %d-point margin (a placeholder) beyond chance. This is measured from history and test results; re-enable it deliberately if you disagree.",
-					a.optimizer, what, CodeWriteMarginPts)}
+					a.optimizer, what, margin)}
 			if err := recordRollback(ctx, db, ev); err != nil {
 				return events, err
 			}

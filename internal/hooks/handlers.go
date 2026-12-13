@@ -268,14 +268,14 @@ func (h *handler) subagent(in Input, key string) ([]byte, error) {
 	}
 	feat, ok := trialFeatureOf(in.ToolInput.SubagentType)
 	if !ok {
-		return nil, nil
+		return h.perSpawnModel(in, key)
 	}
 	if loadSession(h.dir, key).Pins[feat] != stateOff {
-		return nil, nil
+		return h.perSpawnModel(in, key)
 	}
 	for _, n := range h.snap.RolledBack {
 		if n == feat {
-			return nil, nil
+			return h.perSpawnModel(in, key)
 		}
 	}
 	if feat == tasks.FeatureExplore {

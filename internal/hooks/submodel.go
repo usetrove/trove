@@ -3,12 +3,14 @@ package hooks
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/usetrove/trove/internal/config"
 	"github.com/usetrove/trove/internal/tasks"
 )
 
@@ -147,4 +149,98 @@ func readCapped(path string, n int64) ([]byte, error) {
 	}
 	defer func() { _ = f.Close() }()
 	return io.ReadAll(io.LimitReader(f, n))
+}
+
+// perSpawnModel runs hook_subagent_model on an Agent call that no trial answered: the engine picks the model from the
+// [[subagent_model]] rules and this renders the rewrite and counts it (held-out calls in the per-call holdout run in
+// shadow and are recorded as held_out). It stays out of every spawn the existing trials still measure, so their
+// session A/B keeps working until this has a verdict: a spawn of a type whose trial is pinned in this session, and a
+// subagent whose model line Trove wrote while task_subagent_model's trial is pinned. It also leaves alone a subagent
+// whose file sets a model the user wrote (the user's choice, PRINCIPLES.md rule 6), and every spawn under
+// CLAUDE_CODE_SUBAGENT_MODEL_FORCE, which makes Claude Code ignore the per-invocation model
+// (code.claude.com/docs/en/sub-agents#run-every-subagent-on-one-model, read 2026-12-13): a rewrite counted there would
+// be a wrong number.
+func (h *handler) perSpawnModel(in Input, key string) ([]byte, error) {
+	name := config.OptimizerHookSubagentModel
+	if len(h.snap.SubagentRules) == 0 || h.agent != AgentClaude {
+		return nil, nil
+	}
+	st := h.session(key, in)
+	if p := st.Pins[name]; p == "" || p == stateOff {
+		return nil, nil
+	}
+	if v := h.getenv("CLAUDE_CODE_SUBAGENT_MODEL_FORCE"); v != "" && v != "0" && !strings.EqualFold(v, "false") {
+		return nil, nil
+	}
+	typ := in.ToolInput.SubagentType
+	if feat, ok := trialFeatureOf(typ); ok && st.Pins[feat] != "" {
+		return nil, nil // that feature's session trial owns this spawn
+	}
+	if in.Cwd != "" && typ != "" {
+		trove, user := subagentFileModel(in.Cwd, typ)
+		if user || (trove && st.Pins[tasks.FeatureSubagentModel] != "") {
+			return nil, nil
+		}
+	}
+	sess := h.sess(key, st, in.ToolName)
+	all := sess.State
+	sess.State = func(n string) string {
+		if n != name {
+			return stateOff // only this optimizer acts on an Agent call
+		}
+		return all(n)
+	}
+	sess.SubagentRules, sess.PromptLabel = h.snap.SubagentRules, h.label
+	sess.MainModel = func() string {
+		alias, _ := tasks.ModelAlias(mainModel(in.TranscriptPath))
+		return alias
+	}
+	cur, reps := h.engine().TransformToolInput(context.Background(), toolCall(in), sess)
+	return h.render(key, cur, reps)
+}
+
+// subagentFileModel reports, for the project subagent whose frontmatter name is name, whether its file has a model
+// line Trove wrote (tasks.ModelMarker) and whether it has one the user wrote. A file Trove manages (tasks.Managed)
+// counts as neither: its model is Trove's, and its own trial pins it. No file, or an unreadable one, is neither. Files
+// are read in memory only; nothing about them is stored.
+func subagentFileModel(cwd, name string) (trove, user bool) {
+	dir := filepath.Join(cwd, ".claude", "agents")
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return false, false
+	}
+	for _, e := range ents {
+		if !e.Type().IsRegular() || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		b, err := readCapped(filepath.Join(dir, e.Name()), 64<<10)
+		if err != nil || frontmatterName(b) != name {
+			continue
+		}
+		switch {
+		case bytes.Contains(b, []byte(tasks.Managed)):
+			return false, false
+		case tasks.TroveSetModel(b):
+			return true, false
+		}
+		return false, frontmatterHasModel(b)
+	}
+	return false, false
+}
+
+// frontmatterHasModel reports whether a --- frontmatter block has a model: field (including "inherit").
+func frontmatterHasModel(b []byte) bool {
+	s := strings.ReplaceAll(string(b), "\r\n", "\n")
+	if !strings.HasPrefix(s, "---\n") {
+		return false
+	}
+	for _, line := range strings.Split(s[4:], "\n") {
+		if line == "---" {
+			return false
+		}
+		if strings.HasPrefix(line, "model:") || strings.HasPrefix(line, "model :") {
+			return true
+		}
+	}
+	return false
 }

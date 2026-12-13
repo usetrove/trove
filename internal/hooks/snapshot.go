@@ -104,6 +104,8 @@ type Snapshot struct {
 	// an empty list the user set means "trim nothing", while a snapshot without the field means the defaults.
 	MCPTrimTools    []string `json:"mcp_trim_tools"`
 	MCPTrimMaxDepth int      `json:"mcp_trim_max_depth,omitempty"`
+	// SubagentRules are hook_subagent_model's [[subagent_model]] rules.
+	SubagentRules []config.SubagentModelRule `json:"subagent_rules,omitempty"`
 	// UserOn lists the MidSessionHooks the user set to "on" in config.toml. A running session that pinned one
 	// at shadow acts in "on" from its next call.
 	UserOn []string `json:"user_on,omitempty"`
@@ -162,7 +164,8 @@ func BuildSnapshot(cfg config.Config, rolledBack map[string]string, troveRun boo
 		PreviewPassthrough: cfg.Optimize.PreviewPassthrough, UserOn: userOn(cfg), Triggers: cfg.Triggers,
 		SearchMaxPerFile: cfg.Optimize.SearchMaxPerFile, SearchMaxTotal: cfg.Optimize.SearchMaxTotal,
 		MCPTrimTools: cfg.Optimize.MCPTrimTools, MCPTrimMaxDepth: cfg.Optimize.MCPTrimMaxDepth,
-		CallHoldout: cfg.Experiment.CallHoldout()}
+		SubagentRules: cfg.SubagentModel,
+		CallHoldout:   cfg.Experiment.CallHoldout()}
 	for _, n := range OptimizerNames {
 		s.States[n] = cfg.OptimizerState(n)
 		if _, ok := rolledBack[n]; ok {
@@ -180,7 +183,7 @@ var OptimizerNames = []string{
 	config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline, config.OptimizerHookOutputPreview,
 	config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookMCPTrim, config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact,
 	config.OptimizerHookRoutineSteer, config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch,
-	config.OptimizerHookRepeatFailure,
+	config.OptimizerHookRepeatFailure, config.OptimizerHookSubagentModel,
 	config.OptimizerHookSessionCheckpoint,
 }
 

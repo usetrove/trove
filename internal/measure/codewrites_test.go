@@ -146,3 +146,43 @@ func TestCodeWriteRetryRule(t *testing.T) {
 		t.Fatalf("events: %+v", evs)
 	}
 }
+
+// hook_subagent_model is T3, so it rolls back at a stricter margin than the nudges: the same rise in failing tests
+// right after trips it and not the repeat-failure note.
+func TestSubagentModelIsJudgedAtTheRoutingMargin(t *testing.T) {
+	rule := func(optimizer, kind string, testsBad int) string {
+		db := openDB(t)
+		nudgeSessions(t, db, optimizer, kind, 40, 5, 0, 0, testsBad)
+		evs, err := EvaluateHooks(context.Background(), db, config.Default().Measure, t0.Add(100*time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range evs {
+			if e.Optimizer == optimizer {
+				return e.Rule
+			}
+		}
+		return ""
+	}
+	for _, c := range []struct {
+		optimizer, kind string
+		testsBad        int
+		want            string
+	}{
+		{config.OptimizerHookSubagentModel, "rewritten", 0, ""},
+		{config.OptimizerHookSubagentModel, "would_rewrite", 30, ""}, // shadow changed nothing
+		{config.OptimizerHookSubagentModel, "rewritten", 30, RuleCodeTestsAfter},
+		{config.OptimizerHookSubagentModel, "rewritten", 9, RuleCodeTestsAfter}, // above the 5-point margin
+		{config.OptimizerHookRepeatFailure, "advised", 9, ""},                   // within the nudges' 10 points
+	} {
+		if got := rule(c.optimizer, c.kind, c.testsBad); got != c.want {
+			t.Errorf("%s %s with %d failing: rule %q, want %q", c.optimizer, c.kind, c.testsBad, got, c.want)
+		}
+	}
+	if RoutingMarginPts >= CodeWriteMarginPts {
+		t.Fatalf("the routing margin (%d) must be stricter than the nudges' (%d)", RoutingMarginPts, CodeWriteMarginPts)
+	}
+	if got := OptimizerRules(config.OptimizerHookSubagentModel); len(got) != 1 || got[0] != RuleCodeTestsAfter {
+		t.Fatalf("OptimizerRules = %v", got)
+	}
+}
