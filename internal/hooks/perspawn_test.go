@@ -59,10 +59,25 @@ func (r *rig) prompt(id, cwd string) string {
 	return routine.PromptLabel("PROMPT-TEXT-NEVER-STORED please continue")
 }
 
+// testConsoleKey has the shape of a Claude Console key; it is not a key.
+const testConsoleKey = "sk-ant-api03-FAKEKEYFORPERSPAWNTESTS0123456789abcdefgh"
+
+// loginEnv is an environment with the given variables and a Claude Code config folder of its own, so no test reads
+// this machine's settings.json.
+func loginEnv(t *testing.T, vars map[string]string) func(string) string {
+	t.Helper()
+	all := map[string]string{"CLAUDE_CONFIG_DIR": t.TempDir()}
+	for k, v := range vars {
+		all[k] = v
+	}
+	return func(k string) string { return all[k] }
+}
+
 func spawnRig(t *testing.T, st string, rules []config.SubagentModelRule, holdout int, trial ...string) *rig {
 	t.Helper()
 	noClock(t)
 	r := newRig(t, nil)
+	r.env = loginEnv(t, map[string]string{"ANTHROPIC_API_KEY": testConsoleKey})
 	r.snapshot(Snapshot{States: map[string]string{rwSubModel: st}, SubagentRules: rules, CallHoldout: holdout, TaskTrial: trial})
 	return r
 }
@@ -119,12 +134,7 @@ func TestPerSpawnModelShadowOffAndForce(t *testing.T) {
 
 	r = spawnRig(t, "on", rules, 0)
 	r.startAs("f1")
-	r.env = func(k string) string {
-		if k == "CLAUDE_CODE_SUBAGENT_MODEL_FORCE" {
-			return "1"
-		}
-		return ""
-	}
+	r.env = loginEnv(t, map[string]string{"ANTHROPIC_API_KEY": testConsoleKey, "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1"})
 	if got := r.spawn("f1", "toolu_1", cwd, tr, "Explore", ""); got != "" || len(spawnKinds(r)) != 0 {
 		t.Fatalf("Claude Code ignores the per-invocation model under FORCE: %q", got)
 	}
@@ -218,4 +228,56 @@ func spawnKinds(r *rig) []string {
 		}
 	}
 	return out
+}
+
+// T3: the per-spawn model never acts on subscription or OAuth traffic. The login is pinned when the session starts,
+// from non-credential signals, and only evidence of a Console API key lets the hook act.
+func TestPerSpawnModelOnlyOnAnAPIKeyLogin(t *testing.T) {
+	cwd, tr := subModelProject(t)
+	rules := []config.SubagentModelRule{{Agent: "*", Model: "haiku"}}
+	cases := []struct {
+		name     string
+		vars     map[string]string
+		settings string
+		plan     string
+		want     string
+	}{
+		{"a Console API key", map[string]string{"ANTHROPIC_API_KEY": testConsoleKey}, "", "", "haiku"},
+		{"an apiKeyHelper", nil, `{"apiKeyHelper":"/bin/key"}`, "", "haiku"},
+		{"the user says api_key in config", nil, "", "api_key", "haiku"},
+		{"nothing says API key: a subscription login, or not known", nil, "", "", ""},
+		{"a claude.ai login is forced", nil, `{"forceLoginMethod":"claudeai"}`, "", ""},
+		{"an OAuth token", map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "x"}, "", "", ""},
+		{"an OAuth token beside a key", map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "x", "ANTHROPIC_API_KEY": testConsoleKey}, "", "", ""},
+		{"a bearer token only", map[string]string{"ANTHROPIC_AUTH_TOKEN": "x"}, "", "", ""},
+		{"a key that is not a Console key", map[string]string{"ANTHROPIC_API_KEY": "sk-ant-oat01-notconsole"}, "", "", ""},
+		{"the user says subscription in config", map[string]string{"ANTHROPIC_API_KEY": testConsoleKey}, "", "subscription", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := spawnRig(t, "on", rules, 0)
+			r.snapshot(Snapshot{States: map[string]string{rwSubModel: "on"}, SubagentRules: rules, HistoryPlan: c.plan})
+			r.env = loginEnv(t, c.vars)
+			if c.settings != "" {
+				if err := os.WriteFile(filepath.Join(r.env("CLAUDE_CONFIG_DIR"), "settings.json"), []byte(c.settings), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r.startAs("lg1")
+			if got := r.spawn("lg1", "toolu_1", cwd, tr, "Explore", ""); got != c.want {
+				t.Fatalf("model %q, want %q", got, c.want)
+			}
+			if c.want == "" && len(spawnKinds(r)) != 0 {
+				t.Fatalf("off subscription traffic it records nothing either: %v", spawnKinds(r))
+			}
+		})
+	}
+	// The login is pinned at the start: a key that appears mid-session changes nothing.
+	r := spawnRig(t, "on", rules, 0)
+	r.env = loginEnv(t, nil)
+	r.startAs("lg2")
+	r.env = loginEnv(t, map[string]string{"ANTHROPIC_API_KEY": testConsoleKey})
+	if got := r.spawn("lg2", "toolu_1", cwd, tr, "Explore", ""); got != "" {
+		t.Fatalf("the login must not change mid-session: %q", got)
+	}
 }

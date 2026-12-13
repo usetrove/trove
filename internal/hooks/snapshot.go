@@ -106,6 +106,8 @@ type Snapshot struct {
 	MCPTrimMaxDepth int      `json:"mcp_trim_max_depth,omitempty"`
 	// SubagentRules are hook_subagent_model's [[subagent_model]] rules.
 	SubagentRules []config.SubagentModelRule `json:"subagent_rules,omitempty"`
+	// HistoryPlan is [history] plan from config.toml, the user's own statement of their login (see sessionLogin).
+	HistoryPlan string `json:"history_plan,omitempty"`
 	// UserOn lists the MidSessionHooks the user set to "on" in config.toml. A running session that pinned one
 	// at shadow acts in "on" from its next call.
 	UserOn []string `json:"user_on,omitempty"`
@@ -164,8 +166,8 @@ func BuildSnapshot(cfg config.Config, rolledBack map[string]string, troveRun boo
 		PreviewPassthrough: cfg.Optimize.PreviewPassthrough, UserOn: userOn(cfg), Triggers: cfg.Triggers,
 		SearchMaxPerFile: cfg.Optimize.SearchMaxPerFile, SearchMaxTotal: cfg.Optimize.SearchMaxTotal,
 		MCPTrimTools: cfg.Optimize.MCPTrimTools, MCPTrimMaxDepth: cfg.Optimize.MCPTrimMaxDepth,
-		SubagentRules: cfg.SubagentModel,
-		CallHoldout:   cfg.Experiment.CallHoldout()}
+		SubagentRules: cfg.SubagentModel, HistoryPlan: cfg.History.Plan,
+		CallHoldout: cfg.Experiment.CallHoldout()}
 	for _, n := range OptimizerNames {
 		s.States[n] = cfg.OptimizerState(n)
 		if _, ok := rolledBack[n]; ok {
