@@ -435,7 +435,7 @@ func TestSharedOverheadIsDeclaredAlikeByEverySharer(t *testing.T) {
 		names = append(names, x.Names...)
 	}
 	sort.Strings(names)
-	want := []string{"hook_command_filter", "hook_delta_reread", "hook_output_dedup", "hook_output_preview", "hook_read_outline", "hook_search_group", "output_trimmer"}
+	want := []string{"hook_command_filter", "hook_delta_reread", "hook_mcp_trim", "hook_output_dedup", "hook_output_preview", "hook_read_outline", "hook_search_group", "output_trimmer"}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Errorf("%s is shared by %v, want %v", SharedMCPToolDefs, names, want)
 	}

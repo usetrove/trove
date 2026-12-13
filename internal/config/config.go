@@ -225,6 +225,10 @@ type Optimize struct {
 	// hits or paths in all. The hooks see a change once their settings are refreshed.
 	SearchMaxPerFile int `toml:"search_max_per_file"`
 	SearchMaxTotal   int `toml:"search_max_total"`
+	// MCPTrimTools are the MCP tools hook_mcp_trim may trim: a tool name or a prefix ending in "*". MCPTrimMaxDepth
+	// is how deep a trimmed tree or JSON document is shown. The hooks see a change once their settings are refreshed.
+	MCPTrimTools    []string `toml:"mcp_trim_tools"`
+	MCPTrimMaxDepth int      `toml:"mcp_trim_max_depth"`
 }
 
 // Actions for hook_cold_resume.
@@ -330,6 +334,11 @@ const (
 	// stays fetchable. Like the output trimmer it needs the Trove MCP server and the recovery store before "on"
 	// takes effect.
 	OptimizerHookSearchGroup = "hook_search_group"
+	// OptimizerHookMCPTrim trims a large accessibility tree or JSON document returned by an MCP tool named in
+	// optimize.mcp_trim_tools: hidden nodes out, runs of similar siblings collapsed, nothing below
+	// optimize.mcp_trim_max_depth; the whole output stays fetchable. Like the output trimmer it needs the Trove MCP
+	// server and the recovery store before "on" takes effect.
+	OptimizerHookMCPTrim = "hook_mcp_trim"
 	// OptimizerHookColdResume warns, or asks once, before a prompt that would write a large session's whole
 	// context to the cache again because the cache expired (UserPromptSubmit, docs/hooks.md). It changes no
 	// request; optimize.cold_resume_action says which.
@@ -409,7 +418,7 @@ func Default() Config {
 		Optimizers: map[string]string{},
 		Optimize: Optimize{CustomAgents: []string{}, BudgetMS: 25, Verbosity: VerbosityConcise,
 			ColdResumeAction: ColdResumeWarn, ColdResumeMinTokens: 150000, ColdResumeMinWeekPct: 3, PreviewPassthrough: []string{},
-			SearchMaxPerFile: 5, SearchMaxTotal: 50},
+			SearchMaxPerFile: 5, SearchMaxTotal: 50, MCPTrimTools: DefaultMCPTrimTools(), MCPTrimMaxDepth: 12},
 		Budget: Budget{Period: "monthly", CapUSD: 0, WarnAtPercent: 80},
 		Measure: Measure{
 			BaselineDays: 7, BaselineSessions: 20, MinSessions: 20,
@@ -466,8 +475,8 @@ openai = "https://api.openai.com"
 # Each optimizer is "off", "shadow" (estimate only, change nothing) or "on".
 # Optimizers not listed here are off. Changes take effect at the next session, with one
 # exception: hook_repeat_read, hook_read_limit, hook_quiet_commands, hook_output_preview,
-# hook_output_dedup, hook_read_outline, hook_command_filter, hook_delta_reread and hook_search_group
-# change only the current tool call or its output, so one you set from "shadow" to "on" here comes on
+# hook_output_dedup, hook_read_outline, hook_command_filter, hook_delta_reread, hook_search_group and
+# hook_mcp_trim change only the current tool call or its output, so one you set from "shadow" to "on" here comes on
 # in running sessions too, at their next call. hook_command_filter's rules are in ~/.trove/command-filters.toml if you add one.
 # example = "shadow"
 
@@ -510,6 +519,12 @@ preview_passthrough = []
 # many hits or paths in all (10 to 1000). Changes apply once a session ends.
 search_max_per_file = 5
 search_max_total = 50
+# MCP tools whose large accessibility trees or JSON hook_mcp_trim may trim: a tool
+# name or a prefix ending in *. Browser tools by default; add servers that return
+# large JSON. Trove's own tools are never trimmed. Changes apply once a session ends.
+mcp_trim_tools = ["mcp__playwright__*", "mcp__plugin_playwright_playwright__*", "mcp__puppeteer__*", "mcp__chrome-devtools__*"]
+# hook_mcp_trim shows a trimmed tree or document this many levels deep (3 to 64).
+mcp_trim_max_depth = 12
 
 [budget]
 # Budget period: "daily", "weekly" or "monthly".
@@ -729,6 +744,14 @@ func (c Config) Validate() error {
 	}
 	if v := c.Optimize.SearchMaxTotal; v < 10 || v > 1000 {
 		add("optimize.search_max_total is %d; use a number of hits or paths from 10 to 1000 (default 50).", v)
+	}
+	for _, t := range c.Optimize.MCPTrimTools {
+		if !strings.HasPrefix(t, "mcp__") || !validPassthrough(t) {
+			add("optimize.mcp_trim_tools contains %q; use an MCP tool name such as \"mcp__playwright__browser_snapshot\", or a prefix ending in * such as \"mcp__playwright__*\".", t)
+		}
+	}
+	if v := c.Optimize.MCPTrimMaxDepth; v < 3 || v > 64 {
+		add("optimize.mcp_trim_max_depth is %d; use a depth from 3 to 64 (default 12).", v)
 	}
 	if v := c.Optimize.RouteTo; len(v) > 100 || strings.ContainsAny(v, " \t\r\n\"") {
 		add("optimize.route_to is not a model name; use a model ID such as the one your agent sends, or \"\" to leave model_router idle.")
@@ -1077,4 +1100,11 @@ type Tasks struct {
 	// LintCmd is the project's formatter or linter command, written into the lint
 	// fixer when set. Optional: without it the agent looks for one.
 	LintCmd string `toml:"lint_cmd"`
+}
+
+// DefaultMCPTrimTools is optimize.mcp_trim_tools when unset: the browser MCP servers whose page snapshots are
+// accessibility trees, under their usual server names and as a plugin-bundled server (mcp__plugin_<plugin>_<server>__,
+// code.claude.com/docs/en/hooks#match-mcp-tools, read 2026-12-13).
+func DefaultMCPTrimTools() []string {
+	return []string{"mcp__playwright__*", "mcp__plugin_playwright_playwright__*", "mcp__puppeteer__*", "mcp__chrome-devtools__*"}
 }

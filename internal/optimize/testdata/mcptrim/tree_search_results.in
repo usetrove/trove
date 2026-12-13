@@ -1,0 +1,264 @@
+mcp__playwright__browser_snapshot
+### Page state
+- Page URL: https://shop.example.test/search?q=lamp
+- Page Title: Search results for lamp
+- Page Snapshot:
+```yaml
+- generic [ref=e1]:
+  - banner [ref=e2]:
+    - link "Example Shop home" [ref=e3] [cursor=pointer]:
+      - /url: /
+    - navigation "Main" [ref=e4]:
+      - list [ref=e5]:
+        - listitem [ref=e6]:
+          - link "Lighting" [ref=e7] [cursor=pointer]:
+            - /url: /c/lighting
+        - listitem [ref=e8]:
+          - link "Furniture" [ref=e9] [cursor=pointer]:
+            - /url: /c/furniture
+        - listitem [ref=e10]:
+          - link "Kitchen" [ref=e11] [cursor=pointer]:
+            - /url: /c/kitchen
+        - listitem [ref=e12]:
+          - link "Garden" [ref=e13] [cursor=pointer]:
+            - /url: /c/garden
+        - listitem [ref=e14]:
+          - link "Bath" [ref=e15] [cursor=pointer]:
+            - /url: /c/bath
+        - listitem [ref=e16]:
+          - link "Office" [ref=e17] [cursor=pointer]:
+            - /url: /c/office
+        - listitem [ref=e18]:
+          - link "Kids" [ref=e19] [cursor=pointer]:
+            - /url: /c/kids
+        - listitem [ref=e20]:
+          - link "Outdoor" [ref=e21] [cursor=pointer]:
+            - /url: /c/outdoor
+        - listitem [ref=e22]:
+          - link "Storage" [ref=e23] [cursor=pointer]:
+            - /url: /c/storage
+        - listitem [ref=e24]:
+          - link "Decor" [ref=e25] [cursor=pointer]:
+            - /url: /c/decor
+        - listitem [ref=e26]:
+          - link "Rugs" [ref=e27] [cursor=pointer]:
+            - /url: /c/rugs
+        - listitem [ref=e28]:
+          - link "Textiles" [ref=e29] [cursor=pointer]:
+            - /url: /c/textiles
+    - generic [ref=e30] [hidden]:
+      - dialog "Cookie preferences" [ref=e31]:
+        - button "Accept all" [ref=e32]
+        - button "Reject all" [ref=e33]
+  - main [ref=e34]:
+    - generic [ref=e35]:
+      - generic [ref=e36]:
+        - heading "Results for lamp" [level=1] [ref=e37]
+        - none [ref=e38]
+        - list "Products" [ref=e39]:
+          - listitem [ref=e40]:
+            - link "Desk lamp model 1, brushed steel" [ref=e41] [cursor=pointer]:
+              - /url: /p/1000
+            - text: $19.99
+            - button "Add to cart" [ref=e42] [cursor=pointer]
+          - listitem [ref=e43]:
+            - link "Desk lamp model 2, brushed steel" [ref=e44] [cursor=pointer]:
+              - /url: /p/1001
+            - text: $20.99
+            - button "Add to cart" [ref=e45] [cursor=pointer]
+          - listitem [ref=e46]:
+            - link "Desk lamp model 3, brushed steel" [ref=e47] [cursor=pointer]:
+              - /url: /p/1002
+            - text: $21.99
+            - button "Add to cart" [ref=e48] [cursor=pointer]
+          - listitem [ref=e49]:
+            - link "Desk lamp model 4, brushed steel" [ref=e50] [cursor=pointer]:
+              - /url: /p/1003
+            - text: $22.99
+            - button "Add to cart" [ref=e51] [cursor=pointer]
+          - listitem [ref=e52]:
+            - link "Desk lamp model 5, brushed steel" [ref=e53] [cursor=pointer]:
+              - /url: /p/1004
+            - text: $23.99
+            - button "Add to cart" [ref=e54] [cursor=pointer]
+          - listitem [ref=e55]:
+            - link "Desk lamp model 6, brushed steel" [ref=e56] [cursor=pointer]:
+              - /url: /p/1005
+            - text: $24.99
+            - button "Add to cart" [ref=e57] [cursor=pointer]
+          - listitem [ref=e58]:
+            - link "Desk lamp model 7, brushed steel" [ref=e59] [cursor=pointer]:
+              - /url: /p/1006
+            - text: $25.99
+            - button "Add to cart" [ref=e60] [cursor=pointer]
+          - listitem [ref=e61]:
+            - link "Desk lamp model 8, brushed steel" [ref=e62] [cursor=pointer]:
+              - /url: /p/1007
+            - text: $26.99
+            - button "Add to cart" [ref=e63] [cursor=pointer]
+          - listitem [ref=e64]:
+            - link "Desk lamp model 9, brushed steel" [ref=e65] [cursor=pointer]:
+              - /url: /p/1008
+            - text: $27.99
+            - button "Add to cart" [ref=e66] [cursor=pointer]
+          - listitem [ref=e67]:
+            - link "Desk lamp model 10, brushed steel" [ref=e68] [cursor=pointer]:
+              - /url: /p/1009
+            - text: $28.99
+            - button "Add to cart" [ref=e69] [cursor=pointer]
+          - listitem [ref=e70]:
+            - link "Desk lamp model 11, brushed steel" [ref=e71] [cursor=pointer]:
+              - /url: /p/1010
+            - text: $29.99
+            - button "Add to cart" [ref=e72] [cursor=pointer]
+          - listitem [ref=e73]:
+            - link "Desk lamp model 12, brushed steel" [ref=e74] [cursor=pointer]:
+              - /url: /p/1011
+            - text: $30.99
+            - button "Add to cart" [ref=e75] [cursor=pointer]
+          - listitem [ref=e76]:
+            - link "Desk lamp model 13, brushed steel" [ref=e77] [cursor=pointer]:
+              - /url: /p/1012
+            - text: $31.99
+            - button "Add to cart" [ref=e78] [cursor=pointer]
+          - listitem [ref=e79]:
+            - link "Desk lamp model 14, brushed steel" [ref=e80] [cursor=pointer]:
+              - /url: /p/1013
+            - text: $32.99
+            - button "Add to cart" [ref=e81] [cursor=pointer]
+          - listitem [ref=e82]:
+            - link "Desk lamp model 15, brushed steel" [ref=e83] [cursor=pointer]:
+              - /url: /p/1014
+            - text: $33.99
+            - button "Add to cart" [ref=e84] [cursor=pointer]
+          - listitem [ref=e85]:
+            - link "Desk lamp model 16, brushed steel" [ref=e86] [cursor=pointer]:
+              - /url: /p/1015
+            - text: $34.99
+            - button "Add to cart" [ref=e87] [cursor=pointer]
+          - listitem [ref=e88]:
+            - link "Desk lamp model 17, brushed steel" [ref=e89] [cursor=pointer]:
+              - /url: /p/1016
+            - text: $35.99
+            - button "Add to cart" [ref=e90] [cursor=pointer]
+          - listitem [ref=e91]:
+            - link "Desk lamp model 18, brushed steel" [ref=e92] [cursor=pointer]:
+              - /url: /p/1017
+            - text: $36.99
+            - button "Add to cart" [ref=e93] [cursor=pointer]
+          - listitem [ref=e94]:
+            - link "Desk lamp model 19, brushed steel" [ref=e95] [cursor=pointer]:
+              - /url: /p/1018
+            - text: $37.99
+            - button "Add to cart" [ref=e96] [cursor=pointer]
+          - listitem [ref=e97]:
+            - link "Desk lamp model 20, brushed steel" [ref=e98] [cursor=pointer]:
+              - /url: /p/1019
+            - text: $38.99
+            - button "Add to cart" [ref=e99] [cursor=pointer]
+          - listitem [ref=e100]:
+            - link "Desk lamp model 21, brushed steel" [ref=e101] [cursor=pointer]:
+              - /url: /p/1020
+            - text: $39.99
+            - button "Add to cart" [ref=e102] [cursor=pointer]
+          - listitem [ref=e103]:
+            - link "Desk lamp model 22, brushed steel" [ref=e104] [cursor=pointer]:
+              - /url: /p/1021
+            - text: $40.99
+            - button "Add to cart" [ref=e105] [cursor=pointer]
+          - listitem [ref=e106]:
+            - link "Desk lamp model 23, brushed steel" [ref=e107] [cursor=pointer]:
+              - /url: /p/1022
+            - text: $41.99
+            - button "Add to cart" [ref=e108] [cursor=pointer]
+          - listitem [ref=e109]:
+            - link "Desk lamp model 24, brushed steel" [ref=e110] [cursor=pointer]:
+              - /url: /p/1023
+            - text: $42.99
+            - button "Add to cart" [ref=e111] [cursor=pointer]
+          - listitem [ref=e112]:
+            - link "Desk lamp model 25, brushed steel" [ref=e113] [cursor=pointer]:
+              - /url: /p/1024
+            - text: $43.99
+            - button "Add to cart" [ref=e114] [cursor=pointer]
+          - listitem [ref=e115]:
+            - link "Desk lamp model 26, brushed steel" [ref=e116] [cursor=pointer]:
+              - /url: /p/1025
+            - text: $44.99
+            - button "Add to cart" [ref=e117] [cursor=pointer]
+          - listitem [ref=e118]:
+            - link "Desk lamp model 27, brushed steel" [ref=e119] [cursor=pointer]:
+              - /url: /p/1026
+            - text: $45.99
+            - button "Add to cart" [ref=e120] [cursor=pointer]
+          - listitem [ref=e121]:
+            - link "Desk lamp model 28, brushed steel" [ref=e122] [cursor=pointer]:
+              - /url: /p/1027
+            - text: $46.99
+            - button "Add to cart" [ref=e123] [cursor=pointer]
+          - listitem [ref=e124]:
+            - link "Desk lamp model 29, brushed steel" [ref=e125] [cursor=pointer]:
+              - /url: /p/1028
+            - text: $47.99
+            - button "Add to cart" [ref=e126] [cursor=pointer]
+          - listitem [ref=e127]:
+            - link "Desk lamp model 30, brushed steel" [ref=e128] [cursor=pointer]:
+              - /url: /p/1029
+            - text: $48.99
+            - button "Add to cart" [ref=e129] [cursor=pointer]
+          - listitem [ref=e130]:
+            - link "Desk lamp model 31, brushed steel" [ref=e131] [cursor=pointer]:
+              - /url: /p/1030
+            - text: $49.99
+            - button "Add to cart" [ref=e132] [cursor=pointer]
+          - listitem [ref=e133]:
+            - link "Desk lamp model 32, brushed steel" [ref=e134] [cursor=pointer]:
+              - /url: /p/1031
+            - text: $50.99
+            - button "Add to cart" [ref=e135] [cursor=pointer]
+          - listitem [ref=e136]:
+            - link "Desk lamp model 33, brushed steel" [ref=e137] [cursor=pointer]:
+              - /url: /p/1032
+            - text: $51.99
+            - button "Add to cart" [ref=e138] [cursor=pointer]
+          - listitem [ref=e139]:
+            - link "Desk lamp model 34, brushed steel" [ref=e140] [cursor=pointer]:
+              - /url: /p/1033
+            - text: $52.99
+            - button "Add to cart" [ref=e141] [cursor=pointer]
+          - listitem [ref=e142]:
+            - link "Desk lamp model 35, brushed steel" [ref=e143] [cursor=pointer]:
+              - /url: /p/1034
+            - text: $53.99
+            - button "Add to cart" [ref=e144] [cursor=pointer]
+          - listitem [ref=e145]:
+            - link "Desk lamp model 36, brushed steel" [ref=e146] [cursor=pointer]:
+              - /url: /p/1035
+            - text: $54.99
+            - button "Add to cart" [ref=e147] [cursor=pointer]
+          - listitem [ref=e148]:
+            - link "Desk lamp model 37, brushed steel" [ref=e149] [cursor=pointer]:
+              - /url: /p/1036
+            - text: $55.99
+            - button "Add to cart" [ref=e150] [cursor=pointer]
+          - listitem [ref=e151]:
+            - link "Desk lamp model 38, brushed steel" [ref=e152] [cursor=pointer]:
+              - /url: /p/1037
+            - text: $56.99
+            - button "Add to cart" [ref=e153] [cursor=pointer]
+          - listitem [ref=e154]:
+            - link "Desk lamp model 39, brushed steel" [ref=e155] [cursor=pointer]:
+              - /url: /p/1038
+            - text: $57.99
+            - button "Add to cart" [ref=e156] [cursor=pointer]
+          - listitem [ref=e157]:
+            - link "Desk lamp model 40, brushed steel" [ref=e158] [cursor=pointer]:
+              - /url: /p/1039
+            - text: $58.99
+            - button "Add to cart" [ref=e159] [cursor=pointer]
+        - button "Load more results" [ref=e160] [cursor=pointer]
+        - generic [ref=e161] [aria-hidden=true]:
+          - img "spinner" [ref=e162]
+  - contentinfo [ref=e163]:
+    - paragraph [ref=e164]: © Example Shop
+```

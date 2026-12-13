@@ -187,6 +187,10 @@ var hookRules = []hookRule{
 	{optimizer: config.OptimizerHookSearchGroup, rule: RuleHookFetchBack, denominator: "rewritten", numerator: "fetched_back",
 		what:  countsOf("fetched back %d of %d grouped search results"),
 		limit: func(m config.Measure) int { return max(1, m.RefetchRatePercent/trimmerLimitDivisor) }},
+	// Trimming leaves out nodes and items past the caps, so it is judged as strictly as the trimmer too.
+	{optimizer: config.OptimizerHookMCPTrim, rule: RuleHookFetchBack, denominator: "rewritten", numerator: "fetched_back",
+		what:  countsOf("fetched back %d of %d trimmed MCP outputs"),
+		limit: func(m config.Measure) int { return max(1, m.RefetchRatePercent/trimmerLimitDivisor) }},
 	{optimizer: config.OptimizerHookDeltaReread, rule: RuleHookFetchBack, denominator: "rewritten", numerator: "fetched_back",
 		what: countsOf("fetched the whole file back after %d of %d re-reads answered with a diff")},
 	{optimizer: config.OptimizerHookReadLimit, rule: RuleHookExtraRead, denominator: "rewritten", numerator: "extra_read",

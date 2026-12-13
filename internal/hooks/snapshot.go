@@ -100,6 +100,10 @@ type Snapshot struct {
 	// SearchMaxPerFile and SearchMaxTotal are optimize.search_max_per_file and search_max_total.
 	SearchMaxPerFile int `json:"search_max_per_file,omitempty"`
 	SearchMaxTotal   int `json:"search_max_total,omitempty"`
+	// MCPTrimTools and MCPTrimMaxDepth are optimize.mcp_trim_tools and mcp_trim_max_depth. The list has no omitempty:
+	// an empty list the user set means "trim nothing", while a snapshot without the field means the defaults.
+	MCPTrimTools    []string `json:"mcp_trim_tools"`
+	MCPTrimMaxDepth int      `json:"mcp_trim_max_depth,omitempty"`
 	// UserOn lists the MidSessionHooks the user set to "on" in config.toml. A running session that pinned one
 	// at shadow acts in "on" from its next call.
 	UserOn []string `json:"user_on,omitempty"`
@@ -157,6 +161,7 @@ func BuildSnapshot(cfg config.Config, rolledBack map[string]string, troveRun boo
 			MinWeekPct: cfg.Optimize.ColdResumeMinWeekPct},
 		PreviewPassthrough: cfg.Optimize.PreviewPassthrough, UserOn: userOn(cfg), Triggers: cfg.Triggers,
 		SearchMaxPerFile: cfg.Optimize.SearchMaxPerFile, SearchMaxTotal: cfg.Optimize.SearchMaxTotal,
+		MCPTrimTools: cfg.Optimize.MCPTrimTools, MCPTrimMaxDepth: cfg.Optimize.MCPTrimMaxDepth,
 		CallHoldout: cfg.Experiment.CallHoldout()}
 	for _, n := range OptimizerNames {
 		s.States[n] = cfg.OptimizerState(n)
@@ -173,7 +178,7 @@ var OptimizerNames = []string{
 	config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands,
 	config.OptimizerNoiseNormalizer, config.OptimizerOutputTrimmer,
 	config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline, config.OptimizerHookOutputPreview,
-	config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact,
+	config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookMCPTrim, config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact,
 	config.OptimizerHookRoutineSteer, config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch,
 	config.OptimizerHookRepeatFailure,
 	config.OptimizerHookSessionCheckpoint,

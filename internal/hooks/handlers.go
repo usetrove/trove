@@ -364,9 +364,11 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 	preview := st.Pins[config.OptimizerHookOutputPreview]
 	filter := st.Pins[config.OptimizerHookCommandFilter]
 	search := st.Pins[config.OptimizerHookSearchGroup]
+	mcpTrim := st.Pins[config.OptimizerHookMCPTrim]
 	h.recover = h.snap.TroveRun && ((in.ToolName == "Bash" && ((pinned != "" && pinned != stateOff) || (filter != "" && filter != stateOff))) || (dedup != "" && dedup != stateOff) ||
 		(preview != "" && preview != stateOff && optimize.PreviewTool(in.ToolName)) ||
-		(search != "" && search != stateOff && (in.ToolName == "Grep" || in.ToolName == "Glob")))
+		(search != "" && search != stateOff && (in.ToolName == "Grep" || in.ToolName == "Glob")) ||
+		(mcpTrim != "" && mcpTrim != stateOff && strings.HasPrefix(in.ToolName, "mcp__")))
 	res, reps := h.engine().TransformToolOutput(context.Background(), toolCall(in), outputForEngine(texts), h.sess(key, st, in.ToolName))
 	if err := failure(reps); err != nil {
 		return nil, err
@@ -420,6 +422,9 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 		for _, id := range optimize.SearchIDs(t) {
 			sess.Ledger.Put(optimize.SearchKey(id), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
 		}
+		for _, id := range optimize.MCPTrimIDs(t) {
+			sess.Ledger.Put(optimize.MCPTrimKey(id), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
+		}
 	}
 	if err := sess.Ledger.Save(); err != nil {
 		return nil, err
@@ -471,6 +476,7 @@ func (h *handler) postFetch(in Input, key string) error {
 		{optimize.FilterKey(a.ID), config.OptimizerHookCommandFilter},
 		{optimize.DeltaKey(a.ID), config.OptimizerHookDeltaReread},
 		{optimize.SearchKey(a.ID), config.OptimizerHookSearchGroup},
+		{optimize.MCPTrimKey(a.ID), config.OptimizerHookMCPTrim},
 	}
 	var charged []string
 	for _, o := range owners {

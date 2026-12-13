@@ -44,6 +44,7 @@ var replayGapReasons = map[string]string{
 	"C16": "It changes what trove_run returns, a tool the agent chooses to call. A replay cannot know which commands the agent would have run through it.",
 	"C17": "Not replayed yet: it needs each earlier version of a file kept between reads, which the replay does not provide. The Read results a log records could supply them, so this is a gap still to close.",
 	"C18": "Not replayed yet: a log records a Grep or Glob result as the text the model was shown, while the hook acts on the tool's own response (a file list is an array of paths there). The replay would have to rebuild that shape, so this is a gap still to close.",
+	"C20": "Not replayed yet: the replay could run it on the MCP results a log records (the text the model was shown), but adding a hook changes the replay's hand-checked policy comparisons, which must be worked out again first. A gap still to close.",
 	"C14": "It sends extra requests to keep the cache warm. Its effect is on what the provider keeps cached, which a replay cannot observe.",
 }
 

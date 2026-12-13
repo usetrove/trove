@@ -130,7 +130,7 @@ func rewriteKind(name string) string {
 	case config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands:
 		return RewriteInput
 	case config.OptimizerNoiseNormalizer, config.OptimizerOutputTrimmer, config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline,
-		config.OptimizerHookOutputPreview, config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup:
+		config.OptimizerHookOutputPreview, config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookMCPTrim:
 		return RewriteOutput
 	}
 	return ""
@@ -212,6 +212,7 @@ func (h *handler) sess(key string, st *sessionState, tool string) optimize.Sessi
 		Passthrough:      h.snap.PreviewPassthrough,
 		CommandFilters:   h.filters(tool),
 		SearchMaxPerFile: h.snap.SearchMaxPerFile, SearchMaxTotal: h.snap.SearchMaxTotal,
+		MCPTrimTools: h.snap.MCPTrimTools, MCPTrimMaxDepth: h.snap.MCPTrimMaxDepth,
 	}
 	if tool == "Read" && st.Pins[config.OptimizerHookDeltaReread] != "" && st.Pins[config.OptimizerHookDeltaReread] != stateOff {
 		s.Keep, s.Recall = h.keepRecall()

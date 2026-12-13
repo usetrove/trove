@@ -110,6 +110,10 @@ type Session struct {
 	// SearchMaxPerFile and SearchMaxTotal are hook_search_group's limits (optimize.search_max_per_file and
 	// search_max_total). Zero means the default (SearchLimits).
 	SearchMaxPerFile, SearchMaxTotal int
+	// MCPTrimTools and MCPTrimMaxDepth are hook_mcp_trim's settings (optimize.mcp_trim_tools and mcp_trim_max_depth).
+	// Nil and zero mean the defaults (MCPTrimSettings).
+	MCPTrimTools    []string
+	MCPTrimMaxDepth int
 	// Outcome is how the call ended, OutcomeSucceeded or OutcomeFailed, when the adapter knows it; "" otherwise.
 	// hook_repeat_failure acts only when it is set: the hooks set it from post_tool_test_result, which sees every
 	// Bash call once, so the other output hooks leave it empty and it never counts a call twice.
