@@ -18,7 +18,11 @@ tier from the technique's class and refuses an optimizer whose declared tier dis
   opts in explicitly. Autopilot only after a benchmark verdict, and off by default.
 - **T3 Routing** (which model, effort or agent does the work: model routing, effort, subagent routing, local offload):
   T2's rules, plus the cache-stickiness rule, a benchmark verdict per agent and model family, and the strictest
-  rollback threshold. The gateway never sees subscription logins.
+  rollback threshold. On subscription or OAuth traffic it never changes the main conversation's model or effort and
+  never reroutes or alters a request; the gateway never sees subscription logins. One exception: a subagent's model,
+  set only through the agent's documented subagent settings (a subagent file, or the per-call subagent model
+  parameter) and only from a choice the user made (a rule they wrote, a subagent they installed, or a trial they
+  started), never by default. On a subscription it is judged on the share of the plan limit.
 
 All tiers: measured on the real bill, undoable, and each records which quality signals were checked. Techniques that
 change the model's behaviour or the model itself are not "out of scope"; they are T2 or T3, with the proof that tier

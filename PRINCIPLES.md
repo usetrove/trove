@@ -32,7 +32,7 @@ Every optimization has a tier, enforced by `internal/technique/registry.go`. See
 
 - **T1 Safe:** lossless or recoverable, deterministic, visible diff, mechanical checker. Shadow first, then A/B. Autopilot may switch it on after shadow evidence and an A/B verdict.
 - **T2 Behavioural** (changes what the agent is told, such as brevity rules or verbosity steering): everything T1 requires, plus its per-request overhead is charged, the test-pass guardrail is on, a confounder tag is recorded, and the user explicitly opts in. Off by default; Autopilot only after a benchmark verdict.
-- **T3 Routing** (model, effort, subagent model, local offload): everything T2 requires, plus the cache-stickiness rule, a benchmark verdict per agent and model family, never on subscription or OAuth traffic, and the strictest rollback threshold.
+- **T3 Routing** (model, effort, subagent model, local offload): everything T2 requires, plus the cache-stickiness rule, a benchmark verdict per agent and model family, and the strictest rollback threshold. On subscription or OAuth traffic a T3 technique never changes the main conversation's model or effort and never reroutes or alters a request (rules 3 and 10). One exception: the model a subagent runs on, set only through the agent's documented subagent settings (a subagent file, or the per-call subagent model parameter), and only from a choice the user made (a rule they wrote, a subagent they installed, or a trial they started). Trove never picks one by default. On a subscription it is judged on the share of the plan limit, like everything else there.
 
 ## Measurement
 
