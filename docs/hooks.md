@@ -566,7 +566,8 @@ Guardrails (each sets the nudge back to shadow; the thresholds are placeholders)
 ## Repeated-failure note
 
 `hook_repeat_failure` (C19) is a T2 technique: it changes what the agent is told. It is off by default, is turned on
-only by you, and stays in shadow (counts, nothing added) until a benchmark verdict. No Autopilot policy names it.
+only by you, and stays in shadow (counts, nothing added) until a benchmark verdict. Only the optimize policy names it, and only in shadow: it estimates it and never turns it
+on.
 
 ```toml
 [optimizers]

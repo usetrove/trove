@@ -17,8 +17,8 @@ import (
 // failure, suggesting a different approach. It never changes the command or its output, and adds the note once per
 // streak.
 //
-// T2 (it changes what the agent is told), so it is off by default, needs the user's explicit opt-in, and stays out
-// of every Autopilot policy until a benchmark verdict.
+// T2 (it changes what the agent is told), so it is off by default and needs the user's explicit opt-in. Autopilot's
+// optimize policy runs it in shadow only and never turns it on.
 //
 // "The same command" is the command with its whitespace collapsed. "The same way" is the failure text (Claude Code's
 // PostToolUseFailure error: an "Exit code N" line, then the command's output) with digit runs, hex addresses and
