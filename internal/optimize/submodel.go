@@ -33,6 +33,8 @@ import (
 // Cache stickiness (T3): sibling subagents of one type share a cached prefix (the same system prompt and tools) only
 // on the same model. A spawn within subagentStickWindow of the last spawn of its type keeps that spawn's model, so a
 // burst of siblings is never split across models. The ledger holds a hash of the type, the model alias and the time.
+//
+// Autopilot's optimize policies name it in shadow only (owner, 2026-12-13): it is estimated and never turned on there.
 type SubagentModel struct{}
 
 // subagentStickWindow is how long a spawn's model sticks to later spawns of its type: the default prompt cache

@@ -58,7 +58,7 @@ on a lossless policy keeps it until they run `trove autopilot on` again and say 
 | | `cache_ttl_subagents` (C1) | The settings policy's own rules (see below). The optimize yes includes that policy |
 | | `effort_routine_prompts`, `thinking_clear` (B28, B29; T3, API key through the gateway only) | Held in shadow until a benchmark verdict clears them. After that: a session A/B on the user's own traffic, judged on API-equivalent cost |
 | | `hook_routine_steer` (B24, T2), `task_routine_agents` and `task_explore` (B25, T3), Ponytail (W9, T2) | Held in shadow until a benchmark verdict clears them. Their trials start from their own commands, so Autopilot then names the command (`trove autopilot trial ...`, `trove tasks apply ...`) |
-| Shadow only | `hook_write_to_edit`, `hook_edit_batch` (B26, B27), `hook_command_filter` (C15), `hook_delta_reread` (C17) and `hook_search_group` (C18), added 2026-12-10, and `hook_repeat_failure` (C19, T2) and `hook_mcp_trim` (C20), added 2026-12-13 | Estimated in shadow and never turned on by Autopilot |
+| Shadow only | `hook_write_to_edit`, `hook_edit_batch` (B26, B27), `hook_command_filter` (C15), `hook_delta_reread` (C17) and `hook_search_group` (C18), added 2026-12-10, and `hook_repeat_failure` (C19, T2), `hook_mcp_trim` (C20) and `hook_subagent_model` (C7, T3), added 2026-12-13 | Estimated in shadow and never turned on by Autopilot |
 
 None of the T2 and T3 items has a benchmark verdict today, so none of them leaves shadow. The consent screen says so.
 
