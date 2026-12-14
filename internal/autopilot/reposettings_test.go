@@ -591,3 +591,60 @@ func TestRepoLabelsAccumulate(t *testing.T) {
 		t.Fatalf("counted without agreement: %v", g.Repos[repoKey].Labels)
 	}
 }
+
+// seedModel stores n main-conversation requests of the repo on model, one session per 10 requests.
+func (x *repoFx) seedModel(t *testing.T, prefix, model string, n int) {
+	t.Helper()
+	for i := 0; i < n; i++ {
+		session := fmt.Sprintf("%s%d", prefix, i/10)
+		x.deps.Sessions[session] = true
+		if _, err := x.db.Exec(`INSERT INTO history_requests (request_key, source, session_key, sidechain, ts, model, plan)
+			VALUES (?, 'claude_code', ?, 0, ?, ?, 'api_key')`, fmt.Sprintf("%s-%d", prefix, i), session,
+			t0.Add(-time.Duration(n-i)*time.Minute).UnixMilli(), model); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRepoModelShadowOnly(t *testing.T) {
+	cases := []struct {
+		name    string
+		apiKey  bool
+		model   string
+		reqs    int
+		labels  map[string]int
+		user    string
+		env     map[string]string
+		would   string
+		because string
+	}{
+		{name: "Opus with mostly follow-ups", apiKey: true, model: "claude-opus-5-5", reqs: 150, labels: labelsOf(100, 0.7), would: "model=sonnet", because: "it is not written until a benchmark verdict"},
+		{name: "already Sonnet", apiKey: true, model: "claude-sonnet-5-5", reqs: 150, labels: labelsOf(100, 0.9), because: "do not mostly run on Opus"},
+		{name: "real work", apiKey: true, model: "claude-opus-5-5", reqs: 150, labels: labelsOf(100, 0.3), because: "too few for a cheaper model"},
+		{name: "too little history", apiKey: true, model: "claude-opus-5-5", reqs: 40, labels: labelsOf(100, 0.9), because: "40 of the 100 main-conversation requests"},
+		{name: "subscription", apiKey: false, model: "claude-opus-5-5", reqs: 150, labels: labelsOf(100, 0.9), because: "on a subscription Trove never changes the main conversation's model"},
+		{name: "the user saved a model", apiKey: true, model: "claude-opus-5-5", reqs: 150, labels: labelsOf(100, 0.9),
+			user: "{\"model\": \"opus\"}\n", because: "model is set in your Claude Code user settings"},
+		{name: "ANTHROPIC_MODEL", apiKey: true, model: "claude-opus-5-5", reqs: 150, labels: labelsOf(100, 0.9), env: map[string]string{"ANTHROPIC_MODEL": "opus"}, because: "ANTHROPIC_MODEL"},
+		{name: "ANTHROPIC_DEFAULT_MODEL", apiKey: true, model: "claude-opus-5-5", reqs: 150, labels: labelsOf(100, 0.9), env: map[string]string{"ANTHROPIC_DEFAULT_MODEL": "opus"}, because: "ANTHROPIC_DEFAULT_MODEL"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			x := newRepoFx(t)
+			x.deps.APIKey = c.apiKey
+			x.deps.Labels = c.labels
+			x.deps.Fixer.Getenv = func(k string) string { return c.env[k] }
+			if c.user != "" {
+				write(t, filepath.Join(x.home, ".claude", "settings.json"), c.user)
+			}
+			x.seedModel(t, "m", c.model, c.reqs)
+			st := x.advance(t, t0, fixer.RepoModel)
+			if st.State != config.AutopilotShadow || st.Would != c.would || !strings.Contains(st.Reason, c.because) {
+				t.Fatalf("state %q would %q reason %q; want would %q because %q", st.State, st.Would, st.Reason, c.would, c.because)
+			}
+			if _, err := os.Stat(x.local); !os.IsNotExist(err) {
+				t.Fatal("a shadow item wrote the local settings")
+			}
+		})
+	}
+}

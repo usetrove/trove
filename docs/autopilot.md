@@ -344,6 +344,7 @@ repo-settings off` withdraws it. It names these settings, one item each:
 | `repo_cache_ttl` | `promptCacheTtl = "1h"` | C1, T1 `cache_control` | API key only | written |
 | `repo_background_off` | `promptSuggestionEnabled = false`, `awaySummaryEnabled = false` | C28, T1 `config_overhead` | plans with usage limits | written |
 | `repo_effort` | `effortLevel` | C6, T3 `effort` | API key only | shadow until a benchmark verdict |
+| `repo_model` | `model` | C29, T3 `model_routing` | API key only | shadow until a benchmark verdict |
 
 **Where.** `.claude/settings.local.json`, the project-local scope for one person's settings in one repo (the owner's
 choice, 2026-12-13). Claude Code keeps that file at the repository root, or the main checkout's root in a worktree; it
@@ -393,6 +394,14 @@ only after a benchmark verdict, and never on a subscription, so it records what 
 for current models (Claude Code ignores it only in the user file), but a level saved per model under `modelSettings`
 beats it, so any `modelSettings` counts as the user's choice. `CLAUDE_CODE_EFFORT_LEVEL` outranks it
 (code.claude.com/docs/en/settings-reference and /model-config, read 2026-12-13, in summary form).
+
+**`repo_model` (shadow).** With at least 100 main-conversation requests in the repo's sessions of the last 30 days,
+most of them on Opus, and at least 60% short follow-ups among 50 or more labelled prompts, it would set `model` to
+`"sonnet"`. Like `repo_effort` it is T3: it records what it would set and writes nothing until a benchmark verdict per
+model family, and never acts on a subscription. The model is chosen by `/model`, then `--model`, then
+`ANTHROPIC_MODEL`, then the `model` setting, then `ANTHROPIC_DEFAULT_MODEL` (code.claude.com/docs/en/model-config,
+read 2026-12-13). `/model <name>` saves the user's choice in the user settings, which this item then leaves alone. So
+does `ANTHROPIC_DEFAULT_MODEL`, though it ranks below the setting, because it is the user's choice of default.
 
 **Rollback.** For `repo_cache_ttl`, 14 days after a change, and at every check after that, the estimate is run over the sessions since the
 change. If it favours five minutes, the change is taken back at a quiet session end. The byte-exact undo restores the

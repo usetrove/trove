@@ -189,6 +189,8 @@ root, the file Claude Code keeps for one person's settings in one repo). It name
   - effortLevel (API key only), in shadow: from the share of this repo's prompts that were short
     follow-ups, it records the effort it would set and writes nothing until a benchmark verdict.
     For this it keeps counts of your prompts' labels per repo (counts only).
+  - model (API key only), in shadow: for a repo that runs mostly on Opus with mostly short
+    follow-ups, it records that it would set Sonnet, and writes nothing until a benchmark verdict.
 
   - It never changes a value you or your organization set: not in any settings file Claude Code reads
     (managed, the repo's local and shared files, your user settings), and not a variable that
