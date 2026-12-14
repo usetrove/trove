@@ -70,6 +70,7 @@ func (h *handler) produceAtStop(in Input, key string) {
 	b := &batch{key: key}
 	t, ok := lastMainRequest(in.TranscriptPath)
 	h.itemCompact(b, in, key, st, t, ok, now)
+	h.itemSwitch(b, key, st, t, ok)
 	h.commit(b, now)
 }
 

@@ -39,13 +39,14 @@ const (
 
 // Kinds of suggestion (plan Phase 5.2). Each is a technique in internal/technique/registry.go.
 const (
-	KindCompact = "compact_now"   // C24
-	KindClear   = "clear_instead" // C25
-	KindRewind  = "rewind_hint"   // C23
+	KindCompact = "compact_now"         // C24
+	KindClear   = "clear_instead"       // C25
+	KindRewind  = "rewind_hint"         // C23
+	KindSwitch  = "switch_model_effort" // C26
 )
 
 // Kinds lists the item kinds; "test" (`trove notify test`) is not one.
-var Kinds = []string{KindCompact, KindClear, KindRewind}
+var Kinds = []string{KindCompact, KindClear, KindRewind, KindSwitch}
 
 // Action is what Enter does.
 type Action struct {

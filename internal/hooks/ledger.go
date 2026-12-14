@@ -134,12 +134,17 @@ type sessionState struct {
 	LastPrompt string
 	// LastLabel is the latest prompt's label and length bucket ("fix medium"), or "" before the first prompt.
 	LastLabel string
-	Pins      map[string]string
-	Reads     map[string]*readEntry
+	// Recent is the labels of the latest prompts, oldest first, at most recentLabels.
+	Recent []string
+	Pins   map[string]string
+	Reads  map[string]*readEntry
 
 	lines   int
 	pending []op
 }
+
+// recentLabels is how many prompt labels a session keeps in memory (the press-Enter model or effort item reads them).
+const recentLabels = 5
 
 func newSessionState() *sessionState {
 	return &sessionState{Pins: map[string]string{}, Reads: map[string]*readEntry{}}
@@ -159,6 +164,9 @@ func (st *sessionState) apply(o op) {
 		st.PromptN++
 	case "label":
 		st.LastLabel = o.L
+		if st.Recent = append(st.Recent, o.L); len(st.Recent) > recentLabels {
+			st.Recent = st.Recent[len(st.Recent)-recentLabels:]
+		}
 	case "read":
 		if o.E != nil && o.K != "" {
 			st.Reads[o.K] = o.E

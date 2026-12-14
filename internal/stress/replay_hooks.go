@@ -48,6 +48,7 @@ var replayGapReasons = map[string]string{
 	"C23": "A press-Enter notice; what changes depends on whether the user rewinds and to which turn, which a replay cannot know.",
 	"C24": "A press-Enter suggestion; what it saves depends on whether the user pastes /compact and on the summary Claude Code writes, which a replay cannot know.",
 	"C25": "A press-Enter suggestion; whether the user clears instead of going on is their choice, which a replay cannot know.",
+	"C26": "A press-Enter suggestion; whether the user switches, and how the cheaper model or lower effort does, a replay cannot know.",
 	"C14": "It sends extra requests to keep the cache warm. Its effect is on what the provider keeps cached, which a replay cannot observe.",
 }
 
