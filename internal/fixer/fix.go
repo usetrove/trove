@@ -38,6 +38,9 @@ const (
 	CacheBreaker       = "cache_breaker_fix"
 	ModelDefault       = "model_default"
 	SettingsCheck      = "settings_check"
+	// BackgroundOff turns off Claude Code's background requests (prompt suggestions and session recap). A T2
+	// suggestion: it changes what Claude Code does, never in --all.
+	BackgroundOff = "background_off"
 )
 
 // Fix is one proposed change. Nothing has been written when it is returned.
@@ -168,7 +171,7 @@ func (e *Env) now() time.Time {
 // meaning the same thing between runs.
 func fixID(kind string, parts ...string) string {
 	h := sha256.Sum256([]byte(kind + "\x00" + strings.Join(parts, "\x00")))
-	short := map[string]string{MCPPrune: "mcp", ContextSlim: "ctx", ContextSlimGeneric: "ctxg", CacheBreaker: "cache", ModelDefault: "model", CacheTTLMain: "ttl", CacheTTLSubagents: "ttlsub", SettingsCheck: "chk", SettingsProfile: "settings", TaskScout: "scout", TaskCascade: "cascade", TaskSubagentModel: "submodel", TaskRoutine: "routine", TaskExplore: "explore", RetypedCommand: "run", MCPSnippet: "snip"}[kind]
+	short := map[string]string{MCPPrune: "mcp", ContextSlim: "ctx", ContextSlimGeneric: "ctxg", CacheBreaker: "cache", ModelDefault: "model", CacheTTLMain: "ttl", CacheTTLSubagents: "ttlsub", SettingsCheck: "chk", SettingsProfile: "settings", TaskScout: "scout", TaskCascade: "cascade", TaskSubagentModel: "submodel", TaskRoutine: "routine", TaskExplore: "explore", RetypedCommand: "run", MCPSnippet: "snip", BackgroundOff: "bg"}[kind]
 	return short + "-" + hex.EncodeToString(h[:])[:8]
 }
 
@@ -181,7 +184,10 @@ func pathHash(p string) string {
 // enough evidence, returns none.
 type detector func(ctx context.Context, e *Env) ([]*Fix, error)
 
-var detectors = []detector{detectMCPPrune, detectContextSlim, detectCacheBreaker, detectCacheTTL, detectModelDefault, detectSettingsCheck, detectSettings, detectTasks, detectRetyped, detectMCPSnippet}
+var detectors = []detector{detectMCPPrune, detectContextSlim, detectCacheBreaker, detectCacheTTL, detectModelDefault, detectSettingsCheck, detectSettings, detectTasks, detectRetyped, detectMCPSnippet, detectBackgroundOff}
+
+// kindDetectors are the detectors DetectKind can run alone.
+var kindDetectors = map[string]detector{BackgroundOff: detectBackgroundOff}
 
 // Detect plans every available fix, fixed overhead first, then largest estimated saving. It writes
 // nothing. A detector that fails is reported in errs and does not hide the rest.
@@ -193,6 +199,24 @@ func Detect(ctx context.Context, e *Env) (fixes []*Fix, errs []error) {
 		}
 		fixes = append(fixes, fs...)
 	}
+	finish(e, fixes)
+	return fixes, errs
+}
+
+// DetectKind plans the fixes of one kind only, for a caller that needs just that one (a suggestion at a task
+// break). Only the kinds in kindDetectors can be asked for; the ids are the ones Detect gives.
+func DetectKind(ctx context.Context, e *Env, kind string) ([]*Fix, error) {
+	d, ok := kindDetectors[kind]
+	if !ok {
+		return nil, fmt.Errorf("fix kind %q cannot be planned alone", kind)
+	}
+	fixes, err := d(ctx, e)
+	finish(e, fixes)
+	return fixes, err
+}
+
+// finish labels, checks and diffs planned fixes, and sorts them.
+func finish(e *Env, fixes []*Fix) {
 	for _, f := range fixes {
 		f.Label = "estimated"
 		f.Class, f.Tier = classOfKind(f.Kind)
@@ -210,7 +234,6 @@ func Detect(ctx context.Context, e *Env) (fixes []*Fix, errs []error) {
 		}
 	}
 	sortFixes(fixes)
-	return fixes, errs
 }
 
 // Find returns the fix with the given id (or nil).

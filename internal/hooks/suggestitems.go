@@ -71,6 +71,7 @@ func (h *handler) produceAtStop(in Input, key string) {
 	t, ok := lastMainRequest(in.TranscriptPath)
 	h.itemCompact(b, in, key, st, t, ok, now)
 	h.itemSwitch(b, key, st, t, ok)
+	h.itemBackground(b, key, st)
 	h.commit(b, now)
 }
 
