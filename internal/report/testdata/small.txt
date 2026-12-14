@@ -28,6 +28,7 @@ Optimizers
   effort_routine_prompts: off
   volatile_prefix_mover: off
   noise_normalizer: off
+  result_compactor: off
   output_trimmer: off
   duplicate_result_collapser: off
   verbosity_steer: off

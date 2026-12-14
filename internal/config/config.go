@@ -385,6 +385,9 @@ const (
 	OptimizerHookSessionCheckpoint = "hook_session_checkpoint"
 	// OptimizerNoiseNormalizer is lossless; it also runs in hooks on tool output.
 	OptimizerNoiseNormalizer = "noise_normalizer"
+	// OptimizerResultCompactor makes tool-result text smaller without losing information (minified JSON, line
+	// numbers removed under a note, repeated groups of lines counted), in the gateway only (technique C30).
+	OptimizerResultCompactor = "result_compactor"
 	// OptimizerInflightDedup is a behavior of the gateway itself: when identical requests
 	// arrive while one is still waiting for the provider, they could share that one call.
 	// Only its shadow mode exists: it estimates the saving and changes nothing.

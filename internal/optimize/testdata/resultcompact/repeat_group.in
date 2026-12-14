@@ -1,0 +1,29 @@
+starting install
+Retrying request to https://registry.example.invalid/pkg
+  attempt failed: connection reset
+  waiting 2s before the next attempt
+Retrying request to https://registry.example.invalid/pkg
+  attempt failed: connection reset
+  waiting 2s before the next attempt
+Retrying request to https://registry.example.invalid/pkg
+  attempt failed: connection reset
+  waiting 2s before the next attempt
+Retrying request to https://registry.example.invalid/pkg
+  attempt failed: connection reset
+  waiting 2s before the next attempt
+Retrying request to https://registry.example.invalid/pkg
+  attempt failed: connection reset
+  waiting 2s before the next attempt
+Retrying request to https://registry.example.invalid/pkg
+  attempt failed: connection reset
+  waiting 2s before the next attempt
+Retrying request to https://registry.example.invalid/pkg
+  attempt failed: connection reset
+  waiting 2s before the next attempt
+Retrying request to https://registry.example.invalid/pkg
+  attempt failed: connection reset
+  waiting 2s before the next attempt
+Retrying request to https://registry.example.invalid/pkg
+  attempt failed: connection reset
+  waiting 2s before the next attempt
+gave up after 9 attempts

@@ -41,6 +41,7 @@ Optimizers
   volatile_prefix_mover: off
   noise_normalizer: shadow (set to on)
     Saved ~$0.50 (estimated).
+  result_compactor: off
   output_trimmer: off
   duplicate_result_collapser: off
     Would have saved ~$3.60 (estimated, shadow mode).

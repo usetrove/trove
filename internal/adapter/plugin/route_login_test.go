@@ -31,3 +31,15 @@ func TestEffortToolTurnsOnlyActsForAPIKeyLogins(t *testing.T) {
 		}
 	}
 }
+
+// result_compactor rewrites requests only for an API key: a subscription or Copilot login gets it in shadow (rule 3).
+func TestResultCompactorOnlyActsForAPIKeyLogins(t *testing.T) {
+	s := &Server{}
+	src := map[string]string{config.OptimizerResultCompactor: config.StateOn}
+	for login, want := range map[string]string{LoginAPIKey: config.StateOn, LoginCopilot: config.StateShadow, LoginUnknown: config.StateShadow, "oauth": config.StateShadow} {
+		got := s.statesFor(&sessionState{}, Session{Harness: "opencode", Login: login, States: src})
+		if got[config.OptimizerResultCompactor] != want {
+			t.Errorf("%s: result_compactor %q, want %q", login, got[config.OptimizerResultCompactor], want)
+		}
+	}
+}

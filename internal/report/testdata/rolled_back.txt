@@ -39,6 +39,7 @@ Optimizers
   noise_normalizer: shadow (set to on)
     Rolled back: repeated tool calls rose 45% against the comparison sessions
     Saved ~$0.50 (estimated).
+  result_compactor: off
   output_trimmer: off
   duplicate_result_collapser: off
     Would have saved ~$3.60 (estimated, shadow mode).

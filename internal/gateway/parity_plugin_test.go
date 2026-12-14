@@ -113,6 +113,11 @@ func requestOnlyBody(name string) []byte {
 		return []byte(b.String())
 	case "verbosity_steer":
 		return []byte(`{"model":"claude-opus-5-5","system":[{"type":"text","text":"You are a coding agent.","cache_control":{"type":"ephemeral"}}],"messages":[{"role":"user","content":"hi"}]}`)
+	case "result_compactor":
+		// A pretty-printed JSON tool result: minified.
+		pretty := "{\n" + strings.Repeat("    \"key\": \"value\",\n", 40) + "    \"last\": true\n}\n"
+		return []byte(`{"model":"claude-opus-5-5","system":"s","messages":[{"role":"user","content":"call it"},` +
+			`{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"mcp__api__get","input":{}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":` + enc(pretty) + `}]}]}`)
 	case "duplicate_result_collapser":
 		return []byte(`{"model":"claude-opus-5-5","system":"s","messages":[{"role":"user","content":"read it"},` +
 			`{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Read","input":{}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":` + enc(same) + `}]},` +

@@ -247,6 +247,7 @@ func AppliedJSON(reports []Report, failures []Failure) []byte {
 //     2b. effort_routine_prompts    per-message low effort after routine prompts, for the same model
 //  3. volatile_prefix_mover      system prompt layout, before anything reads it
 //  4. noise_normalizer           clean tool output first...
+//     4b. result_compactor          ...make it smaller without losing anything (a pure function of each text)...
 //  5. output_trimmer             ...then trim what is left...
 //  6. duplicate_result_collapser ...then compare cleaned results for exact repeats
 //  7. verbosity_steer            a fixed note at the very end of the system prompt
@@ -261,6 +262,7 @@ func Pipeline() []Optimizer {
 		EffortRoutinePrompts{},
 		VolatilePrefixMover{},
 		NoiseNormalizer{memo: newSpanMemo()},
+		ResultCompactor{memo: newSpanMemo()},
 		newOutputTrimmer(),
 		DuplicateCollapser{},
 		VerbositySteer{},
@@ -281,6 +283,7 @@ var PipelineNames = []string{
 	OptimizerEffortRoutinePrompts,
 	"volatile_prefix_mover",
 	"noise_normalizer",
+	config.OptimizerResultCompactor,
 	config.OptimizerOutputTrimmer,
 	"duplicate_result_collapser",
 	OptimizerVerbositySteer,

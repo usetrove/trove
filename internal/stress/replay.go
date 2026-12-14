@@ -176,6 +176,7 @@ type replayTarget struct {
 var replayTargets = []replayTarget{
 	{"noise_normalizer", config.StateOn},
 	{"duplicate_result_collapser", config.StateOn},
+	{config.OptimizerResultCompactor, config.StateOn},
 	{"output_trimmer", config.StateShadow},
 }
 

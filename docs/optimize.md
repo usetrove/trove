@@ -43,10 +43,11 @@ Fixed, because order changes bytes:
 |---|---|---|---|
 | 1 | `volatile_prefix_mover` | lossless (position changes) | custom agents only |
 | 2 | `noise_normalizer` | lossless | tool results |
-| 3 | `output_trimmer` | recoverable | tool results (**shadow until `trove mcp install`**) |
-| 4 | `duplicate_result_collapser` | lossless | tool results |
-| 5 | `verbosity_steer` | behavior (T2) | every Anthropic Messages request |
-| 6 | `cache_breakpoints` | lossless | custom agents only |
+| 3 | `result_compactor` | lossless | tool results (API key only, off by default) |
+| 4 | `output_trimmer` | recoverable | tool results (**shadow until `trove mcp install`**) |
+| 5 | `duplicate_result_collapser` | lossless | tool results |
+| 6 | `verbosity_steer` | behavior (T2) | every Anthropic Messages request |
+| 7 | `cache_breakpoints` | lossless | custom agents only |
 
 The system prompt is rearranged first, tool output is cleaned before duplicates
 are compared (so two results that differ only in ANSI codes still match), and the
@@ -65,6 +66,24 @@ line plus `(repeated N times)` (N is how many times it appeared in a row). It
 never removes a line that differs from its neighbors, and bullet lists, tables
 and diffs are never treated as spinners. Shared patterns live in
 `internal/noise`, which the waste detector also uses.
+
+**`result_compactor`** (technique C30, added 2026-12-13) makes tool-result text smaller without losing anything.
+Each change must save at least 64 bytes:
+
+- A result that is exactly one JSON object or array is minified: only the whitespace between tokens goes (Go's
+  `encoding/json.Compact`); keys, their order, strings and numbers are kept byte for byte.
+- A result that starts with 20 or more lines carrying consecutive line numbers (`   12<tab>text` or `12→text`)
+  loses the numbers under one note, `[Trove: line numbers removed from the next N lines; they are lines A to B, in
+  order.]`, so every number can be worked out. Lines after the run are kept as they are.
+- A group of 2 to 8 lines that repeats 3 or more times in a row is kept once, followed by `[Trove: the previous K
+  lines repeat N more times.]`. A single repeated line is `noise_normalizer`'s, which runs first.
+
+It is a pure function of each text, so the history an agent resends gives the same bytes on every request, and a
+restarted gateway gives them too: a result is rewritten the first time it appears and the cached prefix stays valid.
+API key only: the gateway refuses subscription logins, and the plugin keeps it in shadow for any login but an API key.
+It is off by default and no Autopilot policy names it; set `result_compactor = "shadow"` to see what it would remove,
+or `"on"`. The guardrail sets it back to shadow like any other optimizer. Ideas from the public descriptions of
+several tools (survey rows 28 to 31); no code was looked at.
 
 **`duplicate_result_collapser`** replaces a tool result that is byte-identical to
 an earlier one (at least 200 bytes, successful, text only) with a short note

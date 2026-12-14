@@ -1,0 +1,36 @@
+     1	package main
+     2	
+     3	import "fmt"
+     4	
+     5	func f0() { fmt.Println(0) }
+     6	func f1() { fmt.Println(1) }
+     7	func f2() { fmt.Println(2) }
+     8	func f3() { fmt.Println(3) }
+     9	func f4() { fmt.Println(4) }
+    10	func f5() { fmt.Println(5) }
+    11	func f6() { fmt.Println(6) }
+    12	func f7() { fmt.Println(7) }
+    13	func f8() { fmt.Println(8) }
+    14	func f9() { fmt.Println(9) }
+    15	func f10() { fmt.Println(10) }
+    16	func f11() { fmt.Println(11) }
+    17	func f12() { fmt.Println(12) }
+    18	func f13() { fmt.Println(13) }
+    19	func f14() { fmt.Println(14) }
+    20	func f15() { fmt.Println(15) }
+    21	func f16() { fmt.Println(16) }
+    22	func f17() { fmt.Println(17) }
+    23	func f18() { fmt.Println(18) }
+    24	func f19() { fmt.Println(19) }
+    25	func f20() { fmt.Println(20) }
+    26	func f21() { fmt.Println(21) }
+    27	func f22() { fmt.Println(22) }
+    28	func f23() { fmt.Println(23) }
+    29	func f24() { fmt.Println(24) }
+    30	func f25() { fmt.Println(25) }
+    31	func f26() { fmt.Println(26) }
+    32	func f27() { fmt.Println(27) }
+    33	func f28() { fmt.Println(28) }
+    34	func f29() { fmt.Println(29) }
+
+The file has more lines; read with an offset.
