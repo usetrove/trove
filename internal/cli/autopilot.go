@@ -175,6 +175,28 @@ other requests outside your main conversation (Claude Code 2.1.242 or later).
 
 Withdraw it any time with ` + "`trove autopilot settings off`" + `.`
 
+// repoSettingsConsent is what the user agrees to for the repo settings policy (repo-settings-v1). A separate yes:
+// it edits a file in each repo where you use Claude Code.
+const repoSettingsConsent = `The repo settings policy lets Autopilot choose settings for the next Claude Code session
+in a repo, and write them in that repo's local settings (.claude/settings.local.json, at the repo's
+root, the file Claude Code keeps for one person's settings in one repo). It names these settings:
+
+  - promptCacheTtl = "1h" (API key only): the main conversation keeps its cache for an hour, when this
+    repo's own sessions show the one-hour lifetime clearly pays at API list prices (estimated).
+
+  - It never changes a value you or your organization set: not in any settings file Claude Code reads
+    (managed, the repo's local and shared files, your user settings), and not a variable that
+    outranks the setting.
+  - It creates the local file only where git already ignores it, so it is never committed by mistake.
+  - It writes only when a session ends and no other agent session is open, so no running session changes.
+  - After 14 days it checks the sessions since the change. If the change no longer pays, it removes
+    what it set. If you undo it yourself, it never sets it again in that repo.
+  - Every change is backed up and recorded; ` + "`trove undo <id>`" + ` reverses it and ` + "`trove status`" + `
+    shows what was set and why. For this Trove reads your local Claude Code history (counts only,
+    never text) when a session ends. The thresholds are placeholders, not yet validated by a benchmark.
+
+Withdraw it any time with ` + "`trove autopilot repo-settings off`" + `.`
+
 type autopilotSettingJSON struct {
 	Name   string `json:"name"`
 	State  string `json:"state"`
@@ -212,10 +234,10 @@ type autopilotStatusJSON struct {
 func newAutopilot(a *App) *cobra.Command {
 	var yes, stop bool
 	c := &cobra.Command{
-		Use:       "autopilot [on|off|pause|resume|trials [on|off]|settings [on|off]|trial <rule set>]",
+		Use:       "autopilot [on|off|pause|resume|trials [on|off]|settings [on|off]|repo-settings [on|off]|trial <rule set>]",
 		Short:     "Let Trove turn on proven savings by itself (with no argument: show what it is doing)",
 		Args:      cobra.MaximumNArgs(2),
-		ValidArgs: []string{"on", "off", "pause", "resume", "trials", "settings", "trial"},
+		ValidArgs: []string{"on", "off", "pause", "resume", "trials", "settings", "repo-settings", "trial"},
 		RunE: func(_ *cobra.Command, args []string) error {
 			verb := ""
 			if len(args) >= 1 {
@@ -230,7 +252,7 @@ func newAutopilot(a *App) *cobra.Command {
 			if stop {
 				return fmt.Errorf("--stop only goes with `trove autopilot trial <rule set>`")
 			}
-			if verb == "trials" || verb == "settings" {
+			if verb == "trials" || verb == "settings" || verb == "repo-settings" {
 				sub := "on"
 				if len(args) == 2 {
 					sub = args[1]
@@ -245,7 +267,7 @@ func newAutopilot(a *App) *cobra.Command {
 			return runAutopilot(a, verb, yes)
 		},
 	}
-	c.Flags().BoolVar(&yes, "yes", false, "agree without asking (for `on`, `trials on`, `settings on` and `trial`)")
+	c.Flags().BoolVar(&yes, "yes", false, "agree without asking (for `on`, `trials on`, `settings on`, `repo-settings on` and `trial`)")
 	c.Flags().BoolVar(&stop, "stop", false, "stop a rule-set trial (with `trial <rule set>`)")
 	return c
 }
@@ -357,6 +379,37 @@ func runAutopilot(a *App, verb string, yes bool) error {
 		if id != "" {
 			changed += " What it set is removed when a session ends with no other session open, or now with `trove undo " + id + "`."
 		}
+	case "repo-settings on":
+		cur, _ := config.LoadAutopilot(dir)
+		if !cur.Enabled {
+			return fmt.Errorf("Autopilot is not on. Run `trove autopilot on` first, then `trove autopilot repo-settings on`.")
+		}
+		if cur.RepoSettingsPolicy == config.AutopilotRepoSettingsPolicy {
+			changed = "The repo settings policy is already on."
+			break
+		}
+		if !yes {
+			if a.JSON {
+				return fmt.Errorf("The repo settings policy needs your agreement. Run `trove autopilot repo-settings on --yes` to agree without a prompt.")
+			}
+			_, _ = fmt.Fprint(a.Out, repoSettingsConsent+"\n\n")
+			if !a.confirm("Let Autopilot write these settings in your repos?") {
+				return a.emit(autopilotStatusJSON{Changed: "Repo settings policy not turned on."}, "Repo settings policy not turned on. Nothing was changed.")
+			}
+		}
+		if _, err := autopilot.EnableRepoSettings(dir, time.Now()); err != nil {
+			return fmt.Errorf("cannot turn on the repo settings policy: %v. Check that %s is writable.", err, dir)
+		}
+		changed = "The repo settings policy is on. Nothing is changed yet: each repo is judged when a session there ends."
+	case "repo-settings off":
+		ids, err := autopilot.DisableRepoSettings(dir)
+		if err != nil {
+			return fmt.Errorf("cannot turn off the repo settings policy: %v. Check that %s is writable.", err, dir)
+		}
+		changed = "The repo settings policy is off. Autopilot will not write settings in your repos."
+		if len(ids) > 0 {
+			changed += " What it set is removed when a session in that repo ends with no other session open, or now with `trove undo " + strings.Join(ids, " ") + "`."
+		}
 	case "off":
 		if err := autopilot.Disable(dir); err != nil {
 			return fmt.Errorf("cannot turn off Autopilot: %v. Check that %s is writable.", err, dir)
@@ -364,6 +417,11 @@ func runAutopilot(a *App, verb string, yes bool) error {
 		changed = "Autopilot is off. New sessions use only what config.toml says; sessions already running keep their settings."
 		if id := autopilot.SettingChangeLeft(dir); id != "" {
 			changed += " The Claude Code setting it changed is set back when a session ends with no other session open, or now with `trove undo " + id + "`."
+		}
+		if cur, err := config.LoadAutopilot(dir); err == nil {
+			if ids := autopilot.RepoFixIDs(cur); len(ids) > 0 {
+				changed += " The repo settings it wrote are removed when a session in each repo ends with no other session open, or now with `trove undo " + strings.Join(ids, " ") + "`."
+			}
 		}
 	case "pause", "resume":
 		cur, err := config.LoadAutopilot(dir)

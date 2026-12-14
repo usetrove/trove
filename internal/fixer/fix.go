@@ -152,6 +152,8 @@ type Env struct {
 	SettingsVersion func(harness string) string
 	// ReadFile overrides os.ReadFile for settings planning (tests).
 	ReadFile func(string) ([]byte, error)
+	// ManagedFiles overrides the managed settings files Claude Code reads (tests); nil means the OS defaults.
+	ManagedFiles []string
 
 	usage *usageScan
 }
@@ -174,7 +176,7 @@ func (e *Env) now() time.Time {
 // meaning the same thing between runs.
 func fixID(kind string, parts ...string) string {
 	h := sha256.Sum256([]byte(kind + "\x00" + strings.Join(parts, "\x00")))
-	short := map[string]string{MCPPrune: "mcp", ContextSlim: "ctx", ContextSlimGeneric: "ctxg", CacheBreaker: "cache", ModelDefault: "model", CacheTTLMain: "ttl", CacheTTLSubagents: "ttlsub", SettingsCheck: "chk", SettingsProfile: "settings", TaskScout: "scout", TaskCascade: "cascade", TaskSubagentModel: "submodel", TaskRoutine: "routine", TaskExplore: "explore", RetypedCommand: "run", MCPSnippet: "snip", ContextTidy: "tidy", BackgroundOff: "bg"}[kind]
+	short := map[string]string{MCPPrune: "mcp", ContextSlim: "ctx", ContextSlimGeneric: "ctxg", CacheBreaker: "cache", ModelDefault: "model", CacheTTLMain: "ttl", CacheTTLSubagents: "ttlsub", SettingsCheck: "chk", SettingsProfile: "settings", TaskScout: "scout", TaskCascade: "cascade", TaskSubagentModel: "submodel", TaskRoutine: "routine", TaskExplore: "explore", RetypedCommand: "run", MCPSnippet: "snip", ContextTidy: "tidy", BackgroundOff: "bg", RepoCacheTTL: "rttl", RepoBackgroundOff: "rbg", RepoEffort: "reff", RepoModel: "rmodel"}[kind]
 	return short + "-" + hex.EncodeToString(h[:])[:8]
 }
 

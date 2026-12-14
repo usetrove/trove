@@ -51,6 +51,14 @@ const AutopilotPolicyOptimizeV2 = "optimize-v2"
 // the subagent prompt cache lifetime (cache_ttl_subagents). See docs/autopilot.md, "Settings policy".
 const AutopilotSettingsPolicy = "settings-v1"
 
+// AutopilotRepoSettingsPolicy is the policy for settings Trove writes per repo, between sessions, in the repo's
+// .claude/settings.local.json (plan Phase 6, the location decided by the owner on 2026-12-13). It is agreed to on
+// its own with `trove autopilot repo-settings on`, because it edits files in the user's repos. It names the settings
+// it may write: promptCacheTtl (API key only) and promptSuggestionEnabled with awaySummaryEnabled; and the ones it
+// only judges in shadow until a benchmark verdict: effortLevel and model (T3). See docs/autopilot.md, "Repo settings
+// policy".
+const AutopilotRepoSettingsPolicy = "repo-settings-v1"
+
 // AutopilotSetting is the state of one setting under the settings policy.
 type AutopilotSetting struct {
 	AutopilotEntry
@@ -60,6 +68,28 @@ type AutopilotSetting struct {
 	EvalMS int64 `json:"eval_ms,omitempty"`
 	// Estimate is the last judgement, numbers and labels only.
 	Estimate *AutopilotSettingEstimate `json:"estimate,omitempty"`
+	// Keys are the setting names Autopilot wrote while State is on: the only keys it owns. Names, never values.
+	Keys []string `json:"keys,omitempty"`
+	// Would is what a setting in shadow would write ("effortLevel=medium"): fixed names and values only.
+	Would string `json:"would,omitempty"`
+}
+
+// AutopilotRepo is the repo settings policy's state for one repo, found by the repo key (a salted hash of the
+// folder, internal/features.RepoKey), never a path.
+type AutopilotRepo struct {
+	Items map[string]AutopilotSetting `json:"items,omitempty"`
+	// EvalMS is when the repo was last judged.
+	EvalMS int64 `json:"eval_ms,omitempty"`
+}
+
+// HasOn reports whether Autopilot has a change in place in the repo.
+func (r AutopilotRepo) HasOn() bool {
+	for _, st := range r.Items {
+		if st.State == AutopilotOn {
+			return true
+		}
+	}
+	return false
 }
 
 // AutopilotSettingEstimate is what the last judgement of a setting found. Every figure is an estimate.
@@ -175,6 +205,11 @@ type AutopilotFile struct {
 	SettingsPolicy      string                      `json:"settings_policy,omitempty"`
 	SettingsConsentedAt int64                       `json:"settings_consented_ms,omitempty"`
 	Settings            map[string]AutopilotSetting `json:"settings,omitempty"`
+	// RepoSettingsPolicy is AutopilotRepoSettingsPolicy once the user agreed to it with
+	// `trove autopilot repo-settings on`, "" otherwise; Repos holds each repo's state by repo key.
+	RepoSettingsPolicy      string                   `json:"repo_settings_policy,omitempty"`
+	RepoSettingsConsentedAt int64                    `json:"repo_settings_consented_ms,omitempty"`
+	Repos                   map[string]AutopilotRepo `json:"repos,omitempty"`
 	// ColdResumeAsk is true when the optimize policy runs the cold-resume guard in ask mode. It applies only while
 	// the guard's state is Autopilot's: a user who sets hook_cold_resume in config.toml gets their own
 	// cold_resume_action (see Config.ColdResumeAction).
@@ -190,6 +225,12 @@ func (f AutopilotFile) IsOptimize() bool {
 // agreed to the settings policy this version knows.
 func (f AutopilotFile) SettingsActive() bool {
 	return f.Active() && f.SettingsPolicy == AutopilotSettingsPolicy
+}
+
+// RepoSettingsActive reports whether Autopilot may write settings in the user's repos: Autopilot is active and the
+// user agreed to the repo settings policy this version knows.
+func (f AutopilotFile) RepoSettingsActive() bool {
+	return f.Active() && f.RepoSettingsPolicy == AutopilotRepoSettingsPolicy
 }
 
 // HasTrials reports whether the user agreed to the lossless trials (`trove autopilot trials on`): policy lossless-v2

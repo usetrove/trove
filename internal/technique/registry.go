@@ -409,10 +409,10 @@ var registry = []Technique{
 
 	// ---- Candidates and partly built -----------------------------------------
 	{ID: "C1", SwitchPoint: SwitchSessionStart, Origin: alsoSurvey(OriginTrove, "row 2: 1-hour cache TTL (Claude Code docs: prompt caching)"),
-		Class: ClassCacheControl, Title: "Cache lifetime: 5 minutes or 1 hour", Names: []string{"cache_ttl", "cache_ttl_main", "cache_ttl_subagents"},
+		Class: ClassCacheControl, Title: "Cache lifetime: 5 minutes or 1 hour", Names: []string{"cache_ttl", "cache_ttl_main", "cache_ttl_subagents", "repo_cache_ttl"},
 		Layers: []Layer{LayerConfig, LayerRequest}, Route: RouteConfig, Status: StatusPartial, Effect: tierBehavior,
 		Subscription: true, Overhead: none(), Licence: "Trove project",
-		Note:  "built: a per-user estimate (the cache_ttl suggestion), a `trove fix` that writes the verified setting, and the subagent one-hour lifetime under Autopilot's settings-v1 policy with a 14-day tripwire (docs/autopilot.md); not built: a per-breakpoint split in the gateway. A blanket downgrade is not a default (docs/techniques.md, finding 2)",
+		Note:  "built: a per-user estimate (the cache_ttl suggestion), a `trove fix` that writes the verified setting, and the subagent one-hour lifetime under Autopilot's settings-v1 policy with a 14-day tripwire (docs/autopilot.md), and the main conversation's one-hour lifetime per repo, API key only, under repo-settings-v1 (repo_cache_ttl, decided at a session end for the next session, written to the repo's .claude/settings.local.json, taken back after 14 days if it no longer pays); not built: a per-breakpoint split in the gateway. A blanket downgrade is not a default (docs/techniques.md, finding 2)",
 		Apply: []ApplyMethod{ApplySetting, ApplyGateway}, Checkpoints: cpStart, Agents: []AgentSupport{claudeDoc}},
 	{ID: "C2", SwitchPoint: SwitchPerRequestGateway, Reads: []Read{ReadRequest}, Origin: OriginTrove,
 		Class: ClassCacheControl, Title: "Hold sibling subagent requests until the first cache entry exists", Names: []string{"fan_out"},

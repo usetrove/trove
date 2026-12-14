@@ -41,6 +41,7 @@ func implemented(t *testing.T) map[string]string {
 	add("internal/mcp", mcp.RunSummaryName)
 	add("internal/notify", notify.Kinds...)
 	add("internal/fixer (suggestion)", fixer.ContextTidy)
+	add("internal/autopilot (repo settings)", autopilot.RepoItemNames()...)
 	ms, err := external.Builtin()
 	if err != nil {
 		t.Fatal(err)

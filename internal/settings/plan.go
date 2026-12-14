@@ -92,6 +92,29 @@ func (in *Inputs) defaults() {
 
 // defaultManagedClaude is where Claude Code reads file-based managed settings
 // (code.claude.com/docs/en/managed-settings, read 2026-11-05).
+// ManagedClaudeFiles lists the file-based managed settings Claude Code reads on goos, in order: managed-settings.json
+// and the managed-settings.d/*.json drop-ins. Missing files are listed too; the caller reads what exists.
+func ManagedClaudeFiles(goos string, readDir func(string) ([]os.DirEntry, error)) []string {
+	return managedClaudeFilesIn(defaultManagedClaude(goos), readDir)
+}
+
+func managedClaudeFilesIn(dir string, readDir func(string) ([]os.DirEntry, error)) []string {
+	paths := []string{filepath.Join(dir, "managed-settings.json")}
+	if ents, err := readDir(filepath.Join(dir, "managed-settings.d")); err == nil {
+		var names []string
+		for _, e := range ents {
+			if strings.HasSuffix(e.Name(), ".json") {
+				names = append(names, e.Name())
+			}
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			paths = append(paths, filepath.Join(dir, "managed-settings.d", n))
+		}
+	}
+	return paths
+}
+
 func defaultManagedClaude(os string) string {
 	switch os {
 	case "darwin":
@@ -261,22 +284,8 @@ func (l fileLayer) where(s Setting) string { return l.find(s) }
 
 func claudeManaged(in Inputs, hp *HarnessPlan) layer {
 	var l fileLayer
-	dir := in.ManagedClaudeDir
 	found := false
-	paths := []string{filepath.Join(dir, "managed-settings.json")}
-	if ents, err := in.ReadDir(filepath.Join(dir, "managed-settings.d")); err == nil {
-		var names []string
-		for _, e := range ents {
-			if strings.HasSuffix(e.Name(), ".json") {
-				names = append(names, e.Name())
-			}
-		}
-		sort.Strings(names)
-		for _, n := range names {
-			paths = append(paths, filepath.Join(dir, "managed-settings.d", n))
-		}
-	}
-	for _, p := range paths {
+	for _, p := range managedClaudeFilesIn(in.ManagedClaudeDir, in.ReadDir) {
 		b, err := in.ReadFile(p)
 		if errors.Is(err, os.ErrNotExist) {
 			continue

@@ -332,6 +332,61 @@ Trove assumes it might), 6 (own consent, only the named setting, from history ev
 automatic rollback, every figure labeled), 7 (numbers and labels only in `autopilot.json`), 9 (no figure without
 enough data), 15 (no tokens added). Verified on 2026-11-24: see S10 in [techniques.md](techniques.md#what-was-verified).
 
+## Repo settings policy (a fourth, separate yes; added 2026-12-13, plan 6.1)
+
+`trove autopilot repo-settings on` asks for agreement to `repo-settings-v1`. At a session end it decides settings for
+the next session in the same repo and writes them in that repo's local Claude Code settings. No other agreement gives
+it, the optimize policy's included. `--yes` agrees without a prompt and `--json` needs it; `trove autopilot
+repo-settings off` withdraws it. It names these settings, one item each:
+
+| Item | Setting | Technique | Who | State |
+|---|---|---|---|---|
+| `repo_cache_ttl` | `promptCacheTtl = "1h"` | C1, T1 `cache_control` | API key only | written |
+
+**Where.** `.claude/settings.local.json`, the project-local scope for one person's settings in one repo (the owner's
+choice, 2026-12-13). Claude Code keeps that file at the repository root, or the main checkout's root in a worktree; it
+stays in the starting folder outside git, when the root is the home folder, on Windows, or when the root, its `.git`
+or its `.claude` is not the user's (code.claude.com/docs/en/settings, read 2026-12-13). Trove resolves it the same way.
+It edits a file that exists. It creates a missing one only where `git check-ignore` says git ignores it, or outside
+git, so a file it creates is never committed. It never edits `.gitignore` or git's excludes.
+
+**Which repo.** The session's starting folder (`CLAUDE_PROJECT_DIR`, else the hook's `cwd`). The repo's sessions are
+those whose transcripts Claude Code keeps for that folder; their ids are hashed in memory and nothing about them is
+stored. In `autopilot.json` a repo is only the salted hash of its local file's folder (`features.RepoKey`), never a path.
+
+**It never changes a value the user set.** An item is left alone when its key is set in any file Claude Code reads
+for it: file-based managed settings, the local file (and one an earlier Claude Code version left in the starting
+folder), the shared `.claude/settings.json`, the user settings; or when a variable that outranks the key is set in the
+environment or a settings file's `env`. Trove can read neither server-managed nor MDM policy. A file that is not plain
+JSON is left alone. Only the keys an item wrote are Autopilot's (`keys` in `autopilot.json`), and only while its change
+is in place.
+
+**When.** At most every 6 hours per repo, at a session end, and written only while no other agent session wrote its
+transcript in the last `fixer.activity_minutes` (default 30). Claude Code reloads settings files while it runs, so a
+change made beside a running session would reach it (rule 5). Each change is backed up, recorded in `fixes` and
+reversible with `trove undo <id>`.
+
+**`repo_cache_ttl`.** On a subscription the main conversation is already cached for an hour, so this item only runs
+for a session on an API key. It uses the `cache_ttl` estimate over this repo's sessions of the last 30 days, with the
+same thresholds: at least 100 requests, the one-hour rewrites avoided worth 25% more than the one-hour premium, at
+least $1 at list prices, and every request on an API key. Variables that outrank the setting:
+`FORCE_PROMPT_CACHING_5M`, `CLAUDE_CODE_PROMPT_CACHE_TTL`, `ENABLE_PROMPT_CACHING_1H`, `DISABLE_PROMPT_CACHING`.
+
+**Rollback.** 14 days after a change, and at every check after that, the estimate is run over the sessions since the
+change. If it favours five minutes, the change is taken back at a quiet session end. The byte-exact undo restores the
+file, or removes a file Trove created. If the user edited the file since, only Trove's keys are deleted, and only while
+they still hold the values it wrote. Then it waits 30 days and tries at most twice. If the user undoes a change, that
+item is never set again in that repo. If the policy is withdrawn, or Autopilot is turned off or paused, each change is
+taken back at the next quiet session end in its repo, or at once with `trove undo`.
+
+`trove status` shows, for the current folder's repo, each item's state, the fix id and why (`repo_settings` in
+`--json`), the number of other repos with changes, and the ids to undo them all. The thresholds are placeholders until
+a benchmark sets them.
+
+Rules: 5 (between sessions only), 6 (own consent, only the named settings, from history evidence, never over the
+user's value, automatic rollback, every figure labeled), 7 (counts, labels and a hash in `autopilot.json`), 9 (no
+figure without enough data), 15 (no tokens added).
+
 ## What stays manual
 
 - Optimizers that can change answers keep a stricter rule or an explicit choice. Output trimming is a trial candidate in v3 (with a guardrail half as tolerant as the rest); `cache_breakpoints` and `volatile_prefix_mover` (custom agents only, never Claude Code), `inflight_dedup` and `spend_cap` (shadow only) are never promoted by Autopilot, and the spend cap should never be automatic.
@@ -399,6 +454,7 @@ Version 1 of the policy is named `lossless-v1`.
 | Optimize policy (2026-11-24) | `PolicyOptimize`, `DecideFor` (direct guards, held and shadow-only items), `VerdictBlocker` in `internal/autopilot/autopilot.go`; `Enable` records the settings policy and ask mode; `Config.ColdResumeAction` |
 | Trials judged on the bill | `BillWeigher` (advance.go) and `experiment.AnalyzeHookTrialBy`: API-equivalent cost, or % of the 5-hour limit from the fit |
 | `trove status` | what the optimize policy turned on, measured and rolled back, each figure labeled (`BuildPolicyView`, policyview.go); the same view in `trove report`. Below it, for every hook that held out calls in the last 14 days: acted N times, held out M, net (estimated), fetched back K (measured), its per-call verdict and the prompt labels it is switched off for (`measure.PerCallStatus`) |
+| Repo settings policy (2026-12-13) | `internal/autopilot/reposettings*.go` (items, judgement, rollback, `RepoStatusOf`); `internal/fixer/reposettings.go` (where the local file is, the user-key check, write and take back through the fix records); the session-end step in `internal/hooks/settingsstep.go`; `trove autopilot repo-settings on\|off`; `trove status` |
 | Shadow planner | each check writes advice for every optimizer (`would turn on`, `needs your choice`, `collecting`, `not worth it`) into `autopilot.json`; it changes no state and no request (`internal/autopilot/planner.go`) |
 | Planner advice in % of the plan limits | each item's estimated net saving per shadow session, as a share of the 5-hour and weekly limits from the per-user fit ([limit-fit.md](limit-fit.md)), with its interval and basis. Display only: no decision reads it (`annotateLimits` in `internal/autopilot/advance.go`) |
 | Conflict check | before it promotes an optimizer, Autopilot asks the technique registry whether something already on (a built-in the user set, or a wrapped tool such as RTK) cannot run beside it; if so it is held back with the reason, and the planner says `blocked` (`internal/technique`, `autopilot.blockedBy`) |
