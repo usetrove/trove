@@ -116,8 +116,13 @@ type History struct {
 // Notifications holds the optional desktop notification settings.
 type Notifications struct {
 	// Desktop shows a desktop notification with the receipt when a session ends.
-	// Off by default.
+	// Off by default. It also lets press-Enter suggestions use a desktop dialog.
 	Desktop bool `toml:"desktop"`
+	// Suggestions offers press-Enter suggestions at task breaks (internal/notify,
+	// docs/decisions/press-enter-notifications.md). Off by default; `trove setup` offers it.
+	Suggestions bool `toml:"suggestions"`
+	// BreakSeconds is how long no prompt must come after a turn ends before it counts as a task break.
+	BreakSeconds int `toml:"break_seconds"`
 }
 
 // Measure holds the settings for baselines, interleaving and guardrails
@@ -443,6 +448,7 @@ func Default() Config {
 		History:       History{Enabled: true},
 		Fixer:         Fixer{MinSessions: 5, LookbackDays: 30, ContextMinTokens: 1500, ActivityMinutes: 30, RetypedMinCount: 5, RetypedMinSessions: 3},
 		Recovery:      Recovery{MaxMB: 200, TTLDays: 7},
+		Notifications: Notifications{BreakSeconds: 20},
 		Contribute:    Contribute{Endpoint: DefaultContributeEndpoint},
 	}
 }
@@ -601,8 +607,15 @@ min_held_out_calls = 20
 call_window_turns = 5
 
 [notifications]
-# Show a desktop notification with the receipt when a session ends.
+# Show a desktop notification with the receipt when a session ends. With
+# suggestions on, it also lets them use a desktop dialog.
 desktop = false
+# Press-Enter suggestions at task breaks: something only you can do (such as
+# /compact) or a settings change Trove would make, shown once per break. Enter
+# applies or copies, Esc is "not now" for 30 minutes. Off by default.
+suggestions = false
+# A turn counts as a task break once no prompt has come for this long (5 to 600).
+break_seconds = 20
 
 [history]
 # Read your agent's own session logs (Claude Code, Codex CLI) so trove can
@@ -874,6 +887,9 @@ func (c Config) Validate() error {
 	}
 	if x.CallWindowTurns < 1 || x.CallWindowTurns > 50 {
 		add("experiment.call_window_turns is %d; use a number from 1 to 50 (default 5).", x.CallWindowTurns)
+	}
+	if n := c.Notifications.BreakSeconds; n < 5 || n > 600 {
+		add("notifications.break_seconds is %d; use a number of seconds from 5 to 600 (default 20).", n)
 	}
 	if problem := checkEndpoint(c.Contribute.Endpoint); problem != "" {
 		add("contribute.endpoint %s", problem)

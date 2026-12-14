@@ -1,7 +1,16 @@
 # Decision: press-Enter notifications
 
 Status: DECIDED 2026-12-13 by the project owner: the proposal in section 5, with the answers under "Decisions" below.
-Not built yet (plan Phase 5.1).
+Engine built 2026-12-13 (plan Phase 5.1, [notifications.md](../notifications.md)). The items come in 5.2.
+
+**What was built differently from section 5, and why.** Each change follows the 5.1 prompt, which came after this
+record:
+- "Not now" snoozes the kind for 30 minutes, and "Don't ask again" turns it off. This replaces "two Not nows in a
+  row silence it for the session".
+- The no-desktop line is sent from the Stop hook before the live check in section 4 has been run. It is harmless if
+  Claude Code shows it somewhere else or not at all: `trove notify list` and `trove apply` always work. The check is
+  listed in notifications.md.
+- Linux dialogs are used only after `trove notify test` saw Enter return Apply on that machine.
 
 ## What the feature is for
 

@@ -23,7 +23,8 @@ func RunHook(args []string, stdin io.Reader, stdout io.Writer) int {
 		return hooks.Handoff(hooks.Env{Args: args, Stdin: stdin, Stdout: stdout, Getenv: os.Getenv}, os.Stderr)
 	}
 	// Stderr carries the message of the one deliberate block, the cold-compact guard's exit 2; every other path exits 0.
-	return hooks.Main(hooks.Env{Args: args, Stdin: stdin, Stdout: stdout, Stderr: os.Stderr, Getenv: os.Getenv, Notify: notifierSync(), NotifyText: textNotifierSync()})
+	return hooks.Main(hooks.Env{Args: args, Stdin: stdin, Stdout: stdout, Stderr: os.Stderr, Getenv: os.Getenv, Notify: notifierSync(), NotifyText: textNotifierSync(),
+		Spawn: spawnDetached})
 }
 
 // newHookCmd is the same entry point as a (hidden) cobra command, so

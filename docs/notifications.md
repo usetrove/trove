@@ -1,0 +1,92 @@
+# Press-Enter suggestions
+
+Some changes only you can make: `/compact`, `/clear`, `/model`, `/effort` or `/rewind` in a running Claude Code
+session, or a settings change you have to approve. Trove can offer one of them when you pause after a turn: Enter
+applies it, Esc means "not now". The design and what it relies on are in
+[decisions/press-enter-notifications.md](decisions/press-enter-notifications.md) (decided 2026-12-13).
+
+Suggestions are **off by default**. `trove setup` offers them, or set:
+
+```toml
+[notifications]
+suggestions = true     # offer suggestions at task breaks (default false)
+desktop = true         # let them use a desktop dialog; also shows a receipt when a session ends (default false)
+break_seconds = 20     # how long you must pause after a turn before it counts as a break (5 to 600)
+```
+
+The engine is in place. The items that queue suggestions (compact now, clear instead, model or effort for the next
+task, and others) come in plan Phase 5.2. Until then only `trove notify test` shows one.
+
+## When one is shown
+
+Only at a **task break**:
+- a turn ends (Claude Code's `Stop` hook) and no prompt comes for `break_seconds`; or
+- a session is resumed and no prompt comes for `break_seconds`.
+
+The hook only starts a small background process (`trove notify wait`) and returns at once, so Claude Code is never
+held up. If you type a prompt during the wait, nothing is shown.
+
+Limits:
+- **At most one suggestion per break**, the oldest queued first.
+- **Not now** (Esc, the "Not now" button, or a dialog left alone for 60 seconds) quiets that kind for 30 minutes. The
+  suggestion stays queued.
+- **Don't ask again** turns that kind off and drops what was queued for it. `trove notify reset [kind]` turns it back on.
+- A queued suggestion expires after a day.
+
+## What Enter does
+
+| Kind of item | Enter | Undo |
+|---|---|---|
+| Settings change | Trove applies the `trove fix` change it names. If an agent session is active, it is queued and applied with `trove fix --apply-queued`, as `trove fix` does. It takes effect in your next session | `trove undo <fix id>` restores the file byte for byte |
+| Command in your session (`/compact …`, `/clear`, `/model …`, `/effort …`) | Trove copies the command to your clipboard, replacing what was there, and brings your terminal forward. You paste it into Claude Code and send it | Nothing to undo: Trove never runs it |
+
+Trove never types into your terminal or runs a command in your session. Claude Code documents no way for another
+program to do that (the decision record, section 3). Each suggestion says what it would save, labelled measured or
+estimated, when there is a figure.
+
+## Channels
+
+| Where | Channel |
+|---|---|
+| macOS with a desktop, `desktop = true` | A dialog (`osascript` `display dialog`): **Enter** applies, **Esc** is not now. It takes focus while open. Tried on macOS 26.6.2 on 2026-12-13 |
+| Linux with a display, `desktop = true` | `zenity --question`, or `kdialog --yesno` (no "Don't ask again" button there). Their keys are not documented, so a dialog is used only after `trove notify test` saw Enter apply on that machine |
+| No desktop, `desktop = false`, an SSH session, or Windows | One line when a turn ends (the `Stop` hook's `systemMessage`) naming `trove apply <id>`. Shown once per suggestion every 30 minutes at most |
+
+Where Claude Code shows a `Stop` hook's `systemMessage` is not documented (code.claude.com/docs/en/hooks, read
+2026-12-13). If the line does not appear in your terminal, `trove notify list` and `trove apply <id>` always work.
+
+Clipboard programs: `pbcopy` on macOS, `wl-copy` on Wayland, `xclip -selection clipboard` on X11. Bringing the
+terminal forward uses `open -b` with the bundle id your terminal exports (`__CFBundleIdentifier`), on macOS only. It
+activates the app, not a particular window or tab.
+
+## Commands
+
+All of them support `--json`.
+
+| Command | What it does |
+|---|---|
+| `trove notify list` | The queued suggestions, with their ids, savings and commands, and what was decided per kind |
+| `trove apply <id>` | What Enter does, from the command line. `--project <folder>` for a settings change about another project |
+| `trove notify test` | Shows a sample dialog. Pressing Enter copies `/help` and records that this machine's dialog works (needed on Linux) |
+| `trove notify reset [kind]` | Turns a kind you silenced back on (every kind with no argument) |
+
+## What is stored
+
+In `notify/` in the data directory, mode 0600:
+- `state.json`: the queued suggestions, and per kind the times shown, the answers and any snooze. Suggestions are
+  built by Trove from fixed words, numbers and command templates. A check refuses free text, a multi-line or
+  non-slash command, and a fix id that is not one. No prompt text, code, paths or tool output (PRINCIPLES.md rule 7).
+- `prompt/<hashed session key>`: an empty file whose time is the session's last prompt, so a waiting break knows
+  you went on typing. Removed after a day.
+
+The session's folder goes to the background process as an argument, so a settings change is planned for that
+project. It is not stored.
+
+## Manual checks still to run
+
+1. **Stop line:** with `suggestions = true` and `desktop = false`, queue a sample and end a turn. Check where
+   Claude Code shows the line. Record the version and what you saw here.
+2. **Linux dialogs:** on a GNOME and a KDE desktop, run `trove notify test`, press Enter, and check it reports
+   "Enter applied". Then press Esc in a second run and check the answer is `snooze`.
+3. **Focus while typing:** with a dialog due, start typing in the terminal just as it appears. The dialog may catch
+   an Enter. That only copies a command or applies an undoable change, but record how often it happens.
