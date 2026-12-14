@@ -174,7 +174,7 @@ func TrialPolicy() Policy { return PolicyV3() }
 //     verdict exists and then tried on the user's own sessions; and the subagent cache lifetime, through the settings
 //     policy's own rules.
 //   - Shadow only: the two code-write nudges, the command output filters, the delta re-read, the search grouping, the
-//     repeated-failure note, the MCP trim and the per-spawn subagent model.
+//     repeated-failure note, the MCP trim, the per-spawn subagent model and the terse-reply nudge.
 func PolicyOptimize() Policy {
 	p := PolicyV2()
 	p.Name = config.AutopilotPolicyOptimize
@@ -182,12 +182,12 @@ func PolicyOptimize() Policy {
 	p.Direct = []string{config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact}
 	p.Held = []string{config.OptimizerHookRoutineSteer, tasks.FeatureRoutine, tasks.FeatureExplore, RuleTrialName("ponytail")}
 	// The command filter, the delta re-read and the search grouping were added to shadow only by the owner on
-	// 2026-12-10, and the repeated-failure note, the MCP trim and the per-spawn subagent model on 2026-12-13 (plan Phase
-	// 3, shadow first): their estimates and held-out calls build up before anyone decides to arm them, which would need
+	// 2026-12-10, the repeated-failure note, the MCP trim and the per-spawn subagent model on 2026-12-13 (plan Phase
+	// 3, shadow first), and the terse-reply nudge on 2026-12-13 (plan Phase 4, Prompt 4.1): their estimates and held-out calls build up before anyone decides to arm them, which would need
 	// a new yes (and, for the T2 note and the T3 subagent model, a benchmark verdict).
 	p.ShadowOnly = []string{config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch, config.OptimizerHookCommandFilter,
 		config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookRepeatFailure, config.OptimizerHookMCPTrim,
-		config.OptimizerHookSubagentModel}
+		config.OptimizerHookSubagentModel, config.OptimizerHookTerseReply}
 	p.Outcome = OutcomeBill
 	return p
 }
