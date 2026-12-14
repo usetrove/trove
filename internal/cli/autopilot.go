@@ -33,7 +33,7 @@ var optimizeItems = map[string]string{
 	config.OptimizerHookDeltaReread:   "Delta re-read: a whole-file re-read of a changed file would get a diff from the version the agent saw instead of the file; estimated only (each version read is kept in the recovery store)",
 	config.OptimizerHookRepeatFailure: "Repeated-failure note: a Bash command failing the same way a third time in a row would get a one-line note suggesting a different approach; estimated only",
 	config.OptimizerHookMCPTrim:       "MCP trim: a large page snapshot or JSON document from a browser MCP tool would lose hidden nodes, most of each run of similar items and what lies below depth 12, with counts of the rest; estimated only",
-	config.OptimizerHookSubagentModel: "Subagent model per spawn: a subagent started under one of your [[subagent_model]] rules would run on the model that rule names; API key sessions only, never a subscription; estimated only (no rule is set by default)",
+	config.OptimizerHookSubagentModel: "Subagent model per spawn: a subagent started under one of your [[subagent_model]] rules would run on the model that rule names; estimated only (no rule is set by default)",
 	config.OptimizerHookSearchGroup:   "Search grouping: a long Grep or Glob result would be grouped by file or directory, at most 5 hits per file and 50 in all, with counts of the rest; estimated only",
 	config.OptimizerHookOutputDedup:   "Repeat-output collapse: an output identical to an earlier one in the session becomes a one-line pointer; the agent can fetch it back",
 	config.OptimizerOutputTrimmer:     "Test and build trimmer: long test and build output keeps its failures and the first and last lines; the agent can fetch the whole output back",

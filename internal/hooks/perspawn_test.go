@@ -230,9 +230,10 @@ func spawnKinds(r *rig) []string {
 	return out
 }
 
-// T3: the per-spawn model never acts on subscription or OAuth traffic. The login is pinned when the session starts,
-// from non-credential signals, and only evidence of a Console API key lets the hook act.
-func TestPerSpawnModelOnlyOnAnAPIKeyLogin(t *testing.T) {
+// T3 as amended on 2026-12-13 (PRINCIPLES.md, technique tiers): a subagent's model set from a rule the user wrote is
+// the one exception allowed on subscription and OAuth traffic, so the hook acts on every login. The login is still
+// pinned at the start, from non-credential signals, so a report can judge the session on API cost or plan limit.
+func TestPerSpawnModelOnAnyLoginPinsTheLogin(t *testing.T) {
 	cwd, tr := subModelProject(t)
 	rules := []config.SubagentModelRule{{Agent: "*", Model: "haiku"}}
 	cases := []struct {
@@ -240,18 +241,18 @@ func TestPerSpawnModelOnlyOnAnAPIKeyLogin(t *testing.T) {
 		vars     map[string]string
 		settings string
 		plan     string
-		want     string
+		login    string
 	}{
-		{"a Console API key", map[string]string{"ANTHROPIC_API_KEY": testConsoleKey}, "", "", "haiku"},
-		{"an apiKeyHelper", nil, `{"apiKeyHelper":"/bin/key"}`, "", "haiku"},
-		{"the user says api_key in config", nil, "", "api_key", "haiku"},
-		{"nothing says API key: a subscription login, or not known", nil, "", "", ""},
-		{"a claude.ai login is forced", nil, `{"forceLoginMethod":"claudeai"}`, "", ""},
-		{"an OAuth token", map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "x"}, "", "", ""},
-		{"an OAuth token beside a key", map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "x", "ANTHROPIC_API_KEY": testConsoleKey}, "", "", ""},
-		{"a bearer token only", map[string]string{"ANTHROPIC_AUTH_TOKEN": "x"}, "", "", ""},
-		{"a key that is not a Console key", map[string]string{"ANTHROPIC_API_KEY": "sk-ant-oat01-notconsole"}, "", "", ""},
-		{"the user says subscription in config", map[string]string{"ANTHROPIC_API_KEY": testConsoleKey}, "", "subscription", ""},
+		{"a Console API key", map[string]string{"ANTHROPIC_API_KEY": testConsoleKey}, "", "", loginAPIKey},
+		{"an apiKeyHelper", nil, `{"apiKeyHelper":"/bin/key"}`, "", loginAPIKey},
+		{"the user says api_key in config", nil, "", "api_key", loginAPIKey},
+		{"nothing says API key: a subscription login, or not known", nil, "", "", loginOther},
+		{"a claude.ai login is forced", nil, `{"forceLoginMethod":"claudeai"}`, "", loginOther},
+		{"an OAuth token", map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "x"}, "", "", loginOther},
+		{"an OAuth token beside a key", map[string]string{"CLAUDE_CODE_OAUTH_TOKEN": "x", "ANTHROPIC_API_KEY": testConsoleKey}, "", "", loginOther},
+		{"a bearer token only", map[string]string{"ANTHROPIC_AUTH_TOKEN": "x"}, "", "", loginOther},
+		{"a key that is not a Console key", map[string]string{"ANTHROPIC_API_KEY": "sk-ant-oat01-notconsole"}, "", "", loginOther},
+		{"the user says subscription in config", map[string]string{"ANTHROPIC_API_KEY": testConsoleKey}, "", "subscription", loginOther},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -263,21 +264,22 @@ func TestPerSpawnModelOnlyOnAnAPIKeyLogin(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			r.startAs("lg1")
-			if got := r.spawn("lg1", "toolu_1", cwd, tr, "Explore", ""); got != c.want {
-				t.Fatalf("model %q, want %q", got, c.want)
+			key := r.startAs("lg1")
+			if got := loadSession(r.dir, key).Pins[loginPin]; got != c.login {
+				t.Fatalf("login pin %q, want %q", got, c.login)
 			}
-			if c.want == "" && len(spawnKinds(r)) != 0 {
-				t.Fatalf("off subscription traffic it records nothing either: %v", spawnKinds(r))
+			if got := r.spawn("lg1", "toolu_1", cwd, tr, "Explore", ""); got != "haiku" {
+				t.Fatalf("model %q, want haiku on every login", got)
 			}
 		})
 	}
 	// The login is pinned at the start: a key that appears mid-session changes nothing.
 	r := spawnRig(t, "on", rules, 0)
 	r.env = loginEnv(t, nil)
-	r.startAs("lg2")
+	key := r.startAs("lg2")
 	r.env = loginEnv(t, map[string]string{"ANTHROPIC_API_KEY": testConsoleKey})
-	if got := r.spawn("lg2", "toolu_1", cwd, tr, "Explore", ""); got != "" {
+	r.spawn("lg2", "toolu_1", cwd, tr, "Explore", "")
+	if got := loadSession(r.dir, key).Pins[loginPin]; got != loginOther {
 		t.Fatalf("the login must not change mid-session: %q", got)
 	}
 }

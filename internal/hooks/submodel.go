@@ -161,9 +161,10 @@ func readCapped(path string, n int64) ([]byte, error) {
 // (code.claude.com/docs/en/sub-agents#run-every-subagent-on-one-model, read 2026-12-13): a rewrite counted there would
 // be a wrong number.
 //
-// It is T3, so it never acts on subscription or OAuth traffic (PRINCIPLES.md, technique tiers): only in a session
-// whose login was pinned at its start as an API key (sessionLogin). A session with no such pin, or any other login,
-// is left alone and records nothing.
+// It is T3 and acts on subscription and OAuth sessions too, under the tier's one exception (PRINCIPLES.md, technique
+// tiers, amended 2026-12-13): it sets only a subagent's model, through the Agent call's documented per-call model, and
+// only from a [[subagent_model]] rule the user wrote; there is no default rule. The login pinned at SessionStart
+// (sessionLogin) is not a gate; it is kept so a report can judge a subscription on its share of the plan limit.
 func (h *handler) perSpawnModel(in Input, key string) ([]byte, error) {
 	name := config.OptimizerHookSubagentModel
 	if len(h.snap.SubagentRules) == 0 || h.agent != AgentClaude {
@@ -175,9 +176,6 @@ func (h *handler) perSpawnModel(in Input, key string) ([]byte, error) {
 	}
 	if v := h.getenv("CLAUDE_CODE_SUBAGENT_MODEL_FORCE"); v != "" && v != "0" && !strings.EqualFold(v, "false") {
 		return nil, nil
-	}
-	if st.Pins[loginPin] != loginAPIKey {
-		return nil, nil // T3: never on subscription or OAuth traffic, nor on a login not shown to be an API key
 	}
 	typ := in.ToolInput.SubagentType
 	if feat, ok := trialFeatureOf(typ); ok && st.Pins[feat] != "" {

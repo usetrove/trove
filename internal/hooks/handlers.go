@@ -142,7 +142,7 @@ func (h *handler) reset(in Input, key string) ([]byte, error) {
 			st.do(op{T: "pin", N: ratioPin, V: v})
 		}
 		if h.agent == AgentClaude && len(h.snap.SubagentRules) > 0 {
-			// The login is pinned only when a T3 hook may need it, and never changes mid-session.
+			// The login is pinned only when a T3 hook may act, for reporting (plan limit or API cost); it never changes mid-session.
 			st.do(op{T: "pin", N: loginPin, V: sessionLogin(h.getenv, h.snap.HistoryPlan)})
 		}
 		// An optimizer on trial is on for about half of sessions. The arm is a hash of the session key, so

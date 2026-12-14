@@ -111,15 +111,16 @@ ID or `inherit`", and comes first in the subagent model order, before the subage
 `CLAUDE_CODE_SUBAGENT_MODEL` (code.claude.com/docs/en/sub-agents#choose-a-model, read 2026-12-13); the live check above
 showed a hook rewrite of it taking effect.
 
-**API key only.** It is T3, which never acts on subscription or OAuth traffic (PRINCIPLES.md, technique tiers). The
-login is pinned when each session starts, from the same signals `trove setup` uses: an accepted Console key in
-`ANTHROPIC_API_KEY`, an `apiKeyHelper` or `forceLoginMethod: "console"` in Claude Code's settings, or
-`plan = "api_key"` under `[history]` in `config.toml`. `CLAUDE_CODE_OAUTH_TOKEN` (an OAuth token for claude.ai
-authentication, code.claude.com/docs/en/env-vars, read 2026-12-13), a bearer `ANTHROPIC_AUTH_TOKEN` on its own, or no
-evidence at all leaves it idle for the whole session, recording nothing. Two cases to know: with
-`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` hooks cannot see `ANTHROPIC_API_KEY`, so it stays idle unless `[history] plan`
-says `api_key`; and in an interactive session a set key replaces your subscription only once you approve it, which
-Trove cannot see, so if you declined the key, set `plan = "subscription"`.
+**Subscriptions too.** It is T3, and T3 never changes the main conversation's model or effort on subscription or
+OAuth traffic. A subagent's model is the one exception (PRINCIPLES.md, technique tiers, amended 2026-12-13): it may be
+set through the agent's documented subagent settings, only from a choice you made. Here that choice is your
+`[[subagent_model]]` rules; with none, it does nothing. On a subscription it is judged on the share of the plan limit.
+The login is still pinned when each session starts, for reporting only, from the same signals `trove setup` uses: an
+accepted Console key in `ANTHROPIC_API_KEY`, an `apiKeyHelper` or `forceLoginMethod: "console"` in Claude Code's
+settings, or `plan = "api_key"` under `[history]` in `config.toml`; `CLAUDE_CODE_OAUTH_TOKEN`, a bearer
+`ANTHROPIC_AUTH_TOKEN` on its own, or no evidence count as not an API key. With `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`
+hooks cannot see `ANTHROPIC_API_KEY`, and an interactive session's approval of a key is not visible to Trove; set
+`[history] plan` if the report should say otherwise.
 
 It never touches:
 - a fork (`subagent_type` `fork`): a fork shares its parent's prompt cache and model, so another model would write the
