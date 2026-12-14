@@ -48,6 +48,7 @@ Optimizers
     Would have saved ~$3.60 (estimated, shadow mode).
   verbosity_steer: off
   thinking_clear: off
+  tool_clear: off
   cache_breakpoints: off
   Guardrail events: none.
 

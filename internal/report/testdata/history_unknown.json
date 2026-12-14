@@ -128,6 +128,11 @@
         "effective": "off"
       },
       {
+        "name": "tool_clear",
+        "configured": "off",
+        "effective": "off"
+      },
+      {
         "name": "cache_breakpoints",
         "configured": "off",
         "effective": "off"

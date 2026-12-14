@@ -31,11 +31,13 @@ var ThinkingClearModels = map[string]bool{
 	"claude-mythos-5-2": true, "claude-mythos-5-1": true, "claude-mythos-5": true,
 }
 
-// ClearEstimate is thinking_clear's estimate for one request, in tokens (estimated from byte sizes).
+// ClearEstimate is thinking_clear's or tool_clear's estimate for one request, in tokens (estimated from byte sizes).
 type ClearEstimate struct {
 	Model string `json:"model"`
-	// ClearedTurns are the turns whose thinking would be cleared on this request.
-	ClearedTurns int `json:"cleared_turns"`
+	// ClearedTurns are the turns whose thinking would be cleared on this request (thinking_clear).
+	ClearedTurns int `json:"cleared_turns,omitempty"`
+	// ClearedToolUses are the tool results that would be cleared on this request (tool_clear).
+	ClearedToolUses int `json:"cleared_tool_uses,omitempty"`
 	// Saved is the thinking those turns carry, which this request would not send (it was read from the cache).
 	Saved int64 `json:"saved_tokens"`
 	// Lost is, on the first request of a new turn, the part of the cached prefix after the thinking that turn

@@ -441,7 +441,7 @@ func (s *Server) statesFor(st *sessionState, in Session) map[string]string {
 	// result_compactor and json_tables are group E gateway techniques, API key only (rule 3; plan Phase 7).
 	apiOnly := map[string]bool{optimize.OptimizerModelRouter: true, optimize.OptimizerEffortToolTurns: true,
 		optimize.OptimizerEffortRoutinePrompts: true, optimize.OptimizerThinkingClear: true, config.OptimizerResultCompactor: true,
-		config.OptimizerJSONTables: true}
+		config.OptimizerJSONTables: true, optimize.OptimizerToolClear: true}
 	routeLocked := false
 	if in.Harness != "" && NormLogin(in.Login) != LoginAPIKey {
 		for k := range apiOnly {

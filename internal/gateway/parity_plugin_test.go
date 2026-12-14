@@ -114,6 +114,17 @@ func requestOnlyBody(name string) []byte {
 		return []byte(b.String())
 	case "verbosity_steer":
 		return []byte(`{"model":"claude-opus-5-5","system":[{"type":"text","text":"You are a coding agent.","cache_control":{"type":"ephemeral"}}],"messages":[{"role":"user","content":"hi"}]}`)
+	case "tool_clear":
+		// A session of 24 tool calls of about 10,000 tokens each: past the trigger, so the estimate is recorded
+		// (shadow only: the request is forwarded unchanged).
+		out := enc(strings.Repeat("log line of output\n", 1800))
+		var b strings.Builder
+		b.WriteString(`{"model":"claude-opus-5-5","system":"s","messages":[{"role":"user","content":"audit the logs"}`)
+		for i := 0; i < 24; i++ {
+			fmt.Fprintf(&b, `,{"role":"assistant","content":[{"type":"tool_use","id":"t%d","name":"Bash","input":{}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t%d","content":%s}]}`, i, i, out)
+		}
+		b.WriteString(`]}`)
+		return []byte(b.String())
 	case "json_tables":
 		// A tool result holding a uniform array of objects: written as a table.
 		var rows []string
@@ -262,6 +273,13 @@ func requestOnlyParity(t *testing.T, name string, body []byte, cases *[]parityCa
 	sess := plugin.Session{Key: "parity", Harness: "opencode", Agent: customLabel, Login: plugin.LoginAPIKey}
 	rr := pluginReply(t, plugin.New(parityEngineCustom(t, name)), plugin.Message{Method: "request", Session: sess,
 		Request: &plugin.RequestIn{Provider: "anthropic", Path: "/v1/messages", Body: body}})
+	if optimize.ShadowOnly(name) {
+		// It never changes a request: both adapters must forward the body as it came.
+		if !bytes.Equal(rr.Request.Body, body) || !bytes.Equal(want, body) {
+			t.Fatalf("%s is shadow only but a request was changed", name)
+		}
+		return // nothing for the plugin's own fixture to check: its body is the input, and it is large
+	}
 	if bytes.Equal(rr.Request.Body, body) {
 		t.Fatalf("the fixture did not make %s act through the plugin adapter (skipped=%q)", name, rr.Request.Skipped)
 	}

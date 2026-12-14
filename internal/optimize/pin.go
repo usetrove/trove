@@ -221,6 +221,9 @@ func effectiveStateFor(name, state string, recoverable bool) string {
 	if (name == config.OptimizerOutputTrimmer || name == config.OptimizerHookOutputDedup || name == config.OptimizerHookReadOutline || name == config.OptimizerHookOutputPreview || name == config.OptimizerHookCommandFilter || name == config.OptimizerHookDeltaReread || name == config.OptimizerHookSearchGroup || name == config.OptimizerHookMCPTrim) && state == config.StateOn && !recoverable {
 		return config.StateShadow
 	}
+	if ShadowOnly(name) && state == config.StateOn {
+		return config.StateShadow
+	}
 	switch state {
 	case config.StateShadow, config.StateOn:
 		return state
@@ -241,3 +244,7 @@ func (p Pin) customFor(agent string) bool {
 	}
 	return false
 }
+
+// ShadowOnly reports whether the optimizer may only run in shadow, whatever its configured state: tool_clear, until
+// its clearing is checked against the response's applied edits (toolclear.go).
+func ShadowOnly(name string) bool { return name == OptimizerToolClear }

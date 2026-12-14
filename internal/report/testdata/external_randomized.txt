@@ -60,6 +60,7 @@ Optimizers
     duplicate_result_collapser = "on"
   verbosity_steer: off
   thinking_clear: off
+  tool_clear: off
   cache_breakpoints: off
   Guardrail events: none.
   No regression check yet: not enough finished sessions with an optimizer on to

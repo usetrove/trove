@@ -253,6 +253,7 @@ func AppliedJSON(reports []Report, failures []Failure) []byte {
 //  6. duplicate_result_collapser ...then compare cleaned results for exact repeats
 //  7. verbosity_steer            a fixed note at the very end of the system prompt
 //  8. thinking_clear             a context_management field at the end of the request, outside the prompt
+//     8b. tool_clear                the same field for old tool results, only when there is none yet (shadow only)
 //  9. cache_breakpoints          last, so the size check sees the final prompt
 //
 // The order is part of the cache-safety contract: changing it changes bytes.
@@ -269,6 +270,7 @@ func Pipeline() []Optimizer {
 		DuplicateCollapser{},
 		VerbositySteer{},
 		ThinkingClear{},
+		ToolClear{},
 		CacheBreakpoints{},
 	}
 }
@@ -291,5 +293,6 @@ var PipelineNames = []string{
 	"duplicate_result_collapser",
 	OptimizerVerbositySteer,
 	OptimizerThinkingClear,
+	OptimizerToolClear,
 	"cache_breakpoints",
 }
