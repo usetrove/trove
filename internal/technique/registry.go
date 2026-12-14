@@ -121,6 +121,11 @@ const coldWarnTokens = 120
 // keeps the phrase and this in step.
 const routineSteerTokens = 30
 
+// terseReplyTokens is the most hook_terse_reply adds each time it nudges a prompt: the 137-byte text plus up to 68
+// bytes of the system-reminder wrapper, at 3.5 bytes per token, rounded up. Like the steer's phrase it stays in the
+// transcript. A test in internal/hooks keeps the text and this in step.
+const terseReplyTokens = 60
+
 // writeToEditTokens and editBatchTokens are the most hook_write_to_edit's deny reason and hook_edit_batch's note
 // cost each time they are sent: the text (at most 280 bytes with the numbers filled in) plus up to 68 bytes of
 // Claude Code's wrapper, at 3.5 bytes per token, rounded up. A test in internal/optimize keeps the texts and these in
@@ -300,7 +305,7 @@ var registry = []Technique{
 		Subscription: true, AddsText: true, Overhead: none(), UseOverhead: use(routineSteerTokens),
 		OverheadNote: "the phrase \"Answer directly without deliberating.\" as UserPromptSubmit additionalContext on each routine prompt it steers (at most about 30 tokens with Claude Code's wrapper, estimated); it stays in the transcript, so every later request of the session carries it as cached input",
 		Licence:      "Trove project",
-		Note:         "built: the classifier, shadow counts and the session A/B trial; acts only on Claude Opus 5.5, where the per-message phrase is documented to reduce thinking without touching earlier cache breakpoints (platform.claude.com/docs/en/build-with-claude/adaptive-thinking, 2026-11-24); never on Haiku 5.5 or Fable 5.2, where it is documented as unreliable, or on an unknown model; on and the trial act as shadow until a live check records that the text lands after the cached prefix",
+		Note:         "built: on prompts labelled confirm or run_tests; shadow counts, the per-call holdout and rollback per prompt label (it may come on mid-session, rule 5), and the session A/B trial; acts only on Claude Opus 5.5, where the per-message phrase is documented to reduce thinking without touching earlier cache breakpoints (platform.claude.com/docs/en/build-with-claude/adaptive-thinking, 2026-11-24); never on Haiku 5.5 or Fable 5.2, where it is documented as unreliable, or on an unknown model; on and the trial act as shadow until a live check records that the text lands after the cached prefix",
 		Apply:        []ApplyMethod{ApplyHook}, Checkpoints: []Checkpoint{CheckpointPromptSubmit}, Agents: claudeOnly()},
 	{ID: "B9", SwitchPoint: SwitchSessionStart, Reads: []Read{ReadToolInput, ReadToolOutput, ReadRepoFiles}, Origin: OriginTrove,
 		Class: ClassLossless, Title: "Trove MCP tools: trove_read, trove_search, trove_run, trove_fetch_full", Names: []string{"trove_mcp"},
@@ -553,12 +558,13 @@ var registry = []Technique{
 		Agents: agents(claudeDoc, nope, nope, nope, "")},
 	{ID: "C21", SwitchPoint: SwitchPerPrompt, Reads: []Read{ReadPrompt}, TextKept: TextKeptLabel,
 		Origin: survey("row 36: Caveman (JetBrains blog; computingforgeeks); row 37: claude-token-efficient (computingforgeeks)"),
-		Class:  ClassBehavior, Title: "Ask for a terse reply on question and explanation prompts, never on code-writing ones",
-		Layers: []Layer{LayerToolBoundary}, Route: RouteNative, Status: StatusCandidate, Effect: tierBehavior,
-		Subscription: true, AddsText: true, OverheadNote: "the nudge on each prompt it is added to, to be declared as a per-use cost; it stays in the transcript",
-		Claims: []Claim{{ResourceBehaviorRules, ownerTrove}}, Licence: "Trove project",
-		Note:  "group B: added after the cached prompt from the prompt's label; shadow until a benchmark verdict",
-		Apply: []ApplyMethod{ApplyHook}, Checkpoints: []Checkpoint{CheckpointPromptSubmit}},
+		Class:  ClassBehavior, Title: "Ask for a terse reply on question and explanation prompts, never on code-writing ones", Names: []string{"hook_terse_reply"},
+		Layers: []Layer{LayerToolBoundary}, Route: RouteNative, Status: StatusBuilt, Effect: tierBehavior, NoSavingEstimate: true,
+		Subscription: true, AddsText: true, Overhead: none(), UseOverhead: use(terseReplyTokens),
+		OverheadNote: "two sentences asking for a short reply, as UserPromptSubmit additionalContext on each prompt labelled question (at most about 60 tokens with Claude Code's wrapper, estimated); it stays in the transcript, so every later request of the session carries it as cached input",
+		Claims:       []Claim{{ResourceBehaviorRules, ownerTrove}}, Licence: "Trove project",
+		Note:  "group B: off by default, explicit opt-in, shadow until a benchmark verdict; only on prompts labelled question, never fix, refactor, explore or other (a trigger can narrow that, not widen it); Trove's own text, written from the public descriptions only; measured per prompt against the per-call holdout (the output of the turn after it, against held-out prompts') and rolled back per prompt label; may come on mid-session (rule 5); on acts as shadow until a live check records that the text lands after the cached prefix (`trove hooks verify --prompt-context`); guardrail: failing tests right after",
+		Apply: []ApplyMethod{ApplyHook}, Checkpoints: []Checkpoint{CheckpointPromptSubmit}, Guardrails: []string{gCodeTestsAfter}, Agents: claudeOnly()},
 	{ID: "C22", SwitchPoint: SwitchPerPrompt, Reads: []Read{ReadPrompt}, TextKept: TextKeptLabel,
 		Origin: survey("row 41: tokensave (docs.rs/crate/tokensave)"),
 		Class:  ClassBehavior, Title: "Point the agent at the code index on exploration prompts",

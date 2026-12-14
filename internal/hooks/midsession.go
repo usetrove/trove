@@ -7,8 +7,8 @@ import (
 	"github.com/usetrove/trove/internal/config"
 )
 
-// MidSessionHooks are the hook optimizers that change only the current tool call or its output, so PRINCIPLES.md
-// rule 5 lets them switch at any time. One the user set to "on" in config.toml comes on in a running session that
+// MidSessionHooks are the hook optimizers that change only the current tool call or its output, or add context after
+// the cached prefix for the current prompt, so PRINCIPLES.md rule 5 lets them switch at any time. One the user set to "on" in config.toml comes on in a running session that
 // pinned it at shadow, from its next call. Rule 6 lets a policy do the same once the promotion is measured per call
 // against a randomized holdout, so one Autopilot set to "on" does too, but only while the per-call holdout is on
 // (Snapshot.CallHoldout > 0, holdout.go) and the hook is not on an Autopilot trial, whose comparison is between
@@ -22,6 +22,9 @@ var MidSessionHooks = []string{
 	config.OptimizerHookOutputPreview, config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline,
 	config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookMCPTrim,
 	config.OptimizerHookSubagentModel,
+	// The per-prompt nudges add context after the cached prefix for the current prompt only, which rule 5 also lets
+	// switch at any time; they stay in shadow until the prompt-context check shows that is where it lands.
+	config.OptimizerHookRoutineSteer, config.OptimizerHookTerseReply,
 }
 
 var midSession = setOf(MidSessionHooks...)

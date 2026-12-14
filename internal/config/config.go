@@ -355,10 +355,14 @@ const (
 	// OptimizerHookColdCompact stops a manual /compact once when the cache has expired and the history is large,
 	// because the summarization would reprocess it as uncached input (PreCompact, exit 2).
 	OptimizerHookColdCompact = "hook_cold_compact"
-	// OptimizerHookRoutineSteer adds "Answer directly without deliberating." to the context of a routine prompt
-	// (a confirmation, "continue", "run the tests") through UserPromptSubmit additionalContext, to cut thinking on
-	// turns that need none (T2, technique B24). Only on models where the phrase is documented to work (Opus 5.5).
+	// OptimizerHookRoutineSteer adds "Answer directly without deliberating." to the context of a prompt labelled
+	// confirm or run_tests (a confirmation, "continue", "run the tests") through UserPromptSubmit additionalContext, to
+	// cut thinking on turns that need none (T2, technique B24). Only on models where the phrase is documented to work
+	// (Opus 5.5).
 	OptimizerHookRoutineSteer = "hook_routine_steer"
+	// OptimizerHookTerseReply asks for a short reply on a prompt labelled question, through UserPromptSubmit
+	// additionalContext (T2, technique C21). Never on a prompt labelled fix, refactor or explore.
+	OptimizerHookTerseReply = "hook_terse_reply"
 	// OptimizerHookWriteToEdit denies, once per file and session, a Write that rewrites a large existing file to
 	// change only a small share of its lines, with the reason "use Edit for targeted changes" (T2, technique B26).
 	OptimizerHookWriteToEdit = "hook_write_to_edit"

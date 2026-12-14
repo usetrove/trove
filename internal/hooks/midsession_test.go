@@ -91,10 +91,12 @@ func TestRaisedOnlyLiftsAMidSessionHookFromShadow(t *testing.T) {
 		{config.OptimizerHookReadLimit, stateShadow, stateShadow},  // the user did not set it on
 		{config.OptimizerHookRepeatRead, stateShadow, stateShadow}, // raised, then lowered by its rollback
 		{config.OptimizerOutputTrimmer, stateShadow, stateShadow},  // runs in the gateway too: pinned
-		{config.OptimizerHookRoutineSteer, stateShadow, stateShadow},
+		{config.OptimizerHookRoutineSteer, stateShadow, stateOn},   // a per-prompt nudge: context after the cached prefix
+		{config.OptimizerHookTerseReply, stateShadow, stateOn},
 		{config.OptimizerHookColdResume, stateShadow, stateShadow},
 	}
-	s.UserOn = append(s.UserOn, config.OptimizerOutputTrimmer, config.OptimizerHookRoutineSteer, config.OptimizerHookColdResume)
+	s.UserOn = append(s.UserOn, config.OptimizerOutputTrimmer, config.OptimizerHookRoutineSteer, config.OptimizerHookTerseReply,
+		config.OptimizerHookColdResume)
 	dir := t.TempDir()
 	none := func(string) string { return "" }
 	for _, c := range cases {
@@ -115,10 +117,10 @@ func TestRaisedOnlyLiftsAMidSessionHookFromShadow(t *testing.T) {
 func TestBuildSnapshotListsOnlyTheUsersOwnMidSessionOns(t *testing.T) {
 	cfg := config.Default()
 	cfg.Optimizers = map[string]string{
-		rwDedup:                          "on",
-		config.OptimizerHookRepeatRead:   "shadow",
-		config.OptimizerOutputTrimmer:    "on",
-		config.OptimizerHookRoutineSteer: "on",
+		rwDedup:                        "on",
+		config.OptimizerHookRepeatRead: "shadow",
+		config.OptimizerOutputTrimmer:  "on",
+		config.OptimizerHookColdResume: "on",
 	}
 	cfg = cfg.WithAutopilotStates(map[string]string{config.OptimizerHookReadLimit: "on"})
 	cfg.Triggers = map[string]config.Trigger{rwDedup: {Tools: []string{"Bash"}}}

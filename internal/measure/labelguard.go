@@ -104,7 +104,7 @@ func EvaluatePerCallGuard(ctx context.Context, db *store.DB, opts PerCallGuardOp
 		}
 		w := Window{From: from, To: now}
 		labels, err := distinctStrings(ctx, db, `SELECT DISTINCT label FROM hook_events WHERE hook = ? AND ts >= ? AND ts < ?
-			AND label IS NOT NULL AND kind IN (`+useKinds+`, '`+heldOutKind+`') ORDER BY label`, h, w.From.UnixMilli(), w.To.UnixMilli())
+			AND label IS NOT NULL AND kind IN (`+actedKinds+`, '`+heldOutKind+`') ORDER BY label`, h, w.From.UnixMilli(), w.To.UnixMilli())
 		if err != nil {
 			return events, err
 		}

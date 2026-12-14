@@ -48,6 +48,8 @@ const (
 // is judged by the failing-tests rule alone: hook_repeat_failure (C19) has nothing to do with Edit calls, but a note
 // that pushes the agent into a worse fix shows up in the next test run like a broken edit does.
 //
+// hook_terse_reply (C21, T2) is judged by it too: a reply cut so short that it leaves something out shows up there.
+//
 // hook_subagent_model (C7, T3) is judged the same way on the spawns it rewrote, at RoutingMarginPts: a subagent on a
 // weaker model that leaves the work broken shows up in the next test run.
 var codeWriteActs = []struct {
@@ -58,6 +60,7 @@ var codeWriteActs = []struct {
 	{config.OptimizerHookWriteToEdit, "blocked", false, 0},
 	{config.OptimizerHookEditBatch, "advised", false, 0},
 	{config.OptimizerHookRepeatFailure, "advised", true, 0},
+	{config.OptimizerHookTerseReply, "steered", true, 0},
 	{config.OptimizerHookSubagentModel, "rewritten", true, RoutingMarginPts},
 }
 

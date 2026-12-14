@@ -26,7 +26,7 @@ trove hooks install --rewrite   # also install the hooks that rewrite tool input
 | `post_tool_test_result` | Claude Code `PostToolUse` and `PostToolUseFailure` on `Bash` | The test-pass signal. When the command is exactly one of the project's test commands in `.trove/commands.toml` (an entry named `test`, or starting or ending with `test-`, `test_`, `-test`, `_test`; arguments compared after splitting on whitespace), it records the exit code and a hash of the command in `test_runs`. A successful call counts as exit 0; a failure's code is read from the first line of its error (`Exit code N`). Interrupted runs and failures without that line are not recorded. The session roll-up carries the last status (pass, fail or none) and the run and failure counts. With `hook_repeat_failure` on (off by default; see [below](#repeated-failure-note)), it adds a one-line note beside the third failure in a row of the same command with the same error. It never changes the call or its output. |
 | `pre_tool_subagent` | `PreToolUse` on `Agent` (`Task` before Claude Code v2.1.63; checked 2026-11-17) | Does nothing unless a scout, routine agents or an Explore override is installed and this session is in the "off" arm of that feature's A/B trial. Then it declines a call to the scout, `trove-test-runner` or `trove-lint-fixer` with a short message asking the agent to do the work directly. For Trove's Explore, it sets the call's model to the main conversation's model instead. With `hook_subagent_model` on or in shadow (off by default), a spawn no trial controls gets the model of the first `[[subagent_model]]` rule that matches it (see [tasks.md](tasks.md#per-spawn-hook_subagent_model)). See docs/tasks.md. Also records each call (hashed ids, agent type label, time) in `subagent_spawns` for the sibling-stagger shadow ([sibling-stagger.md](sibling-stagger.md)); it holds nothing. |
 | `subagent_record` | `SubagentStart` and `SubagentStop`, no matcher (fields checked 2026-11-24) | Records one `subagent_runs` row per subagent run: hashed session and agent ids, the agent type (Trove's and built-in names; any other name as `user`), start and stop times, and the STATUS word of the reply, read in memory. Never prints anything and never stores the reply. Feeds the per-agent figures in docs/tasks.md. |
-| `user_prompt_cold_check` | Claude Code `UserPromptSubmit` | The cold-resume guard (`hook_cold_resume`, off by default; see [below](#cold-resume-guard)). When a large session's prompt cache has expired, it warns about what the next prompt will cost, or stops the first prompt after a cold resume once. Then, for a prompt the guard let through, the routine steer (`hook_routine_steer`, off by default; see [below](#routine-steer)). Returns at once while both are off. |
+| `user_prompt_cold_check` | Claude Code `UserPromptSubmit` | The cold-resume guard (`hook_cold_resume`, off by default; see [below](#cold-resume-guard)). When a large session's prompt cache has expired, it warns about what the next prompt will cost, or stops the first prompt after a cold resume once. Then, for a prompt the guard let through, the per-prompt nudges (`hook_routine_steer` and `hook_terse_reply`, off by default; see [below](#per-prompt-nudges)). Returns at once while all are off. |
 | `pre_model_switch` | Claude Code `PreModelSwitch` | The model-switch guard (`hook_model_switch`, off by default; see [below](#model-switch-and-cold-compact-guards)). Adds what switching a large, warm session to another model costs to Claude Code's own confirmation. Never blocks or asks. |
 | `post_model_switch` | Claude Code `PostModelSwitch` | Records that a switch the model-switch guard warned about went ahead, and updates whether the routine steer may act on the session's new model. Prints nothing. |
 | `pre_tool_code_write` | Claude Code `PreToolUse` on `Write`, `Edit`, `MultiEdit` | The code-write nudges (`hook_write_to_edit`, `hook_edit_batch`, both off by default; see [below](#code-write-nudges)). Denies once a Write that rewrites a large file to change a few lines, or adds a note on the third Edit to a file in one turn. Returns at once while both are off. |
@@ -434,7 +434,7 @@ above). Stopping a prompt you then send anyway did not help you. The 50% is a pl
 ## Routine steer
 
 `hook_routine_steer` (B24, T2, added 2026-11-24) cuts thinking on turns that need little. When you send a routine
-prompt such as "yes", "continue", "run the tests" or "commit", it adds the line "Answer directly without
+prompt such as "yes", "continue", "run the tests" or "commit" (labelled `confirm` or `run_tests`), it adds the line "Answer directly without
 deliberating." to that prompt's context through `UserPromptSubmit` `additionalContext`. It runs in the
 `user_prompt_cold_check` hook, after the cold-resume guard. If the guard stops the prompt, the steer adds nothing.
 
@@ -514,9 +514,10 @@ the session carries the line again as cached input, and that cost is inside what
 
   Each new session then gets an arm from a hash of its key. The "on" arm is steered. The "off" arm only counts its
   routine prompts, so the two arms are compared turn for turn.
-- The kill switch and a guardrail rollback apply at once (rule 5: anything may switch off at any time). Any other
-  state change waits for the next session; rule 5 would allow it sooner, but it stays pinned until per-call
-  switching is measured.
+- The kill switch and a guardrail rollback apply at once (rule 5: anything may switch off at any time). Since
+  2026-12-13 the steer is one of the [per-prompt nudges](#per-prompt-nudges): your own `on` takes effect in a
+  running session that started in `shadow`, it is measured per prompt against the per-call holdout, and a per-label
+  rollback switches it off for `confirm` or `run_tests` prompts alone. A session in the trial keeps its arm instead.
 
 **Events** (`hook_events`, migration 0028):
 - `steered` and `would_steer`;
@@ -542,6 +543,54 @@ the session carries the line again as cached input, and that cost is inside what
   - the live check no longer passing.
 - **Never turns the steer on:** a clean result reports the figures, and you decide. T2 needs a benchmark verdict
   before Autopilot may switch anything on.
+
+## Per-prompt nudges
+
+Two T2 techniques add one short text beside a prompt, chosen only from the prompt's label (`internal/routine`, a
+fixed word worked out in memory; the prompt is never stored). Both run in `user_prompt_cold_check` after the
+cold-resume guard, through `UserPromptSubmit` `additionalContext`, and at most one acts on a prompt.
+
+| Label | Nudge | Optimizer | Text | Overhead (estimated) |
+|---|---|---|---|---|
+| `confirm`, `run_tests` | short thinking | `hook_routine_steer` (B24), Opus 5.5 only | "Answer directly without deliberating." | about 30 tokens |
+| `question` | terse reply | `hook_terse_reply` (C21) | "Keep this reply short: answer the question directly, in a few sentences. Skip any preamble, restating the question and a closing summary." | about 60 tokens |
+| `fix`, `refactor`, `explore`, `other` | none | | | |
+
+```toml
+[optimizers]
+hook_terse_reply = "shadow"     # off (default) | shadow | on
+```
+
+- **Labels.** The table is fixed in code. A `[triggers]` entry with `labels` can narrow a nudge to fewer of its
+  labels, never widen it, so no setting puts the terse reply on a request to change code. A question that asks for a
+  change ("can you fix the login bug?") is labelled `fix`, not `question`. The label is worked out again in memory
+  and checked against the one just recorded; if they differ (the journal could not be written), nothing is added.
+- **Shadow first, T2.** Both are off by default and turned on only by you. `shadow` counts the prompts a nudge would
+  act on (`would_steer`) and adds nothing. A benchmark verdict comes before anything else may turn them on. The
+  optimize policy names `hook_terse_reply` in shadow only and `hook_routine_steer` as held.
+- **Cache safety (rule 5).** The text goes beside the new prompt, after the cached prefix, and stays in the
+  transcript. The hooks documentation (code.claude.com/docs/en/hooks, read again 2026-12-13) still says only that the
+  text is "added to Claude's context alongside the submitted prompt", wrapped in a system reminder, saved in the
+  transcript and replayed on resume, and capped at 10,000 characters. It does not say where it lands relative to the
+  cached prefix, and the prompt-caching page does not mention hooks. So `on` acts as `shadow` until
+  `trove hooks verify --prompt-context` records that it lands after the cached prefix on the installed version
+  (hookcaps `context`). No version ships with that result yet.
+- **Per prompt, not per session.** Rule 5 lets context added after the cached prefix for the current prompt switch
+  at any time, so both are mid-session hooks: your `on` takes effect in a session that started in `shadow`, and the
+  switch is recorded once (`switched_on`). With the per-call holdout on (`experiment.call_holdout_percent`), a random
+  share of the prompts a nudge would act on are held out by a hash of the prompt's id: nothing is added and the prompt
+  is recorded as `held_out`.
+- **Measured per prompt.** The per-call comparison weighs a nudged prompt (`steered`) against held-out ones on what
+  followed: tool errors, failed test runs, turns to a passing test, and a net value. A nudge keeps nothing out, so its
+  net value is the output tokens (reply and thinking) of the `experiment.call_window_turns` requests after the prompt,
+  plus, for a nudged prompt, its text carried by every later request; the difference is the output it saved minus
+  what the text cost (estimated). See [measurement.md](measurement.md#per-call-comparison).
+- **Rollback per label.** A nudge that does worse than its held-out prompts under one label is switched off for that
+  label only; after three labels, everywhere. The terse reply also has the **failing tests right after** guardrail
+  (`code_tests_after`), as for the code-write nudges.
+- **Overlap.** Caveman, Ponytail and the terse rules ([external.md](external.md)) ask for short replies too: enabling
+  one of them while `hook_terse_reply` is on is refused, as with `verbosity_steer`.
+- Claude Code only: the other agents' prompt hooks do not carry added context back the same way.
 
 ## Code-write nudges
 
