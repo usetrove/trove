@@ -40,6 +40,7 @@ func implemented(t *testing.T) map[string]string {
 	add("internal/optimize/suggest", suggest.KindCacheTTL)
 	add("internal/mcp", mcp.RunSummaryName)
 	add("internal/notify", notify.Kinds...)
+	add("internal/fixer (suggestion)", fixer.ContextTidy)
 	ms, err := external.Builtin()
 	if err != nil {
 		t.Fatal(err)

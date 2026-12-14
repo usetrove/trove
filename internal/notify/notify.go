@@ -44,10 +44,11 @@ const (
 	KindRewind     = "rewind_hint"         // C23
 	KindSwitch     = "switch_model_effort" // C26
 	KindBackground = "background_off"      // C34; the same word is its `trove fix` kind
+	KindShrink     = "shrink_claude_md"    // C27
 )
 
 // Kinds lists the item kinds; "test" (`trove notify test`) is not one.
-var Kinds = []string{KindCompact, KindClear, KindRewind, KindSwitch, KindBackground}
+var Kinds = []string{KindCompact, KindClear, KindRewind, KindSwitch, KindBackground, KindShrink}
 
 // Action is what Enter does.
 type Action struct {

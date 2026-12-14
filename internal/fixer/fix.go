@@ -38,6 +38,9 @@ const (
 	CacheBreaker       = "cache_breaker_fix"
 	ModelDefault       = "model_default"
 	SettingsCheck      = "settings_check"
+	// ContextTidy proposes a shorter CLAUDE.md written by rules (repeated lines, empty sections, runs of blank
+	// lines), deletions only. It changes what the agent is told, so it is a T2 suggestion, never in --all.
+	ContextTidy = "context_tidy"
 	// BackgroundOff turns off Claude Code's background requests (prompt suggestions and session recap). A T2
 	// suggestion: it changes what Claude Code does, never in --all.
 	BackgroundOff = "background_off"
@@ -171,7 +174,7 @@ func (e *Env) now() time.Time {
 // meaning the same thing between runs.
 func fixID(kind string, parts ...string) string {
 	h := sha256.Sum256([]byte(kind + "\x00" + strings.Join(parts, "\x00")))
-	short := map[string]string{MCPPrune: "mcp", ContextSlim: "ctx", ContextSlimGeneric: "ctxg", CacheBreaker: "cache", ModelDefault: "model", CacheTTLMain: "ttl", CacheTTLSubagents: "ttlsub", SettingsCheck: "chk", SettingsProfile: "settings", TaskScout: "scout", TaskCascade: "cascade", TaskSubagentModel: "submodel", TaskRoutine: "routine", TaskExplore: "explore", RetypedCommand: "run", MCPSnippet: "snip", BackgroundOff: "bg"}[kind]
+	short := map[string]string{MCPPrune: "mcp", ContextSlim: "ctx", ContextSlimGeneric: "ctxg", CacheBreaker: "cache", ModelDefault: "model", CacheTTLMain: "ttl", CacheTTLSubagents: "ttlsub", SettingsCheck: "chk", SettingsProfile: "settings", TaskScout: "scout", TaskCascade: "cascade", TaskSubagentModel: "submodel", TaskRoutine: "routine", TaskExplore: "explore", RetypedCommand: "run", MCPSnippet: "snip", ContextTidy: "tidy", BackgroundOff: "bg"}[kind]
 	return short + "-" + hex.EncodeToString(h[:])[:8]
 }
 
@@ -184,10 +187,10 @@ func pathHash(p string) string {
 // enough evidence, returns none.
 type detector func(ctx context.Context, e *Env) ([]*Fix, error)
 
-var detectors = []detector{detectMCPPrune, detectContextSlim, detectCacheBreaker, detectCacheTTL, detectModelDefault, detectSettingsCheck, detectSettings, detectTasks, detectRetyped, detectMCPSnippet, detectBackgroundOff}
+var detectors = []detector{detectMCPPrune, detectContextSlim, detectCacheBreaker, detectCacheTTL, detectModelDefault, detectSettingsCheck, detectSettings, detectTasks, detectRetyped, detectMCPSnippet, detectContextTidy, detectBackgroundOff}
 
 // kindDetectors are the detectors DetectKind can run alone.
-var kindDetectors = map[string]detector{BackgroundOff: detectBackgroundOff}
+var kindDetectors = map[string]detector{ContextTidy: detectContextTidy, BackgroundOff: detectBackgroundOff}
 
 // Detect plans every available fix, fixed overhead first, then largest estimated saving. It writes
 // nothing. A detector that fails is reported in errs and does not hide the rest.

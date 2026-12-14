@@ -26,6 +26,7 @@ Each is a technique in docs/techniques.md, found by a hook from metadata only an
 | `rewind_hint` | C23 | `hook_repeat_failure` (C19), on or in shadow, sees the same command fail the same way 3 times in a row. Nothing while C19 is off. Dropped after 30 minutes | A notice: Enter dismisses it. Trove cannot choose the turn to rewind to | None: what a rewind saves cannot be known (rule 9) |
 | `switch_model_effort` | C26 | A turn ends after 3 prompts labelled `confirm`, `run_tests` or `question` | With an API key on an Opus model: copies `/model sonnet` (T3: never on a subscription). Otherwise copies `/effort low`, unless effort is already low in your settings or `CLAUDE_CODE_EFFORT_LEVEL` is set (it outranks `/effort`) | None (rule 9). The notice states the cache rebuild cost, estimated: a model switch always rebuilds it; an effort change keeps it on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1 or later with an API key or subscription. `/model <name>` also becomes your default for new sessions |
 | `background_off` | C34 | A turn ends with the status line reporting 80% of the 5-hour limit or 90% of the weekly limit used (measured). Once per session | Applies the `background_off` fix: prompt suggestions and session recap off in your user settings, for the next session. `trove undo` reverses it | None: Trove does not see how many background requests Claude Code sent |
+| `shrink_claude_md` | C27 | A turn ends and the project's `CLAUDE.md`, `.claude/CLAUDE.md` or `AGENTS.md` is over 2,000 tokens (estimated) and the `context_tidy` fix has something to remove. Once per session | Applies the `context_tidy` fix (see [fixer.md](fixer.md)): deletions by rules, no model call. The notice names `trove fix <id>`, which shows the diff first. `trove undo` reverses it | Estimated: the tokens removed from every request |
 
 The model or effort item is about the next prompts, which Trove cannot see before they are typed, so it reads the
 recent ones. The thresholds are placeholders, not set by a benchmark.
@@ -93,7 +94,7 @@ In `notify/` in the data directory, mode 0600:
   you went on typing. Removed after a day.
 
 The items also keep, in the session's hook journal: whether the latest allowlisted test command failed (one bit), and
-that the background item was checked this session. The recent prompt labels they read are the ones the
+that the CLAUDE.md and background items were checked this session. The recent prompt labels they read are the ones the
 journal already holds.
 
 The session's folder goes to the background process as an argument, so a settings change is planned for that

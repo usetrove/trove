@@ -72,6 +72,7 @@ func (h *handler) produceAtStop(in Input, key string) {
 	h.itemCompact(b, in, key, st, t, ok, now)
 	h.itemSwitch(b, key, st, t, ok)
 	h.itemBackground(b, key, st)
+	h.itemShrink(b, in, st)
 	h.commit(b, now)
 }
 
