@@ -337,7 +337,8 @@ enough data), 15 (no tokens added). Verified on 2026-11-24: see S10 in [techniqu
 `trove autopilot repo-settings on` asks for agreement to `repo-settings-v1`. At a session end it decides settings for
 the next session in the same repo and writes them in that repo's local Claude Code settings. No other agreement gives
 it, the optimize policy's included. `--yes` agrees without a prompt and `--json` needs it; `trove autopilot
-repo-settings off` withdraws it. It names these settings, one item each:
+repo-settings off` withdraws it. The project owner approved this policy under rule 6 on 2026-12-13. It names these
+settings, one item each:
 
 | Item | Setting | Technique | Who | State |
 |---|---|---|---|---|

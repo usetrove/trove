@@ -56,7 +56,7 @@ const AutopilotSettingsPolicy = "settings-v1"
 // its own with `trove autopilot repo-settings on`, because it edits files in the user's repos. It names the settings
 // it may write: promptCacheTtl (API key only) and promptSuggestionEnabled with awaySummaryEnabled; and the ones it
 // only judges in shadow until a benchmark verdict: effortLevel and model (T3). See docs/autopilot.md, "Repo settings
-// policy".
+// policy". The project owner approved this policy under rule 6 on 2026-12-13.
 const AutopilotRepoSettingsPolicy = "repo-settings-v1"
 
 // AutopilotSetting is the state of one setting under the settings policy.
