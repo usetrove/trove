@@ -12,6 +12,9 @@ record:
   listed in notifications.md.
 - Linux dialogs are used only after `trove notify test` saw Enter return Apply on that machine.
 
+**Decided 2026-12-13 (plan 5.1 question):** no automatic mode. A kind the user always accepts is still asked
+about every time; nothing is applied without Enter.
+
 ## What the feature is for
 
 Some changes only the user can make: `/compact`, `/clear`, `/model`, `/effort` and `/rewind` in a running Claude Code

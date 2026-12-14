@@ -5,7 +5,8 @@ session, or a settings change you have to approve. Trove can offer one of them w
 applies it, Esc means "not now". The design and what it relies on are in
 [decisions/press-enter-notifications.md](decisions/press-enter-notifications.md) (decided 2026-12-13).
 
-Suggestions are **off by default**. `trove setup` offers them, or set:
+Every suggestion asks: no kind is ever applied without Enter, even one you always accept (owner decision,
+2026-12-13). Suggestions are **off by default**. `trove setup` offers them, or set:
 
 ```toml
 [notifications]
