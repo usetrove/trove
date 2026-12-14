@@ -561,6 +561,7 @@ func (h *handler) postRun(in Input, key string) error {
 // database, runs the hook guardrail, writes this session's receipt, refreshes
 // the snapshot the other hooks read, and forgets the session's ledger.
 func (h *handler) sessionEnd(in Input, key string) error {
+	labels := loadSession(h.dir, key).Labels // read before the deferred removal below
 	defer func() { _ = os.Remove(sessionPath(h.dir, key)) }()
 	defer func() { _ = os.Remove(featPath(h.dir, key)) }()
 	defer func() { _ = os.Remove(ckJournalPath(h.dir, key)) }()
@@ -594,7 +595,7 @@ func (h *handler) sessionEnd(in Input, key string) error {
 	}
 	// Autopilot's settings policy: judged here, at a session end, and only written while no other session is
 	// open (rule 5). Best effort, after the receipt, and before the notices so a change is announced at once.
-	settingsStep(ctx, db, h.dir, cfg, in, h.getenv, h.now())
+	settingsStep(ctx, db, h.dir, cfg, in, labels, h.getenv, h.now())
 	// The regression watch for the status line, at most every half hour. Best effort and advice only.
 	regressStep(ctx, db, h.dir, cfg, h.getenv, h.now())
 	// Autopilot turn-on and rollback notices, once each. Best effort.

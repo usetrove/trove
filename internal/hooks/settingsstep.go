@@ -25,7 +25,7 @@ const settingsScanBudget = 500 * time.Millisecond
 // settings policy"). Best effort: any failure leaves the settings and autopilot.json as they were. The session id and
 // folder are used in memory only, to tell this session's transcript from others', to read the project's settings and
 // to find the repo's sessions; the repo is named in autopilot.json only by its salted hash.
-func settingsStep(ctx context.Context, db *store.DB, dir string, cfg config.Config, in Input, getenv func(string) string, now time.Time) {
+func settingsStep(ctx context.Context, db *store.DB, dir string, cfg config.Config, in Input, labels map[string]int, getenv func(string) string, now time.Time) {
 	f, err := config.LoadAutopilot(dir)
 	if err != nil {
 		return
@@ -50,6 +50,10 @@ func settingsStep(ctx context.Context, db *store.DB, dir string, cfg config.Conf
 	}
 	userDue := autopilot.SettingsDue(f, now)
 	repoDue := repoKey != "" && autopilot.RepoSettingsDue(f, repoKey, now)
+	if !repoDue && repoKey != "" && f.RepoSettingsActive() && len(labels) > 0 {
+		// Not judged now, but the session's label counts still go into the repo's mix.
+		_, _ = autopilot.AdvanceRepoSettings(ctx, dir, autopilot.RepoDeps{RepoKey: repoKey, Labels: labels}, now)
+	}
 	if !userDue && !repoDue {
 		return
 	}
@@ -73,7 +77,7 @@ func settingsStep(ctx context.Context, db *store.DB, dir string, cfg config.Conf
 	if repoDue {
 		_, _ = autopilot.AdvanceRepoSettings(ctx, dir, autopilot.RepoDeps{DB: db, Fixer: fe, Pricing: tbl,
 			SessionID: in.SessionID, RepoKey: repoKey, APIKey: plan == logs.PlanAPIKey,
-			Sessions: fixer.RepoSessionKeys(fe)}, now)
+			Sessions: fixer.RepoSessionKeys(fe), Labels: labels}, now)
 	}
 }
 

@@ -78,6 +78,9 @@ type AutopilotSetting struct {
 // folder, internal/features.RepoKey), never a path.
 type AutopilotRepo struct {
 	Items map[string]AutopilotSetting `json:"items,omitempty"`
+	// Labels counts the prompt labels of the repo's sessions (internal/routine labels), halved when the total passes
+	// a limit so old sessions fade. Counts only; kept only while the policy is agreed to.
+	Labels map[string]int `json:"labels,omitempty"`
 	// EvalMS is when the repo was last judged.
 	EvalMS int64 `json:"eval_ms,omitempty"`
 }

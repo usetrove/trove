@@ -515,3 +515,79 @@ func TestRepoBackgroundOffTakenBack(t *testing.T) {
 		t.Fatalf("not byte-identical:\n%s", got)
 	}
 }
+
+// labelsOf builds a label count: n prompts of which share were short follow-ups.
+func labelsOf(n int, share float64) map[string]int {
+	simple := int(float64(n)*share + 0.5)
+	return map[string]int{"confirm": simple / 2, "question": simple - simple/2, "fix": n - simple}
+}
+
+func TestRepoEffortShadowOnly(t *testing.T) {
+	cases := []struct {
+		name    string
+		apiKey  bool
+		labels  map[string]int
+		user    string
+		env     map[string]string
+		would   string
+		because string
+	}{
+		{name: "mostly follow-ups", apiKey: true, labels: labelsOf(100, 0.85), would: "effortLevel=low", because: "85% of this repo's 100 labelled prompts"},
+		{name: "many follow-ups", apiKey: true, labels: labelsOf(100, 0.65), would: "effortLevel=medium", because: "it is not written until a benchmark verdict"},
+		{name: "real work", apiKey: true, labels: labelsOf(100, 0.30), because: "too few to lower the effort"},
+		{name: "too few prompts", apiKey: true, labels: labelsOf(20, 0.9), because: "20 of the 50 labelled prompts"},
+		{name: "subscription", apiKey: false, labels: labelsOf(100, 0.85), because: "on a subscription Trove never changes the main conversation's effort"},
+		{name: "a saved level per model", apiKey: true, labels: labelsOf(100, 0.85),
+			user: "{\"modelSettings\": {\"claude-opus-5-5\": {\"effortLevel\": \"high\"}}}\n", because: "modelSettings is set in your Claude Code user settings"},
+		{name: "the environment", apiKey: true, labels: labelsOf(100, 0.85), env: map[string]string{"CLAUDE_CODE_EFFORT_LEVEL": "high"}, because: "CLAUDE_CODE_EFFORT_LEVEL"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			x := newRepoFx(t)
+			x.deps.APIKey = c.apiKey
+			x.deps.Labels = c.labels
+			x.deps.Fixer.Getenv = func(k string) string { return c.env[k] }
+			if c.user != "" {
+				write(t, filepath.Join(x.home, ".claude", "settings.json"), c.user)
+			}
+			st := x.advance(t, t0, fixer.RepoEffort)
+			if st.State != config.AutopilotShadow || st.Would != c.would || !strings.Contains(st.Reason, c.because) {
+				t.Fatalf("state %q would %q reason %q; want would %q because %q", st.State, st.Would, st.Reason, c.would, c.because)
+			}
+			if _, err := os.Stat(x.local); !os.IsNotExist(err) {
+				t.Fatal("a shadow item wrote the local settings")
+			}
+		})
+	}
+}
+
+// The label mix grows at every session end while the policy is agreed to, even when the repo is not judged then,
+// and fades by halving.
+func TestRepoLabelsAccumulate(t *testing.T) {
+	x := newRepoFx(t)
+	x.deps.Labels = map[string]int{"fix": 3}
+	x.advance(t, t0, fixer.RepoEffort)
+	x.deps.Labels = map[string]int{"fix": 2, "question": 1}
+	x.advance(t, t0.Add(time.Hour), fixer.RepoEffort) // not due: only the labels are added
+	f, _ := config.LoadAutopilot(x.dir)
+	if got := f.Repos[repoKey].Labels; got["fix"] != 5 || got["question"] != 1 {
+		t.Fatalf("labels %v", got)
+	}
+	x.deps.Labels = map[string]int{"confirm": 400}
+	x.advance(t, t0.Add(2*time.Hour), fixer.RepoEffort)
+	f, _ = config.LoadAutopilot(x.dir)
+	if got := f.Repos[repoKey].Labels; got["confirm"] != 200 || got["fix"] != 2 {
+		t.Fatalf("not halved: %v", got)
+	}
+	// Without the user's agreement nothing is counted.
+	f.RepoSettingsPolicy = ""
+	if err := config.SaveAutopilot(x.dir, f); err != nil {
+		t.Fatal(err)
+	}
+	x.deps.Labels = map[string]int{"fix": 50}
+	x.advance(t, t0.Add(3*time.Hour), fixer.RepoEffort)
+	g, _ := config.LoadAutopilot(x.dir)
+	if g.Repos[repoKey].Labels["fix"] != 2 {
+		t.Fatalf("counted without agreement: %v", g.Repos[repoKey].Labels)
+	}
+}

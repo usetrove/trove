@@ -186,6 +186,9 @@ root, the file Claude Code keeps for one person's settings in one repo). It name
   - promptSuggestionEnabled = false and awaySummaryEnabled = false: no prompt suggestions and no
     session recap, which Claude Code makes with requests in the background, when 2 of this repo's last
     3 sessions ended near a usage limit (measured, from the status line). No saving is estimated.
+  - effortLevel (API key only), in shadow: from the share of this repo's prompts that were short
+    follow-ups, it records the effort it would set and writes nothing until a benchmark verdict.
+    For this it keeps counts of your prompts' labels per repo (counts only).
 
   - It never changes a value you or your organization set: not in any settings file Claude Code reads
     (managed, the repo's local and shared files, your user settings), and not a variable that

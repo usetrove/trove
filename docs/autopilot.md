@@ -343,6 +343,7 @@ repo-settings off` withdraws it. It names these settings, one item each:
 |---|---|---|---|---|
 | `repo_cache_ttl` | `promptCacheTtl = "1h"` | C1, T1 `cache_control` | API key only | written |
 | `repo_background_off` | `promptSuggestionEnabled = false`, `awaySummaryEnabled = false` | C28, T1 `config_overhead` | plans with usage limits | written |
+| `repo_effort` | `effortLevel` | C6, T3 `effort` | API key only | shadow until a benchmark verdict |
 
 **Where.** `.claude/settings.local.json`, the project-local scope for one person's settings in one repo (the owner's
 choice, 2026-12-13). Claude Code keeps that file at the repository root, or the main checkout's root in a worktree; it
@@ -382,6 +383,16 @@ shadow; on an API key there is none either. No saving is estimated, because Trov
 requests Claude Code sent. It is taken back once none of the repo's last 3 sessions ended near a limit. Variables that
 outrank the settings: `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION`, `CLAUDE_CODE_ENABLE_AWAY_SUMMARY`. Idle compaction is left
 alone: turning it off can make a later resume dearer.
+
+**`repo_effort` (shadow).** At every session end the counts of the session's prompt labels (`internal/routine`: confirm,
+run_tests, question, fix, refactor, explore, other) are added to the repo's, halved once they pass 400 so old
+sessions fade; counts only. With at least 50 labelled prompts, a share of short follow-ups (confirm, run_tests,
+question) of 60% would set `effortLevel` to `"medium"` and of 80% to `"low"`. It is T3: the technique tiers allow it
+only after a benchmark verdict, and never on a subscription, so it records what it would set (`would` in
+`autopilot.json`, shown by `trove status`) and writes nothing. `effortLevel` still applies from a repo's local file
+for current models (Claude Code ignores it only in the user file), but a level saved per model under `modelSettings`
+beats it, so any `modelSettings` counts as the user's choice. `CLAUDE_CODE_EFFORT_LEVEL` outranks it
+(code.claude.com/docs/en/settings-reference and /model-config, read 2026-12-13, in summary form).
 
 **Rollback.** For `repo_cache_ttl`, 14 days after a change, and at every check after that, the estimate is run over the sessions since the
 change. If it favours five minutes, the change is taken back at a quiet session end. The byte-exact undo restores the

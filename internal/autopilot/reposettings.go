@@ -27,11 +27,12 @@ import (
 
 // Repo settings thresholds. Placeholders until a benchmark sets them.
 const (
-	repoEvalEvery    = 6 * time.Hour
-	repoLookbackDays = 30
-	repoTripwireDays = 14
-	repoCooldownDays = 30
-	repoMaxAttempts  = 2
+	repoEvalEvery     = 6 * time.Hour
+	repoLookbackDays  = 30
+	repoTripwireDays  = 14
+	repoCooldownDays  = 30
+	repoMaxAttempts   = 2
+	repoLabelsMaxSeen = 400 // the label counts are halved past this total, so old sessions fade
 )
 
 // RepoDeps is what judging one repo reads. Paths and ids are held in memory only.
@@ -47,6 +48,8 @@ type RepoDeps struct {
 	APIKey bool
 	// Sessions are the hashed keys of the repo's Claude Code sessions (fixer.RepoSessionKeys).
 	Sessions map[string]bool
+	// Labels counts the ending session's prompt labels by kind.
+	Labels map[string]int
 }
 
 // repoItem is one setting the policy names.
@@ -66,7 +69,7 @@ type repoItem struct {
 }
 
 // repoItems are the settings the policy names, in the order they are judged.
-var repoItems = []repoItem{repoCacheTTLItem, repoBackgroundItem}
+var repoItems = []repoItem{repoCacheTTLItem, repoBackgroundItem, repoEffortItem}
 
 // RepoItemNames lists the items, for the registry cross-check and `trove status`.
 func RepoItemNames() []string {
@@ -102,7 +105,14 @@ func AdvanceRepoSettings(ctx context.Context, dir string, d RepoDeps, now time.T
 	}
 	active := f.RepoSettingsActive()
 	if !RepoSettingsDue(f, d.RepoKey, now) {
-		return false, nil
+		if !active || len(d.Labels) == 0 {
+			return false, nil
+		}
+		addLabels(&r, d.Labels)
+		return saveRepo(dir, f, d.RepoKey, r, nil)
+	}
+	if active {
+		addLabels(&r, d.Labels)
 	}
 	var events []config.AutopilotEvent
 	for _, it := range repoItems {
@@ -136,6 +146,28 @@ func saveRepo(dir string, f config.AutopilotFile, key string, r config.Autopilot
 		f.Record(e)
 	}
 	return true, config.SaveAutopilot(dir, f)
+}
+
+// addLabels adds the ending session's label counts to the repo's, halving them past repoLabelsMaxSeen.
+func addLabels(r *config.AutopilotRepo, add map[string]int) {
+	if len(add) == 0 {
+		return
+	}
+	if r.Labels == nil {
+		r.Labels = map[string]int{}
+	}
+	total := 0
+	for k, n := range add {
+		r.Labels[k] += n
+	}
+	for _, n := range r.Labels {
+		total += n
+	}
+	if total > repoLabelsMaxSeen {
+		for k := range r.Labels {
+			r.Labels[k] /= 2
+		}
+	}
 }
 
 func repoEvent(it repoItem, now time.Time, from, to, why string) *config.AutopilotEvent {
