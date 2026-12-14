@@ -31,6 +31,8 @@ func Act(d Deps, s Suggestion) (string, error) {
 			return "", errors.New("this change can only be applied from the command line: run `trove apply " + s.ID + "`")
 		}
 		return d.ApplyFix(s.Action.FixID)
+	case ActionNotice:
+		return "Noted.", nil
 	}
 	return "", fmt.Errorf("unknown action %q", s.Action.Type)
 }
@@ -111,6 +113,11 @@ func StopLine(dataDir, key string, stop time.Time) (string, error) {
 			return nil
 		}
 		st.Shown(s, key, stop, stop)
+		if s.Action.Type == ActionNotice { // nothing to apply: shown once, then gone
+			_, err := st.Decide(s.ID, AnswerApply, stop)
+			line = "Trove: " + s.Title + ". " + s.Body
+			return err
+		}
 		if _, err := st.Decide(s.ID, AnswerSnooze, stop); err != nil {
 			return err
 		}

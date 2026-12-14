@@ -106,8 +106,11 @@ func Usable(tool, checked string) bool {
 
 // applyLabel is the default button's label for an action.
 func applyLabel(a Action) string {
-	if a.Type == ActionCopyCommand {
+	switch a.Type {
+	case ActionCopyCommand:
 		return "Copy command"
+	case ActionNotice:
+		return "OK"
 	}
 	return "Apply"
 }
@@ -125,6 +128,8 @@ func DialogText(s Suggestion) string {
 		b.WriteString("Enter copies " + s.Action.Command + " to your clipboard (replacing what is there) and brings your terminal forward. Paste it into Claude Code and send it; Trove does not run it.")
 	case ActionApplySettings:
 		b.WriteString("Enter applies this change for your next session. `trove undo` reverses it.")
+	case ActionNotice:
+		b.WriteString("Enter: OK.")
 	}
 	b.WriteString(" Esc: not now (30 minutes).")
 	return b.String()

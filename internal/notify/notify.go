@@ -32,16 +32,20 @@ const (
 	// ActionCopyCommand copies a built-in command to the clipboard and brings the terminal forward. Trove never
 	// runs it.
 	ActionCopyCommand = "copy_command"
+	// ActionNotice only tells: Enter dismisses it. For a step Trove cannot ready, such as choosing the turn to
+	// rewind to.
+	ActionNotice = "notice"
 )
 
 // Kinds of suggestion (plan Phase 5.2). Each is a technique in internal/technique/registry.go.
 const (
 	KindCompact = "compact_now"   // C24
 	KindClear   = "clear_instead" // C25
+	KindRewind  = "rewind_hint"   // C23
 )
 
 // Kinds lists the item kinds; "test" (`trove notify test`) is not one.
-var Kinds = []string{KindCompact, KindClear}
+var Kinds = []string{KindCompact, KindClear, KindRewind}
 
 // Action is what Enter does.
 type Action struct {
@@ -113,6 +117,10 @@ func (s Suggestion) Validate() error {
 	case ActionCopyCommand:
 		if len(s.Action.Command) > maxCommand || !commandRE.MatchString(s.Action.Command) {
 			return fmt.Errorf("suggestion %s: the command must be one slash command line of at most %d bytes", s.Kind, maxCommand)
+		}
+	case ActionNotice:
+		if s.Action.FixID != "" || s.Action.Command != "" {
+			return fmt.Errorf("suggestion %s: a notice carries no command and no fix", s.Kind)
 		}
 	default:
 		return fmt.Errorf("suggestion %s: unknown action %q", s.Kind, s.Action.Type)

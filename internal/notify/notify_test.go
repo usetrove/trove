@@ -475,3 +475,33 @@ func TestOfferReplacesPerSessionAndExpires(t *testing.T) {
 		t.Error("withdraw left it queued")
 	}
 }
+
+// A notice carries nothing to run; Enter dismisses it, and the terminal line shows it once.
+func TestNotice(t *testing.T) {
+	n := Suggestion{Kind: KindRewind, Title: "Same failure 3 times", Body: "Consider /rewind.", Action: Action{Type: ActionNotice}}
+	if err := n.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	bad := n
+	bad.Action.Command = "/rewind"
+	if bad.Validate() == nil {
+		t.Error("a notice with a command was accepted")
+	}
+	if msg, err := Act(Deps{}, n); err != nil || msg != "Noted." {
+		t.Errorf("%q %v", msg, err)
+	}
+	if !strings.Contains(DialogText(n), "Enter: OK.") || applyLabel(n.Action) != "OK" {
+		t.Error(DialogText(n))
+	}
+	dir := t.TempDir()
+	if _, err := Offer(dir, n, t0); err != nil {
+		t.Fatal(err)
+	}
+	line, err := StopLine(dir, "c-1", t0)
+	if err != nil || line != "Trove: Same failure 3 times. Consider /rewind." {
+		t.Fatalf("%q %v", line, err)
+	}
+	if st, _ := Load(dir); len(st.Pending) != 0 {
+		t.Error("a notice stayed queued after it was shown")
+	}
+}
