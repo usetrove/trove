@@ -35,12 +35,9 @@ var suggestPlatform = func(getenv func(string) string) notify.Platform {
 
 func (h *handler) platform() notify.Platform { return suggestPlatform(h.getenv) }
 
-// suggestionsOn reports whether suggestions are on, and the settings. A queue that was never written means none
-// were ever offered, so the config is not even read.
+// suggestionsOn reports whether suggestions are on, and the settings. It reads the config, so it runs at a turn's end
+// or a resume, never per tool call.
 func (h *handler) suggestionsOn() (config.Notifications, bool) {
-	if _, err := os.Stat(notify.Dir(h.dir)); err != nil {
-		return config.Notifications{}, false
-	}
 	cfg, err := config.Load(h.dir, h.getenv)
 	if err != nil || !cfg.Notifications.Suggestions {
 		return config.Notifications{}, false
@@ -59,6 +56,7 @@ func (h *handler) stopSuggest(in Input, key string) ([]byte, error) {
 	if !ok {
 		return nil, nil
 	}
+	h.produceAtStop(in, key)
 	now := h.now()
 	if h.startWaiter(n, key, in.Cwd, now) {
 		return nil, nil

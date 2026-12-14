@@ -133,7 +133,9 @@ func TestSnooze(t *testing.T) {
 func TestDontAskAgain(t *testing.T) {
 	var st State
 	_, _ = st.Offer(copyCmd("/compact"), t0)
-	_, _ = st.Offer(copyCmd("/compact keep: the plan"), t0)
+	other := copyCmd("/compact keep: the plan")
+	other.Session = "c-other"
+	_, _ = st.Offer(other, t0)
 	_, _ = st.Offer(settingsFix(), t0)
 	if _, err := st.Decide(IDFor("compact_now", Action{Type: ActionCopyCommand, Command: "/compact"}), AnswerNever, t0); err != nil {
 		t.Fatal(err)
@@ -447,5 +449,29 @@ func TestStopLine(t *testing.T) {
 	}
 	if line, _ := StopLine(dir, key, t0.Add(40*time.Minute)); line == "" {
 		t.Error("not shown again after the snooze")
+	}
+}
+
+// The newest finding of a kind about a session replaces the queued one; a suggestion with an end drops at its end.
+func TestOfferReplacesPerSessionAndExpires(t *testing.T) {
+	var st State
+	a, b := copyCmd("/compact"), copyCmd("/compact keep the current fix")
+	a.Session, b.Session = "c-1", "c-1"
+	_, _ = st.Offer(a, t0)
+	_, _ = st.Offer(b, t0.Add(time.Minute))
+	if len(st.Pending) != 1 || st.Pending[0].Action.Command != b.Action.Command {
+		t.Fatalf("not replaced: %+v", st.Pending)
+	}
+	st.Pending[0].UntilMS = t0.Add(5 * time.Minute).UnixMilli()
+	if _, ok := st.Pick("c-1", t0.Add(4*time.Minute), t0.Add(4*time.Minute)); !ok {
+		t.Error("dropped before its end")
+	}
+	if _, ok := st.Pick("c-1", t0.Add(6*time.Minute), t0.Add(6*time.Minute)); ok || len(st.Pending) != 0 {
+		t.Errorf("shown after its end: %+v", st.Pending)
+	}
+	_, _ = st.Offer(a, t0)
+	st.Withdraw("compact_now", "c-1")
+	if len(st.Pending) != 0 {
+		t.Error("withdraw left it queued")
 	}
 }

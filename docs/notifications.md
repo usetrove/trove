@@ -14,8 +14,16 @@ desktop = true         # let them use a desktop dialog; also shows a receipt whe
 break_seconds = 20     # how long you must pause after a turn before it counts as a break (5 to 600)
 ```
 
-The engine is in place. The items that queue suggestions (compact now, clear instead, model or effort for the next
-task, and others) come in plan Phase 5.2. Until then only `trove notify test` shows one.
+## The items
+
+Each is a technique in docs/techniques.md, found by a hook from metadata only and queued for the next break. A kind's
+"Don't ask again" turns just that kind off; its name is what `trove notify reset <kind>` takes.
+
+| Kind | Technique | Queued when | Enter | Saving shown |
+|---|---|---|---|---|
+| `compact_now` | C24 | A turn ends with the context over 60% full (the transcript's usage, measured) and the cache warm (the status line's `prompt_cache.warm` when it is newer, else the time since the last request against the cache lifetime). Dropped when the cache expires, or at the next turn end that no longer qualifies | Copies `/compact keep <task> and the decisions made[, and the names of the failing tests]`. The task words come from the latest prompt's label (fix, refactor, explore, question, else "the current task"); the failing tests from the latest allowlisted test command's exit code. Never from the conversation's text | Estimated: the last request's size, less the first request's (system prompt, tools, memory files) and 10k for the summary. Not offered under 20k |
+
+The thresholds are placeholders, not set by a benchmark.
 
 ## When one is shown
 
@@ -78,6 +86,9 @@ In `notify/` in the data directory, mode 0600:
   non-slash command, and a fix id that is not one. No prompt text, code, paths or tool output (PRINCIPLES.md rule 7).
 - `prompt/<hashed session key>`: an empty file whose time is the session's last prompt, so a waiting break knows
   you went on typing. Removed after a day.
+
+The items also keep, in the session's hook journal: whether the latest allowlisted test command failed (one bit). The recent prompt labels they read are the ones the
+journal already holds.
 
 The session's folder goes to the background process as an argument, so a settings change is planned for that
 project. It is not stored.

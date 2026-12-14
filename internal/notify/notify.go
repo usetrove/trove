@@ -34,6 +34,14 @@ const (
 	ActionCopyCommand = "copy_command"
 )
 
+// Kinds of suggestion (plan Phase 5.2). Each is a technique in internal/technique/registry.go.
+const (
+	KindCompact = "compact_now" // C24
+)
+
+// Kinds lists the item kinds; "test" (`trove notify test`) is not one.
+var Kinds = []string{KindCompact}
+
 // Action is what Enter does.
 type Action struct {
 	Type string `json:"type"`
@@ -62,6 +70,8 @@ type Suggestion struct {
 	// AtMS is when it was offered; Session is the hashed key of the session it is about, "" for any.
 	AtMS    int64  `json:"at_ms"`
 	Session string `json:"session,omitempty"`
+	// UntilMS, when set, is when the suggestion stops being true (a warm cache expires), so it is dropped unshown.
+	UntilMS int64 `json:"until_ms,omitempty"`
 }
 
 var (

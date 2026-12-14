@@ -23,8 +23,8 @@ func (st *State) kind(k string) *KindState {
 	return st.Kinds[k]
 }
 
-// Offer queues s, or refreshes the one with the same id. A kind turned off is not queued. It reports whether s is
-// queued.
+// Offer queues s. It replaces a queued suggestion with the same id, or of the same kind about the same session: the
+// newest finding is the true one. A kind turned off is not queued. It reports whether s is queued.
 func (st *State) Offer(s Suggestion, now time.Time) (bool, error) {
 	if s.ID == "" {
 		s.ID = IDFor(s.Kind, s.Action)
@@ -36,8 +36,8 @@ func (st *State) Offer(s Suggestion, now time.Time) (bool, error) {
 		return false, nil
 	}
 	s.AtMS = now.UnixMilli()
-	for i := range st.Pending {
-		if st.Pending[i].ID == s.ID {
+	for i, p := range st.Pending {
+		if p.ID == s.ID || p.Kind == s.Kind && p.Session == s.Session {
 			st.Pending[i] = s
 			return true, nil
 		}
@@ -46,14 +46,14 @@ func (st *State) Offer(s Suggestion, now time.Time) (bool, error) {
 	return true, nil
 }
 
-// prune drops suggestions past pendingTTL and those of a kind turned off.
+// prune drops suggestions past pendingTTL or their own UntilMS, and those of a kind turned off.
 func (st *State) prune(now time.Time) {
 	keep := st.Pending[:0]
 	for _, s := range st.Pending {
 		if k := st.Kinds[s.Kind]; k != nil && k.Off {
 			continue
 		}
-		if now.Sub(time.UnixMilli(s.AtMS)) > pendingTTL {
+		if now.Sub(time.UnixMilli(s.AtMS)) > pendingTTL || s.UntilMS > 0 && now.UnixMilli() >= s.UntilMS {
 			continue
 		}
 		keep = append(keep, s)
@@ -161,6 +161,17 @@ func (st *State) Reset(kind string) {
 // ended, and wait has passed. The user is not typing a prompt the dialog could catch.
 func IsBreak(stop, lastPrompt, now time.Time, wait time.Duration) bool {
 	return !lastPrompt.After(stop) && now.Sub(stop) >= wait
+}
+
+// Withdraw drops the queued suggestion of kind about session: what it was about is over.
+func (st *State) Withdraw(kind, session string) {
+	keep := st.Pending[:0]
+	for _, s := range st.Pending {
+		if s.Kind != kind || s.Session != session {
+			keep = append(keep, s)
+		}
+	}
+	st.Pending = keep
 }
 
 // Offer queues s in the state file. A convenience for producers.
