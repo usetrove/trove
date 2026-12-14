@@ -491,7 +491,7 @@ func buildOptimizers(ctx context.Context, db *store.DB, in Inputs, w measure.Win
 	names := append(append([]string{}, optimize.PipelineNames...), optimize.GatewayNames...)
 	for _, name := range names {
 		configured := in.Config.OptimizerState(name)
-		row := OptimizerRow{Name: name, Configured: configured, Effective: optimize.EffectiveStateFor(name, configured, in.Recoverable)}
+		row := OptimizerRow{Name: name, Configured: configured, Effective: optimize.ClampForMode(in.Config, name, optimize.EffectiveStateFor(name, configured, in.Recoverable))}
 		if out.Baseline != nil && row.Effective == config.StateOn {
 			row.Effective = config.StateShadow // the baseline keeps every optimizer in shadow
 		}

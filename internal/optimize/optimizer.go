@@ -60,6 +60,8 @@ type Session struct {
 	// RouteTo is the cheaper model model_router may step down to, pinned when the
 	// session starts. Empty leaves model_router idle.
 	RouteTo string
+	// RouteAt is model_router's mode, pinned with RouteTo (config.RouteAtTaskBreaks or tool turns).
+	RouteAt string
 	// PinnedAt is when the session's pin was made. model_router prices both
 	// models at this instant, so a price change never flips a decision mid-session.
 	PinnedAt time.Time

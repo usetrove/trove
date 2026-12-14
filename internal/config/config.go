@@ -214,6 +214,10 @@ type Optimize struct {
 	// RouteTo is the cheaper model model_router may step down to on tool turns
 	// (plan item 7.2). Empty means model_router does nothing. Pinned per session.
 	RouteTo string `toml:"route_to"`
+	// RouteAt is when model_router may change the model: RouteAtToolTurns ("" or "tool_turns", the default, what
+	// the launch-3 study measured) steps down on tool turns; RouteAtTaskBreaks ("task_breaks") changes it only on
+	// the first request of a new task and holds it for the whole task. Pinned per session.
+	RouteAt string `toml:"route_at"`
 	// ColdResumeAction is what hook_cold_resume does when it is on: ColdResumeWarn (default) shows a warning
 	// and lets the prompt go through, ColdResumeAsk stops the first prompt after a cold resume once. Pinned per
 	// session.
@@ -437,7 +441,7 @@ func Default() Config {
 		Gateway:    Gateway{Port: 8787, IdleMinutes: 30, KeepWarmMaxPings: 2, KeepWarmDailyCapUSD: 1},
 		Upstreams:  Upstreams{Anthropic: "https://api.anthropic.com", OpenAI: "https://api.openai.com"},
 		Optimizers: map[string]string{},
-		Optimize: Optimize{CustomAgents: []string{}, BudgetMS: 25, Verbosity: VerbosityConcise,
+		Optimize: Optimize{CustomAgents: []string{}, BudgetMS: 25, Verbosity: VerbosityConcise, RouteAt: RouteAtToolTurns,
 			ColdResumeAction: ColdResumeWarn, ColdResumeMinTokens: 150000, ColdResumeMinWeekPct: 3, PreviewPassthrough: []string{},
 			SearchMaxPerFile: 5, SearchMaxTotal: 50, MCPTrimTools: DefaultMCPTrimTools(), MCPTrimMaxDepth: 12},
 		Budget: Budget{Period: "monthly", CapUSD: 0, WarnAtPercent: 80},
@@ -530,6 +534,10 @@ verbosity = "concise"
 # The cheaper model model_router may step down to on tool turns, for API-key
 # traffic only. Empty means model_router does nothing. Changes apply to new sessions.
 route_to = ""
+# When model_router may change the model: "tool_turns" steps down on tool turns
+# (the measured default); "task_breaks" changes it only at the first request of a
+# new task, and runs in shadow until a benchmark covers it. Changes apply to new sessions.
+route_at = "tool_turns"
 # What hook_cold_resume does when it is on: "warn" shows what continuing a session
 # whose cache expired will cost and lets the prompt go through; "ask" stops the first
 # prompt after resuming such a session, once, so you can /clear instead. Changes
@@ -789,6 +797,11 @@ func (c Config) Validate() error {
 	}
 	if v := c.Optimize.MCPTrimMaxDepth; v < 3 || v > 64 {
 		add("optimize.mcp_trim_max_depth is %d; use a depth from 3 to 64 (default 12).", v)
+	}
+	switch c.Optimize.RouteAt {
+	case "", RouteAtToolTurns, RouteAtTaskBreaks:
+	default:
+		add("optimize.route_at is %q; use \"tool_turns\" (the default) or \"task_breaks\".", c.Optimize.RouteAt)
 	}
 	if v := c.Optimize.RouteTo; len(v) > 100 || strings.ContainsAny(v, " \t\r\n\"") {
 		add("optimize.route_to is not a model name; use a model ID such as the one your agent sends, or \"\" to leave model_router idle.")
@@ -1148,3 +1161,9 @@ type Tasks struct {
 func DefaultMCPTrimTools() []string {
 	return []string{"mcp__playwright__*", "mcp__plugin_playwright_playwright__*", "mcp__puppeteer__*", "mcp__chrome-devtools__*"}
 }
+
+// model_router's modes (optimize.route_at).
+const (
+	RouteAtToolTurns  = "tool_turns"
+	RouteAtTaskBreaks = "task_breaks"
+)

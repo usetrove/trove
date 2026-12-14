@@ -132,6 +132,7 @@ The optimizer settings fixed for a session when it started (so nothing changes m
 | `confounders` | JSON: fixed tag names (`brevity_rules`, `skill`, `external_tool`) for things present at session start that can change cost by themselves; never text. Empty or null if none |
 | `cache_ttl` | JSON: the cache lifetime (`"5m"` or `"1h"`) for each marker `cache_breakpoints` adds (`tools`, `system`, `messages`). Null when every marker used the 5-minute default |
 | `route_to` | The model `model_router` may step down to in this session, or empty. A model name only |
+| `route_at` | `model_router`'s mode for this session: `tool_turns` or `task_breaks`; empty in sessions pinned before it existed, which ran tool turns. A fixed word only |
 
 **Retention:** deleted after `retention_days`.
 
