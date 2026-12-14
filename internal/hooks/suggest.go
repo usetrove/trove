@@ -76,6 +76,7 @@ func (h *handler) resumeSuggest(in Input, key string) {
 		return
 	}
 	if n, ok := h.suggestionsOn(); ok {
+		h.itemClear(in, key)
 		h.startWaiter(n, key, in.Cwd, h.now())
 	}
 }
@@ -122,4 +123,8 @@ func (h *handler) notePromptForSuggestions(key string) {
 	if err := notify.NotePrompt(h.dir, key, h.now()); err != nil {
 		logf(h.dir, EventPromptSubmit, "suggestion marker: %v", err)
 	}
+	// A prompt after a resume has rebuilt the cache: a queued "clear instead" is over.
+	b := &batch{key: key}
+	b.drop(notify.KindClear)
+	h.commit(b, h.now())
 }

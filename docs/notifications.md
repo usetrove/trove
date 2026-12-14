@@ -22,6 +22,7 @@ Each is a technique in docs/techniques.md, found by a hook from metadata only an
 | Kind | Technique | Queued when | Enter | Saving shown |
 |---|---|---|---|---|
 | `compact_now` | C24 | A turn ends with the context over 60% full (the transcript's usage, measured) and the cache warm (the status line's `prompt_cache.warm` when it is newer, else the time since the last request against the cache lifetime). Dropped when the cache expires, or at the next turn end that no longer qualifies | Copies `/compact keep <task> and the decisions made[, and the names of the failing tests]`. The task words come from the latest prompt's label (fix, refactor, explore, question, else "the current task"); the failing tests from the latest allowlisted test command's exit code. Never from the conversation's text | Estimated: the last request's size, less the first request's (system prompt, tools, memory files) and 10k for the summary. Not offered under 20k |
+| `clear_instead` | C25 | A session is resumed, Claude Code says the cache likely expired, and the context is at least the cold-resume guard's size (150k by default). Not while the cold-resume guard (B21) is on for the session: it tells you at the first prompt. Dropped at the first prompt | Copies `/clear` | Estimated: the tokens the next prompt would rewrite, and Claude Code's own dollar estimate when it gives one |
 
 The thresholds are placeholders, not set by a benchmark.
 

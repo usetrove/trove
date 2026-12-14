@@ -46,6 +46,7 @@ var replayGapReasons = map[string]string{
 	"C18": "Not replayed yet: a log records a Grep or Glob result as the text the model was shown, while the hook acts on the tool's own response (a file list is an array of paths there). The replay would have to rebuild that shape, so this is a gap still to close.",
 	"C20": "Not replayed yet: the replay could run it on the MCP results a log records (the text the model was shown), but adding a hook changes the replay's hand-checked policy comparisons, which must be worked out again first. A gap still to close.",
 	"C24": "A press-Enter suggestion; what it saves depends on whether the user pastes /compact and on the summary Claude Code writes, which a replay cannot know.",
+	"C25": "A press-Enter suggestion; whether the user clears instead of going on is their choice, which a replay cannot know.",
 	"C14": "It sends extra requests to keep the cache warm. Its effect is on what the provider keeps cached, which a replay cannot observe.",
 }
 
