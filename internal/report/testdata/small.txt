@@ -29,6 +29,7 @@ Optimizers
   volatile_prefix_mover: off
   noise_normalizer: off
   result_compactor: off
+  json_tables: off
   output_trimmer: off
   duplicate_result_collapser: off
   verbosity_steer: off

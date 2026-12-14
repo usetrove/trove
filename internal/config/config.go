@@ -388,6 +388,9 @@ const (
 	// OptimizerResultCompactor makes tool-result text smaller without losing information (minified JSON, line
 	// numbers removed under a note, repeated groups of lines counted), in the gateway only (technique C30).
 	OptimizerResultCompactor = "result_compactor"
+	// OptimizerJSONTables writes uniform arrays of objects in a JSON tool result as tables (keys once, one line per
+	// object), in the gateway only (technique C31).
+	OptimizerJSONTables = "json_tables"
 	// OptimizerInflightDedup is a behavior of the gateway itself: when identical requests
 	// arrive while one is still waiting for the provider, they could share that one call.
 	// Only its shadow mode exists: it estimates the saving and changes nothing.

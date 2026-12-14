@@ -248,6 +248,7 @@ func AppliedJSON(reports []Report, failures []Failure) []byte {
 //  3. volatile_prefix_mover      system prompt layout, before anything reads it
 //  4. noise_normalizer           clean tool output first...
 //     4b. result_compactor          ...make it smaller without losing anything (a pure function of each text)...
+//     4c. json_tables               ...write uniform arrays of objects as tables (also a pure function)...
 //  5. output_trimmer             ...then trim what is left...
 //  6. duplicate_result_collapser ...then compare cleaned results for exact repeats
 //  7. verbosity_steer            a fixed note at the very end of the system prompt
@@ -263,6 +264,7 @@ func Pipeline() []Optimizer {
 		VolatilePrefixMover{},
 		NoiseNormalizer{memo: newSpanMemo()},
 		ResultCompactor{memo: newSpanMemo()},
+		JSONTables{memo: newSpanMemo()},
 		newOutputTrimmer(),
 		DuplicateCollapser{},
 		VerbositySteer{},
@@ -284,6 +286,7 @@ var PipelineNames = []string{
 	"volatile_prefix_mover",
 	"noise_normalizer",
 	config.OptimizerResultCompactor,
+	config.OptimizerJSONTables,
 	config.OptimizerOutputTrimmer,
 	"duplicate_result_collapser",
 	OptimizerVerbositySteer,

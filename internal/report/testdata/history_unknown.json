@@ -103,6 +103,11 @@
         "effective": "off"
       },
       {
+        "name": "json_tables",
+        "configured": "off",
+        "effective": "off"
+      },
+      {
         "name": "output_trimmer",
         "configured": "off",
         "effective": "off"

@@ -44,10 +44,11 @@ Fixed, because order changes bytes:
 | 1 | `volatile_prefix_mover` | lossless (position changes) | custom agents only |
 | 2 | `noise_normalizer` | lossless | tool results |
 | 3 | `result_compactor` | lossless | tool results (API key only, off by default) |
-| 4 | `output_trimmer` | recoverable | tool results (**shadow until `trove mcp install`**) |
-| 5 | `duplicate_result_collapser` | lossless | tool results |
-| 6 | `verbosity_steer` | behavior (T2) | every Anthropic Messages request |
-| 7 | `cache_breakpoints` | lossless | custom agents only |
+| 4 | `json_tables` | lossless | JSON tool results (API key only, off by default) |
+| 5 | `output_trimmer` | recoverable | tool results (**shadow until `trove mcp install`**) |
+| 6 | `duplicate_result_collapser` | lossless | tool results |
+| 7 | `verbosity_steer` | behavior (T2) | every Anthropic Messages request |
+| 8 | `cache_breakpoints` | lossless | custom agents only |
 
 The system prompt is rearranged first, tool output is cleaned before duplicates
 are compared (so two results that differ only in ANSI codes still match), and the
@@ -84,6 +85,26 @@ API key only: the gateway refuses subscription logins, and the plugin keeps it i
 It is off by default and no Autopilot policy names it; set `result_compactor = "shadow"` to see what it would remove,
 or `"on"`. The guardrail sets it back to shadow like any other optimizer. Ideas from the public descriptions of
 several tools (survey rows 28 to 31); no code was looked at.
+
+**`json_tables`** (technique C31, added 2026-12-13) writes repeated JSON records as tables. It acts on a tool result
+that is one JSON document of 1 KB or more. Every array of 3 or more objects with the same keys and only plain values
+(strings, numbers, booleans, null) becomes a table: the keys once, then one line per object with its values in that
+order. Every key and cell is written as a JSON value, so a row reads back as the JSON array `[` + row + `]`. The rest
+of the document is minified JSON with the string `"@table N"` where table N was:
+
+```
+[Trove: arrays of objects with the same keys are shown as tables below the JSON. ...]
+{"page":1,"results":"@table 1"}
+@table 1: 25 rows; keys "id","name","healthy"
+0,"service-0",false
+1,"service-1",true
+```
+
+It acts only when the result is at most 85% of the minified JSON. It does nothing when a string in the document
+already contains `@table `. Like `result_compactor`, it is a pure function of the text, API key only, off by default
+and in no Autopilot policy. The encoding is Trove's own, written from the public description of a table notation for
+language models (survey row 51, an MIT-licensed spec). That spec's authors say JSON can be smaller for nested or
+non-uniform data, which is why only uniform arrays of plain values are changed.
 
 **`duplicate_result_collapser`** replaces a tool result that is byte-identical to
 an earlier one (at least 200 bytes, successful, text only) with a short note

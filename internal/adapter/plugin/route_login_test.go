@@ -43,3 +43,15 @@ func TestResultCompactorOnlyActsForAPIKeyLogins(t *testing.T) {
 		}
 	}
 }
+
+// json_tables rewrites requests only for an API key, like result_compactor (rule 3).
+func TestJSONTablesOnlyActsForAPIKeyLogins(t *testing.T) {
+	s := &Server{}
+	src := map[string]string{config.OptimizerJSONTables: config.StateOn}
+	for login, want := range map[string]string{LoginAPIKey: config.StateOn, LoginCopilot: config.StateShadow, LoginUnknown: config.StateShadow} {
+		got := s.statesFor(&sessionState{}, Session{Harness: "opencode", Login: login, States: src})
+		if got[config.OptimizerJSONTables] != want {
+			t.Errorf("%s: json_tables %q, want %q", login, got[config.OptimizerJSONTables], want)
+		}
+	}
+}

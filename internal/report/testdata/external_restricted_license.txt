@@ -40,6 +40,7 @@ Optimizers
   noise_normalizer: off
     Saved ~$0.50 (estimated).
   result_compactor: off
+  json_tables: off
   output_trimmer: off
   duplicate_result_collapser: off
     Would have saved ~$3.60 (estimated, shadow mode).
