@@ -1,6 +1,7 @@
 # Decision: press-Enter notifications
 
-Status: PROPOSED 2026-12-13. Not built. Plan Phase 5 (group C) waits for this to be DECIDED.
+Status: DECIDED 2026-12-13 by the project owner: the proposal in section 5, with the answers under "Decisions" below.
+Not built yet (plan Phase 5.1).
 
 ## What the feature is for
 
@@ -143,10 +144,12 @@ user chose, such as what `/compact` should keep, exists only in the dialog and t
 - If Claude Code ever documents a way to run built-in commands from outside, this decision should be revisited.
   Channels and cross-session messaging deliver text only today.
 
-## Questions for the owner
+## Decisions (owner, 2026-12-13)
 
-1. Is taking focus with a dialog acceptable, given the safeguards above? If not, the only Enter channel left is the
-   terminal itself, through the Stop notice plus `trove apply`.
-2. Should in-session commands copy to the clipboard by default, or only after the user turns that on (it overwrites
-   the clipboard)?
-3. Should the whole feature be off by default and offered at setup?
+1. **A dialog may take focus.** That is accepted, with the safeguards in section 5: Apply only makes an undoable
+   change for the next session, or copies a command for the user to send.
+2. **In-session commands go to the clipboard by default.** Once the feature is on, Enter on an in-session item copies
+   the command and brings the terminal forward, with no separate switch. The dialog says the clipboard is
+   overwritten.
+3. **The feature is off by default and offered at setup.** The user's yes at setup turns it on. No notification is
+   shown before that.
