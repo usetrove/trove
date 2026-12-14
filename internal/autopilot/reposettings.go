@@ -66,7 +66,7 @@ type repoItem struct {
 }
 
 // repoItems are the settings the policy names, in the order they are judged.
-var repoItems = []repoItem{repoCacheTTLItem}
+var repoItems = []repoItem{repoCacheTTLItem, repoBackgroundItem}
 
 // RepoItemNames lists the items, for the registry cross-check and `trove status`.
 func RepoItemNames() []string {

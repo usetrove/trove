@@ -433,3 +433,85 @@ func TestRepoSettingsGitRules(t *testing.T) {
 		})
 	}
 }
+
+// limitEnds stores one limit sample per session, newest last, with the 5-hour share used.
+func (x *repoFx) limitEnds(t *testing.T, prefix string, start time.Time, fives ...float64) {
+	t.Helper()
+	for i, five := range fives {
+		key := fmt.Sprintf("%s%d", prefix, i)
+		x.deps.Sessions[key] = true
+		v := five
+		if _, err := x.db.InsertLimitSampleIfChanged(context.Background(), store.LimitSample{TS: start.Add(time.Duration(i) * time.Hour),
+			SessionKey: key, FiveHourPct: &v}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRepoBackgroundOff(t *testing.T) {
+	cases := []struct {
+		name    string
+		fives   []float64
+		env     map[string]string
+		user    string // the user's own settings file
+		on      bool
+		because string
+	}{
+		{name: "two of the last three near the limit", fives: []float64{20, 85, 92}, on: true, because: "2 of this repo's last 3 sessions ended near a usage limit (measured"},
+		{name: "one near", fives: []float64{85, 30, 40}, because: "1 of this repo's last 3 sessions"},
+		{name: "older sessions do not count", fives: []float64{90, 95, 10, 20, 30}, because: "0 of this repo's last 3 sessions"},
+		{name: "no meter (API key)", because: "usage meter has not been seen"},
+		{name: "the user chose suggestions", fives: []float64{85, 90, 95}, user: "{\"promptSuggestionEnabled\": true}\n", because: "promptSuggestionEnabled is set in your Claude Code user settings"},
+		{name: "a variable outranks it", fives: []float64{85, 90, 95}, env: map[string]string{"CLAUDE_CODE_ENABLE_AWAY_SUMMARY": "1"}, because: "CLAUDE_CODE_ENABLE_AWAY_SUMMARY"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			x := newRepoFx(t)
+			x.deps.APIKey = false
+			x.deps.Fixer.Getenv = func(k string) string { return c.env[k] }
+			if c.user != "" {
+				write(t, filepath.Join(x.home, ".claude", "settings.json"), c.user)
+			}
+			x.limitEnds(t, "s", t0.Add(-24*time.Hour), c.fives...)
+			st := x.advance(t, t0, fixer.RepoBackgroundOff)
+			got := read(t, x.local)
+			if c.on {
+				if st.State != config.AutopilotOn || !strings.Contains(got, `"promptSuggestionEnabled": false`) || !strings.Contains(got, `"awaySummaryEnabled": false`) {
+					t.Fatalf("state %q reason %q file %q", st.State, st.Reason, got)
+				}
+				if len(st.Keys) != 2 || st.Estimate != nil || strings.Contains(st.Reason, "$") {
+					t.Fatalf("keys %v estimate %+v reason %q: no saving figure may be shown", st.Keys, st.Estimate, st.Reason)
+				}
+			} else if st.State == config.AutopilotOn || got != "" {
+				t.Fatalf("state %q file %q", st.State, got)
+			}
+			if !strings.Contains(st.Reason, c.because) {
+				t.Fatalf("reason %q; want %q", st.Reason, c.because)
+			}
+		})
+	}
+}
+
+func TestRepoBackgroundOffTakenBack(t *testing.T) {
+	x := newRepoFx(t)
+	x.deps.APIKey = false
+	before := "{\n  \"theme\": \"dark\"\n}\n"
+	write(t, x.local, before)
+	x.limitEnds(t, "s", t0.Add(-24*time.Hour), 85, 90, 95)
+	if st := x.advance(t, t0, fixer.RepoBackgroundOff); st.State != config.AutopilotOn {
+		t.Fatalf("not applied: %s", st.Reason)
+	}
+	// Two calm sessions: one of the last three still ended near the limit, so it stays.
+	x.limitEnds(t, "calm", t0.Add(time.Hour), 20, 30)
+	if st := x.advance(t, t0.Add(7*time.Hour), fixer.RepoBackgroundOff); st.State != config.AutopilotOn {
+		t.Fatalf("taken back too early: %s", st.Reason)
+	}
+	x.limitEnds(t, "later", t0.Add(8*time.Hour), 25)
+	st := x.advance(t, t0.Add(14*time.Hour), fixer.RepoBackgroundOff)
+	if st.State != config.AutopilotShadow || !strings.Contains(st.Reason, "taken back: none of this repo's last 3 sessions") {
+		t.Fatalf("state %q reason %q", st.State, st.Reason)
+	}
+	if got := read(t, x.local); got != before {
+		t.Fatalf("not byte-identical:\n%s", got)
+	}
+}

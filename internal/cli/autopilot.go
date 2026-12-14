@@ -183,14 +183,18 @@ root, the file Claude Code keeps for one person's settings in one repo). It name
 
   - promptCacheTtl = "1h" (API key only): the main conversation keeps its cache for an hour, when this
     repo's own sessions show the one-hour lifetime clearly pays at API list prices (estimated).
+  - promptSuggestionEnabled = false and awaySummaryEnabled = false: no prompt suggestions and no
+    session recap, which Claude Code makes with requests in the background, when 2 of this repo's last
+    3 sessions ended near a usage limit (measured, from the status line). No saving is estimated.
 
   - It never changes a value you or your organization set: not in any settings file Claude Code reads
     (managed, the repo's local and shared files, your user settings), and not a variable that
     outranks the setting.
   - It creates the local file only where git already ignores it, so it is never committed by mistake.
   - It writes only when a session ends and no other agent session is open, so no running session changes.
-  - After 14 days it checks the sessions since the change. If the change no longer pays, it removes
-    what it set. If you undo it yourself, it never sets it again in that repo.
+  - It removes what it set when it no longer pays: for the cache, checked from 14 days after the
+    change; for background requests, once none of the last 3 sessions ended near a limit. If you
+    undo a change yourself, it never sets it again in that repo.
   - Every change is backed up and recorded; ` + "`trove undo <id>`" + ` reverses it and ` + "`trove status`" + `
     shows what was set and why. For this Trove reads your local Claude Code history (counts only,
     never text) when a session ends. The thresholds are placeholders, not yet validated by a benchmark.

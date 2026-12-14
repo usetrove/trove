@@ -342,6 +342,7 @@ repo-settings off` withdraws it. It names these settings, one item each:
 | Item | Setting | Technique | Who | State |
 |---|---|---|---|---|
 | `repo_cache_ttl` | `promptCacheTtl = "1h"` | C1, T1 `cache_control` | API key only | written |
+| `repo_background_off` | `promptSuggestionEnabled = false`, `awaySummaryEnabled = false` | C28, T1 `config_overhead` | plans with usage limits | written |
 
 **Where.** `.claude/settings.local.json`, the project-local scope for one person's settings in one repo (the owner's
 choice, 2026-12-13). Claude Code keeps that file at the repository root, or the main checkout's root in a worktree; it
@@ -372,7 +373,17 @@ same thresholds: at least 100 requests, the one-hour rewrites avoided worth 25% 
 least $1 at list prices, and every request on an API key. Variables that outrank the setting:
 `FORCE_PROMPT_CACHING_5M`, `CLAUDE_CODE_PROMPT_CACHE_TTL`, `ENABLE_PROMPT_CACHING_1H`, `DISABLE_PROMPT_CACHING`.
 
-**Rollback.** 14 days after a change, and at every check after that, the estimate is run over the sessions since the
+**`repo_background_off`.** Prompt suggestions send a short request after each reply, and the session recap is
+written in the background (code.claude.com/docs/en/costs, read 2026-12-13). The evidence is Claude Code's usage meter
+as the status line passes it: the share of the 5-hour and weekly limits used at the last sample of each of the repo's
+sessions in the last 14 days (measured). When 2 of the last 3 ended at 80% of the 5-hour or 90% of the weekly limit
+(the 5.2 notice's thresholds), both keys are set to false. Without the status line there is no meter and it stays in
+shadow; on an API key there is none either. No saving is estimated, because Trove does not see how many of these
+requests Claude Code sent. It is taken back once none of the repo's last 3 sessions ended near a limit. Variables that
+outrank the settings: `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION`, `CLAUDE_CODE_ENABLE_AWAY_SUMMARY`. Idle compaction is left
+alone: turning it off can make a later resume dearer.
+
+**Rollback.** For `repo_cache_ttl`, 14 days after a change, and at every check after that, the estimate is run over the sessions since the
 change. If it favours five minutes, the change is taken back at a quiet session end. The byte-exact undo restores the
 file, or removes a file Trove created. If the user edited the file since, only Trove's keys are deleted, and only while
 they still hold the values it wrote. Then it waits 30 days and tries at most twice. If the user undoes a change, that
