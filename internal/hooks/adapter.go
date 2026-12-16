@@ -162,6 +162,9 @@ func (h *handler) stateFor(key string, sst *sessionState, name, tool string) str
 	if h.label != "" && has(h.snap.OffLabels[name], h.label) {
 		return stateShadow // rolled back for this prompt label only (measure.EvaluatePerCallGuard)
 	}
+	if promptNudge[name] && !h.capabilities().Supports(h.agent, hookcaps.ToolPrompt, hookcaps.PromptContext) {
+		return stateShadow // the text would not be known to land after the cached prefix (rule 5)
+	}
 	if kind := rewriteKind(name); kind != "" && (!expressible(h.agent, tool, kind) || !h.capabilities().Supports(h.agent, h.capabilityToolFor(tool, kind), kind)) {
 		return stateShadow
 	}

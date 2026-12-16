@@ -474,13 +474,13 @@ func probationBlocker(cfg config.Config, tr measure.Traffic, name string) string
 }
 
 // netEstimateBlocker says why an optimizer whose cost and saving are both estimated per request cannot leave
-// shadow, or "". Only thinking_clear has such an estimate: clearing old thinking saves context but makes each new
-// turn rewrite the cache after it, and it may only be promoted when the weighed shadow estimate is net positive.
+// shadow, or "". thinking_clear and tool_clear have such an estimate: clearing old context saves tokens but makes the
+// cache after it be written again, and either may only be promoted when the weighed shadow estimate is net positive.
 func netEstimateBlocker(ctx context.Context, db *store.DB, dir, name string, now time.Time) (string, error) {
-	if name != optimize.OptimizerThinkingClear {
+	if name != optimize.OptimizerThinkingClear && name != optimize.OptimizerToolClear {
 		return "", nil
 	}
-	v, err := measure.ThinkingClearShadow(ctx, db, dir, now.Add(-measure.ThinkingClearWindow), now)
+	v, err := measure.ContextClearShadow(ctx, db, dir, name, now.Add(-measure.ThinkingClearWindow), now)
 	if err != nil {
 		return "", fmt.Errorf("cannot read the shadow estimate of %s: %v", name, err)
 	}

@@ -272,10 +272,13 @@ Look at the results with `trove report` or `trove experiment status` (both suppo
 signals), so a re-run gives the same answer.
 
 ### Per-call holdout
+<a id="per-call-comparison"></a>
 
 A session A/B needs hundreds of sessions per arm. The hooks that change only the current tool call
 (`hook_repeat_read`, `hook_read_limit`, `hook_quiet_commands`, `hook_output_preview`, `hook_output_dedup`,
-`hook_read_outline`, `hook_command_filter`, `hook_delta_reread`, `hook_search_group`, `hook_mcp_trim`, `hook_subagent_model`) are compared call by call instead. While one is on, about 10% of the calls it would act on
+`hook_read_outline`, `hook_command_filter`, `hook_delta_reread`, `hook_search_group`, `hook_mcp_trim`, `hook_subagent_model`), and the
+per-prompt nudges that add context after the cached prefix (`hook_routine_steer`, `hook_terse_reply`; a "call" is
+then a prompt), are compared call by call instead. While one is on, about 10% of the calls it would act on
 are held out at random (`call_holdout_percent`, see [hooks.md](hooks.md)): it changes nothing there and records
 `held_out`. Acted and held-out calls come from the same sessions and moments, so the difference between what
 follows them is the hook's effect. Within `call_window_turns` turns (default 5) after each call, Trove compares:
@@ -285,7 +288,7 @@ follows them is the hook's effect. Within `call_window_turns` turns (default 5) 
 | Fetch-back | measured | Whether the agent undid the hook (fetched back, read again, ran again). Undo events carry no link to the call they undo, so both arms count them the same way. Shown, not judged on its own: a held-out call has nothing to undo, and the cost of undoing is in the net value. |
 | Tool errors | measured | Failed tool calls among the next calls, from the session's history. |
 | Turns to a passing test | measured | Requests until the session's next passing test run. A call with no passing run after it is left out. |
-| Net value per call | estimated | What an acted call kept out, followed through the session's later requests as in the per-use value, minus the undos charged to it (each undo to the latest acted call before it). A held-out call is worth 0. |
+| Net value per call | estimated | What an acted call kept out, followed through the session's later requests as in the per-use value, minus the undos charged to it (each undo to the latest acted call before it). A held-out call is worth 0. A per-prompt nudge keeps nothing out: both arms are charged the output tokens (reply and thinking) of the `call_window_turns` requests after the prompt, and a nudged prompt also its added text carried through the later requests, so the difference is the output saved minus what the text cost. |
 
 Each difference (acted minus held out) has a 95% bootstrap range, each arm resampled on its own. Until both arms
 have `min_held_out_calls` calls (default 20) the only answer is "need more data". After that the hook **hurts** if

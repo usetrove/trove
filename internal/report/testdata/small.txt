@@ -28,10 +28,13 @@ Optimizers
   effort_routine_prompts: off
   volatile_prefix_mover: off
   noise_normalizer: off
+  result_compactor: off
+  json_tables: off
   output_trimmer: off
   duplicate_result_collapser: off
   verbosity_steer: off
   thinking_clear: off
+  tool_clear: off
   cache_breakpoints: off
   Guardrail events: none.
 

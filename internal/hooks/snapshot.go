@@ -184,7 +184,7 @@ var OptimizerNames = []string{
 	config.OptimizerNoiseNormalizer, config.OptimizerOutputTrimmer,
 	config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline, config.OptimizerHookOutputPreview,
 	config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookMCPTrim, config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact,
-	config.OptimizerHookRoutineSteer, config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch,
+	config.OptimizerHookRoutineSteer, config.OptimizerHookTerseReply, config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch,
 	config.OptimizerHookRepeatFailure, config.OptimizerHookSubagentModel,
 	config.OptimizerHookSessionCheckpoint,
 }

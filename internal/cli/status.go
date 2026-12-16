@@ -25,6 +25,8 @@ type troveStatusJSON struct {
 	// PerCall is each hook's calls compared with the ones it held out (measure.PerCallStatus). Empty until a hook
 	// has held out a call.
 	PerCall []measure.PerCallLine `json:"per_call,omitempty"`
+	// RepoSettings is what the repo settings policy set in this repo and why. Nil when the policy was never used.
+	RepoSettings *autopilot.RepoStatus `json:"repo_settings,omitempty"`
 }
 
 func newStatus(a *App) *cobra.Command {
@@ -60,7 +62,36 @@ func runStatus(a *App) error {
 	if pc := measure.PerCallText(st.PerCall, perCallDays); pc != "" {
 		text += "\n\n" + pc
 	}
+	if st.RepoSettings = autopilot.RepoStatusOf(f, hereRepoKey(dir, f)); st.RepoSettings != nil {
+		text += "\n\n" + st.RepoSettings.Text()
+	}
 	return a.emit(st, text)
+}
+
+// hereRepoKey is the repo key of the current folder, the way the session-end step names it, or "" when there is
+// nothing to look up.
+func hereRepoKey(dir string, f config.AutopilotFile) string {
+	if len(f.Repos) == 0 {
+		return ""
+	}
+	if _, err := os.Stat(filepath.Join(dir, store.DBFileName)); err != nil {
+		return ""
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	db, err := store.Open(dir)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = db.Close() }()
+	salt, err := db.Features().Salt(context.Background())
+	if err != nil {
+		return ""
+	}
+	home, _ := os.UserHomeDir()
+	return hooks.RepoKeyFor(cwd, home, salt)
 }
 
 // perCallDays is how far back `trove status` compares acted and held-out calls: the guardrail's window.

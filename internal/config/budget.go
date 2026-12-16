@@ -203,3 +203,13 @@ func (b Budget) Window(now time.Time) (from, to time.Time) {
 	from = time.Date(y, m, 1, 0, 0, 0, 0, now.Location())
 	return from, from.AddDate(0, 1, 0)
 }
+
+// SetNotifications writes [notifications] suggestions and desktop to config.toml, editing only those two lines.
+func SetNotifications(dataDir string, suggestions, desktop bool) error {
+	return editConfigFile(dataDir, func(src string) string {
+		return setSectionLines(src, "notifications", [][2]string{
+			{"suggestions", "suggestions = " + strconv.FormatBool(suggestions)},
+			{"desktop", "desktop = " + strconv.FormatBool(desktop)},
+		})
+	})
+}

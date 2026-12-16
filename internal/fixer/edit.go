@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -239,6 +240,33 @@ func SetJSONString(src []byte, key, value string) ([]byte, error) {
 	}
 	return out, checkJSON(out, func(doc map[string]json.RawMessage) bool {
 		var got string
+		return json.Unmarshal(doc[key], &got) == nil && got == value
+	})
+}
+
+// SetJSONBool sets a top-level boolean key, replacing only its value if it is there. A missing or empty src creates
+// a new small file.
+func SetJSONBool(src []byte, key string, value bool) ([]byte, error) {
+	raw := strconv.FormatBool(value)
+	if len(bytes.TrimSpace(src)) == 0 {
+		k, _ := json.Marshal(key)
+		return []byte("{\n  " + string(k) + ": " + raw + "\n}\n"), nil
+	}
+	o, err := parseObject(src)
+	if err != nil {
+		return nil, err
+	}
+	var out []byte
+	if m := o.get(key); m != nil {
+		if v := string(src[m.valStart:m.valEnd]); v != "true" && v != "false" {
+			return nil, fmt.Errorf("%q is not true or false in this file", key)
+		}
+		out = splice(src, m.valStart, m.valEnd, raw)
+	} else {
+		out = insertMember(src, o, key, raw)
+	}
+	return out, checkJSON(out, func(doc map[string]json.RawMessage) bool {
+		var got bool
 		return json.Unmarshal(doc[key], &got) == nil && got == value
 	})
 }

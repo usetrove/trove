@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/usetrove/trove/internal/config"
+	"github.com/usetrove/trove/internal/measure/limitfit"
 	"github.com/usetrove/trove/internal/store"
 )
 
@@ -51,6 +53,28 @@ const (
 
 // heldOutKind is the kind a held-out call is recorded as (internal/hooks KindHeldOut).
 const heldOutKind = "held_out"
+
+// Per-prompt nudges (hook_routine_steer, hook_terse_reply) act by adding text beside a prompt; an acted prompt is
+// recorded as steeredKind, with the added text's declared tokens. They keep nothing out, so their per-call net value
+// is weighed on what they are meant to change: the output (reply and thinking) of the requests in the window after
+// the prompt. Both arms are charged that output; an acted prompt is also charged its added text, carried through
+// the session's later requests. So the difference is the output saved minus what the text cost (estimated).
+const steeredKind = "steered"
+
+// actedKinds are the hook_events kinds that mean a hook acted on a call: useKinds and a nudge sent.
+const actedKinds = useKinds + `, '` + steeredKind + `'`
+
+func actedKind(k string) bool { return k == "rewritten" || k == "blocked" || k == steeredKind }
+
+// nudgeHooks are the hooks whose calls are prompts they added text to.
+var nudgeHooks = map[string]bool{config.OptimizerHookRoutineSteer: true, config.OptimizerHookTerseReply: true}
+
+// turnOutput charges led with the output of the requests in the window that starts at reqs[from].
+func turnOutput(reqs []useReq, from, turns int, led tokenLedger) {
+	for j := from; j < len(reqs) && j < from+turns; j++ {
+		led.add(reqs[j].model, limitfit.TOutput, reqs[j].output)
+	}
+}
 
 // callResamples is the number of bootstrap resamples, the same as internal/experiment's Resamples.
 const callResamples = 2000
@@ -181,7 +205,7 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 	}
 	sort.Strings(keys)
 	var fbA, fbH, erA, erH, tfA, tfH, tpA, tpH, netA, netH []float64
-	saved, cost := []tokenLedger{}, []tokenLedger{}
+	saved, cost, heldCost := []tokenLedger{}, []tokenLedger{}, []tokenLedger{}
 	for _, k := range keys {
 		cs, err := loadCallSession(ctx, db, k, cache)
 		if err != nil {
@@ -201,7 +225,7 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 			switch {
 			case undoKind(e.kind):
 				undos = append(undos, e)
-			case e.kind == "rewritten" || e.kind == "blocked":
+			case actedKind(e.kind):
 				actedTS = append(actedTS, e.ts)
 			}
 		}
@@ -215,7 +239,7 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 		}
 		nActed := 0
 		for _, e := range evs[k] {
-			acted := e.kind == "rewritten" || e.kind == "blocked"
+			acted := actedKind(e.kind)
 			if !acted && e.kind != heldOutKind {
 				continue
 			}
@@ -268,7 +292,12 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 					tpA = append(tpA, tp)
 				}
 				s, c := tokenLedger{}, tokenLedger{}
-				carry(cs.reqs, i, e.tokens, s)
+				if nudgeHooks[hook] {
+					carry(cs.reqs, i, e.tokens, c) // the text it added, carried by every later request
+					turnOutput(cs.reqs, i, opts.WindowTurns, c)
+				} else {
+					carry(cs.reqs, i, e.tokens, s)
+				}
 				for _, u := range chargedTo[nActed] {
 					carry(cs.reqs, after(cs.reqs, u.ts), u.tokens, c)
 					roundTrip(cs.reqs, u.ts, u.tokens, c)
@@ -279,6 +308,11 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 			}
 			out.HeldOut++
 			out.HeldOutTokens += e.tokens
+			if nudgeHooks[hook] {
+				c := tokenLedger{}
+				turnOutput(cs.reqs, i, opts.WindowTurns, c)
+				heldCost = append(heldCost, c)
+			}
 			fbH, erH, tfH = append(fbH, fb), append(erH, errs), append(tfH, tf)
 			if tp >= 0 {
 				tpH = append(tpH, tp)
@@ -300,9 +334,14 @@ func perCallOf(ctx context.Context, db *store.DB, hook string, w Window, opts Pe
 			netA = append(netA, s-c)
 			unpriced = mergeNames(unpriced, mergeNames(u1, u2))
 		}
+		netH = make([]float64, out.HeldOut)
+		for j, c := range heldCost { // a nudge's held-out prompts cost their own turn's output; other hooks' are worth 0
+			x, u := c.total(v, w.To)
+			netH[j] = -x
+			unpriced = mergeNames(unpriced, u)
+		}
 		sort.Strings(unpriced)
 		out.Unpriced = unpriced
-		netH = make([]float64, out.HeldOut)
 		out.Net = callMetric(netA, netH, Estimated, seed+4)
 	}
 	out.Verdict, out.Reason = perCallVerdict(out, opts.MinHeldOut)
@@ -402,7 +441,7 @@ func undoKind(k string) bool {
 // loadCallEvents reads hook's acted, held-out and undo events in w, by session, in time order.
 func loadCallEvents(ctx context.Context, db *store.DB, hook string, w Window) (map[string][]callEvent, error) {
 	rows, err := db.QueryContext(ctx, `SELECT ts, session_key, kind, tokens, COALESCE(label, '') FROM hook_events
-		WHERE hook = ? AND ts >= ? AND ts < ? AND kind IN (`+useKinds+`, '`+heldOutKind+`', `+undoKinds+`) ORDER BY ts, id`,
+		WHERE hook = ? AND ts >= ? AND ts < ? AND kind IN (`+actedKinds+`, '`+heldOutKind+`', `+undoKinds+`) ORDER BY ts, id`,
 		hook, w.From.UnixMilli(), w.To.UnixMilli())
 	if err != nil {
 		return nil, err

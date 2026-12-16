@@ -72,6 +72,9 @@ func (h *handler) repeatFailure(in Input, key string) ([]byte, error) {
 		if d.Kind == optimize.KindAdvised {
 			note = d.Message
 		}
+		if d.Kind == optimize.KindAdvised || d.Kind == optimize.KindWouldAdvise {
+			h.offerRewind(key) // the loop signal, on or in shadow: a press-Enter notice (C23)
+		}
 	}
 	if note == "" {
 		return nil, nil

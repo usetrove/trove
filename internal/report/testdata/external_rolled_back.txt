@@ -39,6 +39,8 @@ Optimizers
   volatile_prefix_mover: off
   noise_normalizer: off
     Saved ~$0.50 (estimated).
+  result_compactor: off
+  json_tables: off
   output_trimmer: off
   duplicate_result_collapser: off
     Would have saved ~$3.60 (estimated, shadow mode).
@@ -46,6 +48,7 @@ Optimizers
     duplicate_result_collapser = "on"
   verbosity_steer: off
   thinking_clear: off
+  tool_clear: off
   cache_breakpoints: off
   Guardrail 2026-10-29: Trove switched terse-rules off because sessions with it
     on cost $1.5200 each on average against $1.0200 without it (25 on, 25 off

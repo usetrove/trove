@@ -52,6 +52,8 @@ type Inputs struct {
 	Providers []recommend.Provider
 	// LimitFit is the per-user fit of Claude Code's plan-usage meters (limitfit.Refresh), or nil.
 	LimitFit *limitfit.Result
+	// DataDir is Trove's data directory, for estimates that read the limit fit's cache ("" uses API prices).
+	DataDir string
 	// Regressions is the regression watch's latest result (regress.Refresh), or nil.
 	Regressions *regress.Result
 	// HooksArmedSince is when the optimize policy armed the hooks (autopilot.ArmedSince), or zero. When set, the
@@ -489,7 +491,7 @@ func buildOptimizers(ctx context.Context, db *store.DB, in Inputs, w measure.Win
 	names := append(append([]string{}, optimize.PipelineNames...), optimize.GatewayNames...)
 	for _, name := range names {
 		configured := in.Config.OptimizerState(name)
-		row := OptimizerRow{Name: name, Configured: configured, Effective: optimize.EffectiveStateFor(name, configured, in.Recoverable)}
+		row := OptimizerRow{Name: name, Configured: configured, Effective: optimize.ClampForMode(in.Config, name, optimize.EffectiveStateFor(name, configured, in.Recoverable))}
 		if out.Baseline != nil && row.Effective == config.StateOn {
 			row.Effective = config.StateShadow // the baseline keeps every optimizer in shadow
 		}
@@ -515,6 +517,13 @@ func buildOptimizers(ctx context.Context, db *store.DB, in Inputs, w measure.Win
 		}
 		if o, ok := offer[name]; ok {
 			row.Enable = o.Enable
+		}
+		// The context-editing optimizers remove nothing from the request's bytes; their shadow figure is the
+		// weighed estimate of context not sent against cache written again.
+		if name == optimize.OptimizerThinkingClear || name == optimize.OptimizerToolClear {
+			if v, err := measure.ContextClearShadow(ctx, db, in.DataDir, name, w.From, w.To); err == nil && v.Requests > 0 {
+				row.ClearEstimate = "Shadow estimate: " + v.Text() + "."
+			}
 		}
 		if config.IsGatewayBehavior(name) && configured == config.StateOff && row.WouldSave == nil {
 			continue // nothing to say about a gateway behavior that is off and has no estimate

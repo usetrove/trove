@@ -1,0 +1,1 @@
+[{"id": 0, "name": "service-0", "region": "us-east-1", "healthy": false, "latency_ms": 12.5, "owner": null, "note": "a <b>, & \"quoted\" value"}, {"id": 1, "name": "service-1", "region": "eu-west-1", "healthy": true, "latency_ms": 13.5, "owner": "team-1"}]

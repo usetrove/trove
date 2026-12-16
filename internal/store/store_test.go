@@ -131,7 +131,7 @@ func TestSchemaIsMetadataOnly(t *testing.T) {
 		"measurements":  {"id", "optimizer", "window", "metric", "value", "label", "sample_size"},
 		"budgets":       {"id", "period", "cap_usd", "starts_at"},
 		"settings":      {"key", "value"},
-		"session_pins":  {"session_key", "states", "custom_agents", "bytes_per_token", "pinned_at", "confounders", "cache_ttl", "route_to"},
+		"session_pins":  {"session_key", "states", "custom_agents", "bytes_per_token", "pinned_at", "confounders", "cache_ttl", "route_to", "route_at"},
 		"guardrail_events": {"id", "ts", "optimizer", "rule", "observed", "threshold", "sample_on", "sample_ref",
 			"reference", "reason", "cleared_at", "label"},
 		"usage_daily": {"day", "requests", "unpriced", "spend_usd", "saved_usd"},

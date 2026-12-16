@@ -114,7 +114,7 @@ func pluginResolver(cfg config.Config, db *store.DB, rb *rollbackCache, recovera
 		}
 		states := map[string]string{}
 		for _, n := range pluginStateNames() {
-			s := optimize.EffectiveStateFor(n, cfg.OptimizerState(n), recoverable)
+			s := optimize.ClampForMode(cfg, n, optimize.EffectiveStateFor(n, cfg.OptimizerState(n), recoverable))
 			if s == config.StateOn {
 				switch {
 				case db == nil, rolled[n]:

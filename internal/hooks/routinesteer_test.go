@@ -367,7 +367,8 @@ func TestRoutineSteerRollbackLowersAtOnce(t *testing.T) {
 	}
 }
 
-// A setting changed mid-session waits for the next session (rule 5).
+// Autopilot's "on" set mid-session, with no per-call holdout to measure it, waits for the next session. The user's
+// own "on" does not (TestPerPromptNudgesSwitchOnMidSession).
 func TestRoutineSteerStateIsPinnedPerSession(t *testing.T) {
 	r := newSteerRig(t, steerSnapshot(stateShadow), true)
 	r.begin(opus)

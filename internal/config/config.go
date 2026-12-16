@@ -116,8 +116,13 @@ type History struct {
 // Notifications holds the optional desktop notification settings.
 type Notifications struct {
 	// Desktop shows a desktop notification with the receipt when a session ends.
-	// Off by default.
+	// Off by default. It also lets press-Enter suggestions use a desktop dialog.
 	Desktop bool `toml:"desktop"`
+	// Suggestions offers press-Enter suggestions at task breaks (internal/notify,
+	// docs/decisions/press-enter-notifications.md). Off by default; `trove setup` offers it.
+	Suggestions bool `toml:"suggestions"`
+	// BreakSeconds is how long no prompt must come after a turn ends before it counts as a task break.
+	BreakSeconds int `toml:"break_seconds"`
 }
 
 // Measure holds the settings for baselines, interleaving and guardrails
@@ -209,6 +214,10 @@ type Optimize struct {
 	// RouteTo is the cheaper model model_router may step down to on tool turns
 	// (plan item 7.2). Empty means model_router does nothing. Pinned per session.
 	RouteTo string `toml:"route_to"`
+	// RouteAt is when model_router may change the model: RouteAtToolTurns ("" or "tool_turns", the default, what
+	// the launch-3 study measured) steps down on tool turns; RouteAtTaskBreaks ("task_breaks") changes it only on
+	// the first request of a new task and holds it for the whole task. Pinned per session.
+	RouteAt string `toml:"route_at"`
 	// ColdResumeAction is what hook_cold_resume does when it is on: ColdResumeWarn (default) shows a warning
 	// and lets the prompt go through, ColdResumeAsk stops the first prompt after a cold resume once. Pinned per
 	// session.
@@ -355,10 +364,14 @@ const (
 	// OptimizerHookColdCompact stops a manual /compact once when the cache has expired and the history is large,
 	// because the summarization would reprocess it as uncached input (PreCompact, exit 2).
 	OptimizerHookColdCompact = "hook_cold_compact"
-	// OptimizerHookRoutineSteer adds "Answer directly without deliberating." to the context of a routine prompt
-	// (a confirmation, "continue", "run the tests") through UserPromptSubmit additionalContext, to cut thinking on
-	// turns that need none (T2, technique B24). Only on models where the phrase is documented to work (Opus 5.5).
+	// OptimizerHookRoutineSteer adds "Answer directly without deliberating." to the context of a prompt labelled
+	// confirm or run_tests (a confirmation, "continue", "run the tests") through UserPromptSubmit additionalContext, to
+	// cut thinking on turns that need none (T2, technique B24). Only on models where the phrase is documented to work
+	// (Opus 5.5).
 	OptimizerHookRoutineSteer = "hook_routine_steer"
+	// OptimizerHookTerseReply asks for a short reply on a prompt labelled question, through UserPromptSubmit
+	// additionalContext (T2, technique C21). Never on a prompt labelled fix, refactor or explore.
+	OptimizerHookTerseReply = "hook_terse_reply"
 	// OptimizerHookWriteToEdit denies, once per file and session, a Write that rewrites a large existing file to
 	// change only a small share of its lines, with the reason "use Edit for targeted changes" (T2, technique B26).
 	OptimizerHookWriteToEdit = "hook_write_to_edit"
@@ -376,6 +389,12 @@ const (
 	OptimizerHookSessionCheckpoint = "hook_session_checkpoint"
 	// OptimizerNoiseNormalizer is lossless; it also runs in hooks on tool output.
 	OptimizerNoiseNormalizer = "noise_normalizer"
+	// OptimizerResultCompactor makes tool-result text smaller without losing information (minified JSON, line
+	// numbers removed under a note, repeated groups of lines counted), in the gateway only (technique C30).
+	OptimizerResultCompactor = "result_compactor"
+	// OptimizerJSONTables writes uniform arrays of objects in a JSON tool result as tables (keys once, one line per
+	// object), in the gateway only (technique C31).
+	OptimizerJSONTables = "json_tables"
 	// OptimizerInflightDedup is a behavior of the gateway itself: when identical requests
 	// arrive while one is still waiting for the provider, they could share that one call.
 	// Only its shadow mode exists: it estimates the saving and changes nothing.
@@ -422,7 +441,7 @@ func Default() Config {
 		Gateway:    Gateway{Port: 8787, IdleMinutes: 30, KeepWarmMaxPings: 2, KeepWarmDailyCapUSD: 1},
 		Upstreams:  Upstreams{Anthropic: "https://api.anthropic.com", OpenAI: "https://api.openai.com"},
 		Optimizers: map[string]string{},
-		Optimize: Optimize{CustomAgents: []string{}, BudgetMS: 25, Verbosity: VerbosityConcise,
+		Optimize: Optimize{CustomAgents: []string{}, BudgetMS: 25, Verbosity: VerbosityConcise, RouteAt: RouteAtToolTurns,
 			ColdResumeAction: ColdResumeWarn, ColdResumeMinTokens: 150000, ColdResumeMinWeekPct: 3, PreviewPassthrough: []string{},
 			SearchMaxPerFile: 5, SearchMaxTotal: 50, MCPTrimTools: DefaultMCPTrimTools(), MCPTrimMaxDepth: 12},
 		Budget: Budget{Period: "monthly", CapUSD: 0, WarnAtPercent: 80},
@@ -439,6 +458,7 @@ func Default() Config {
 		History:       History{Enabled: true},
 		Fixer:         Fixer{MinSessions: 5, LookbackDays: 30, ContextMinTokens: 1500, ActivityMinutes: 30, RetypedMinCount: 5, RetypedMinSessions: 3},
 		Recovery:      Recovery{MaxMB: 200, TTLDays: 7},
+		Notifications: Notifications{BreakSeconds: 20},
 		Contribute:    Contribute{Endpoint: DefaultContributeEndpoint},
 	}
 }
@@ -514,6 +534,10 @@ verbosity = "concise"
 # The cheaper model model_router may step down to on tool turns, for API-key
 # traffic only. Empty means model_router does nothing. Changes apply to new sessions.
 route_to = ""
+# When model_router may change the model: "tool_turns" steps down on tool turns
+# (the measured default); "task_breaks" changes it only at the first request of a
+# new task, and runs in shadow until a benchmark covers it. Changes apply to new sessions.
+route_at = "tool_turns"
 # What hook_cold_resume does when it is on: "warn" shows what continuing a session
 # whose cache expired will cost and lets the prompt go through; "ask" stops the first
 # prompt after resuming such a session, once, so you can /clear instead. Changes
@@ -597,8 +621,15 @@ min_held_out_calls = 20
 call_window_turns = 5
 
 [notifications]
-# Show a desktop notification with the receipt when a session ends.
+# Show a desktop notification with the receipt when a session ends. With
+# suggestions on, it also lets them use a desktop dialog.
 desktop = false
+# Press-Enter suggestions at task breaks: something only you can do (such as
+# /compact) or a settings change Trove would make, shown once per break. Enter
+# applies or copies, Esc is "not now" for 30 minutes. Off by default.
+suggestions = false
+# A turn counts as a task break once no prompt has come for this long (5 to 600).
+break_seconds = 20
 
 [history]
 # Read your agent's own session logs (Claude Code, Codex CLI) so trove can
@@ -767,6 +798,11 @@ func (c Config) Validate() error {
 	if v := c.Optimize.MCPTrimMaxDepth; v < 3 || v > 64 {
 		add("optimize.mcp_trim_max_depth is %d; use a depth from 3 to 64 (default 12).", v)
 	}
+	switch c.Optimize.RouteAt {
+	case "", RouteAtToolTurns, RouteAtTaskBreaks:
+	default:
+		add("optimize.route_at is %q; use \"tool_turns\" (the default) or \"task_breaks\".", c.Optimize.RouteAt)
+	}
 	if v := c.Optimize.RouteTo; len(v) > 100 || strings.ContainsAny(v, " \t\r\n\"") {
 		add("optimize.route_to is not a model name; use a model ID such as the one your agent sends, or \"\" to leave model_router idle.")
 	}
@@ -870,6 +906,9 @@ func (c Config) Validate() error {
 	}
 	if x.CallWindowTurns < 1 || x.CallWindowTurns > 50 {
 		add("experiment.call_window_turns is %d; use a number from 1 to 50 (default 5).", x.CallWindowTurns)
+	}
+	if n := c.Notifications.BreakSeconds; n < 5 || n > 600 {
+		add("notifications.break_seconds is %d; use a number of seconds from 5 to 600 (default 20).", n)
 	}
 	if problem := checkEndpoint(c.Contribute.Endpoint); problem != "" {
 		add("contribute.endpoint %s", problem)
@@ -1122,3 +1161,9 @@ type Tasks struct {
 func DefaultMCPTrimTools() []string {
 	return []string{"mcp__playwright__*", "mcp__plugin_playwright_playwright__*", "mcp__puppeteer__*", "mcp__chrome-devtools__*"}
 }
+
+// model_router's modes (optimize.route_at).
+const (
+	RouteAtToolTurns  = "tool_turns"
+	RouteAtTaskBreaks = "task_breaks"
+)

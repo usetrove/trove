@@ -92,3 +92,28 @@ func TestThinkingClearShadowUsesTheLimitFitWeights(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 }
+
+// tool_clear's estimates are read and weighed the same way, and only its own rows count.
+func TestToolClearShadowReadsItsOwnRows(t *testing.T) {
+	db := openDB(t)
+	clearRows(t, db, 30, 50_000, 1_000) // thinking_clear's
+	for i := 0; i < 25; i++ {
+		applied, _ := json.Marshal([]optimize.Applied{{Name: optimize.OptimizerToolClear, State: "shadow",
+			Clear: &optimize.ClearEstimate{Model: "claude-opus-5-5", ClearedToolUses: 4, Saved: 60_000, Lost: 90_000, Label: "estimated"}}})
+		if _, err := db.ExecContext(context.Background(), `INSERT INTO requests(ts, session_key, provider, model, status_code, optimizations_applied) VALUES(?,?,?,?,?,?)`,
+			t0.Add(time.Duration(i)*time.Minute).UnixMilli(), "tool-session", "anthropic", "claude-opus-5-5", 200, string(applied)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v, err := ToolClearShadow(context.Background(), db, t.TempDir(), t0, t0.Add(24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 25 x 60,000 saved reads against 25 x 90,000 tokens written again: the rewrites cost far more.
+	if v.Requests != 25 || v.Sessions != 1 || v.Saved != 1_500_000 || v.Lost != 2_250_000 || v.NetPositive || v.Net >= 0 {
+		t.Fatalf("%+v", v)
+	}
+	if !strings.Contains(v.Text(), "tokens of old tool results") {
+		t.Errorf("text: %s", v.Text())
+	}
+}

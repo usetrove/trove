@@ -195,6 +195,16 @@
         }
       },
       {
+        "name": "result_compactor",
+        "configured": "off",
+        "effective": "off"
+      },
+      {
+        "name": "json_tables",
+        "configured": "off",
+        "effective": "off"
+      },
+      {
         "name": "output_trimmer",
         "configured": "off",
         "effective": "off"
@@ -217,6 +227,11 @@
       },
       {
         "name": "thinking_clear",
+        "configured": "off",
+        "effective": "off"
+      },
+      {
+        "name": "tool_clear",
         "configured": "off",
         "effective": "off"
       },

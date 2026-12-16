@@ -134,3 +134,27 @@ func TestLimitSampleAbsentValuesAreNull(t *testing.T) {
 		t.Errorf("round trip: %+v", last)
 	}
 }
+
+// LastLimitSamples gives each session's newest sample in the window, and leaves older sessions out.
+func TestLastLimitSamples(t *testing.T) {
+	ctx := context.Background()
+	db := openTemp(t)
+	base := time.UnixMilli(1_700_000_000_000)
+	put := func(key string, at time.Time, five float64) {
+		s := LimitSample{TS: at, SessionKey: key, FiveHourPct: f64(five)}
+		if _, err := db.InsertLimitSampleIfChanged(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("a", base, 10)
+	put("a", base.Add(time.Hour), 85)
+	put("b", base.Add(-48*time.Hour), 99) // before the window
+	put("c", base.Add(2*time.Hour), 40)
+	got, err := db.LastLimitSamples(ctx, base.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || *got["a"].FiveHourPct != 85 || *got["c"].FiveHourPct != 40 || got["a"].SevenDayPct != nil {
+		t.Fatalf("got %+v", got)
+	}
+}

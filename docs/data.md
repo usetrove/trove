@@ -132,6 +132,7 @@ The optimizer settings fixed for a session when it started (so nothing changes m
 | `confounders` | JSON: fixed tag names (`brevity_rules`, `skill`, `external_tool`) for things present at session start that can change cost by themselves; never text. Empty or null if none |
 | `cache_ttl` | JSON: the cache lifetime (`"5m"` or `"1h"`) for each marker `cache_breakpoints` adds (`tools`, `system`, `messages`). Null when every marker used the 5-minute default |
 | `route_to` | The model `model_router` may step down to in this session, or empty. A model name only |
+| `route_at` | `model_router`'s mode for this session: `tool_turns` or `task_breaks`; empty in sessions pinned before it existed, which ran tool turns. A fixed word only |
 
 **Retention:** deleted after `retention_days`.
 
@@ -458,7 +459,7 @@ One row per decision made by Trove's agent hooks.
 | `ts` | When |
 | `session_key` | Hash of the session id |
 | `hook` | Which optimizer (for example hook_repeat_read) |
-| `kind` | What happened: blocked, would_block, advised, would_advise, reread_anyway, rewritten, would_rewrite, reissued, fetched_back, extra_read, adopted, overridden (the user sent a prompt again after the cold-resume guard blocked one), cleared (the session ended with `/clear` after that block), and for `hook_routine_steer` steered, would_steer, reprompted (the prompt after a routine one read as a correction) or turn_end (the prompt after a routine one); switched_on (a hook that changes only the current tool call came on mid-session because you or Autopilot set it on; `bytes` holds the prompt number); held_out (such a hook, while on, skipped a call it would have acted on because the call fell in its per-call holdout; `bytes` and `tokens` are what it would have removed). The prompt itself is never stored |
+| `kind` | What happened: blocked, would_block, advised, would_advise, reread_anyway, rewritten, would_rewrite, reissued, fetched_back, extra_read, adopted, overridden (the user sent a prompt again after the cold-resume guard blocked one), cleared (the session ended with `/clear` after that block), for `hook_routine_steer` and `hook_terse_reply` steered (the text was added; `tokens` is its declared size) and would_steer, and for `hook_routine_steer` also reprompted (the prompt after a routine one read as a correction) or turn_end (the prompt after a routine one); switched_on (a hook that changes only the current tool call came on mid-session because you or Autopilot set it on; `bytes` holds the prompt number); held_out (such a hook, while on, skipped a call it would have acted on because the call fell in its per-call holdout; `bytes` and `tokens` are what it would have removed; 0 for a per-prompt nudge, which removes nothing). The prompt itself is never stored |
 | `bytes` | Size of the file or output involved |
 | `tokens` | Estimated tokens kept out of the context, 0 when unknown |
 | `label` | The label of the prompt the call belonged to (confirm, run_tests, question, fix, refactor, explore or other), a fixed word computed in memory; empty when the session has none |

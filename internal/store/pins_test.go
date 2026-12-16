@@ -43,6 +43,7 @@ func TestPinsRoundTripAndFirstWins(t *testing.T) {
 		CustomAgents: []string{"sdk"}, BytesPerToken: 3.5, PinnedAt: time.UnixMilli(1_700_000_000_000).UTC(),
 		Confounders: []string{"brevity_rules", "skill"},
 		CacheTTL:    config.CacheTTL{Tools: "1h", System: "1h"},
+		RouteTo:     "claude-haiku-5-5", RouteAt: config.RouteAtTaskBreaks,
 	}
 	if err := pins.Save(ctx, first); err != nil {
 		t.Fatal(err)

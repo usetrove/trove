@@ -87,7 +87,7 @@ func optimizeStatusCmd(a *App) error {
 	}
 	for _, name := range optimize.PipelineNames {
 		info := optimizerInfo{Name: name, Configured: cfg.OptimizerState(name)}
-		info.Effective = optimize.EffectiveStateFor(name, info.Configured, recoverable)
+		info.Effective = optimize.ClampForMode(cfg, name, optimize.EffectiveStateFor(name, info.Configured, recoverable))
 		for _, o := range optimize.Pipeline() {
 			if o.Name() == name {
 				info.Tier = string(o.Tier())
@@ -98,6 +98,10 @@ func optimizeStatusCmd(a *App) error {
 			info.Note = "needs the Trove MCP server so your agent can fetch trimmed output back; estimate-only (shadow) until `trove mcp install`"
 			if recoverable {
 				info.Note = "trimmed output is stored locally and the agent can fetch it back with trove_fetch_full"
+			}
+		case optimize.OptimizerModelRouter:
+			if cfg.Optimize.RouteAt == config.RouteAtTaskBreaks {
+				info.Note = "route_at = \"task_breaks\": changes the model only at the first request of a new task; estimate-only (shadow) until a benchmark verdict covers this mode"
 			}
 		case "cache_breakpoints", "volatile_prefix_mover":
 			info.Note = "custom agents only"

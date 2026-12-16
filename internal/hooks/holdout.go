@@ -61,7 +61,7 @@ func (h *handler) heldKind(hook, kind string) string {
 		return kind
 	}
 	switch kind {
-	case KindWouldBlock, KindWouldRewrite, KindWouldAdvise:
+	case KindWouldBlock, KindWouldRewrite, KindWouldAdvise, KindWouldSteer:
 		return KindHeldOut
 	}
 	return kind

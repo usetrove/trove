@@ -42,22 +42,43 @@ type ThinkingClearVerdict struct {
 	Basis       string `json:"basis"`
 	NetPositive bool   `json:"net_positive"`
 	Label       Label  `json:"label"`
+	// What names what is cleared, for Text ("old thinking" or "old tool results").
+	What string `json:"-"`
 }
 
 // Text is the verdict in one line, labelled.
 func (v ThinkingClearVerdict) Text() string {
-	if v.Requests == 0 {
-		return "no request was long enough to clear any thinking yet"
+	what := v.What
+	if what == "" {
+		what = "old thinking"
 	}
-	return fmt.Sprintf("over %d requests in %d sessions it would have saved %d tokens of old thinking and rewritten %d tokens of cache: %.4g against %.4g %s, net %.4g (estimated, weighed by %s)",
-		v.Requests, v.Sessions, v.Saved, v.Lost, v.SavedValue, v.LostValue, v.Unit, v.Net, v.Basis)
+	if v.Requests == 0 {
+		return "no request was long enough to clear any " + what + " yet"
+	}
+	return fmt.Sprintf("over %d requests in %d sessions it would have saved %d tokens of %s and rewritten %d tokens of cache: %.4g against %.4g %s, net %.4g (estimated, weighed by %s)",
+		v.Requests, v.Sessions, v.Saved, what, v.Lost, v.SavedValue, v.LostValue, v.Unit, v.Net, v.Basis)
 }
 
-// ThinkingClearShadow reads the estimates since from and weighs them. dir is the data directory, for the limit fit.
+// ThinkingClearShadow reads thinking_clear's estimates since from and weighs them. dir is the data directory, for the
+// limit fit.
 func ThinkingClearShadow(ctx context.Context, db *store.DB, dir string, from, to time.Time) (ThinkingClearVerdict, error) {
-	v := ThinkingClearVerdict{Label: Estimated}
+	return ContextClearShadow(ctx, db, dir, optimize.OptimizerThinkingClear, from, to)
+}
+
+// ToolClearShadow is the same verdict for tool_clear: the old tool results it would not have sent against the cache
+// it would have written again, estimated from the gateway's history of requests.
+func ToolClearShadow(ctx context.Context, db *store.DB, dir string, from, to time.Time) (ThinkingClearVerdict, error) {
+	return ContextClearShadow(ctx, db, dir, optimize.OptimizerToolClear, from, to)
+}
+
+// ContextClearShadow reads the named context-editing optimizer's estimates since from and weighs them.
+func ContextClearShadow(ctx context.Context, db *store.DB, dir, name string, from, to time.Time) (ThinkingClearVerdict, error) {
+	v := ThinkingClearVerdict{Label: Estimated, What: "old thinking"}
+	if name == optimize.OptimizerToolClear {
+		v.What = "old tool results"
+	}
 	rows, err := db.QueryContext(ctx, `SELECT session_key, optimizations_applied FROM requests
-		WHERE ts >= ? AND ts < ? AND optimizations_applied LIKE ?`, from.UnixMilli(), to.UnixMilli(), `%"`+optimize.OptimizerThinkingClear+`"%`)
+		WHERE ts >= ? AND ts < ? AND optimizations_applied LIKE ?`, from.UnixMilli(), to.UnixMilli(), `%"`+name+`"%`)
 	if err != nil {
 		return v, err
 	}
@@ -76,7 +97,7 @@ func ThinkingClearShadow(ctx context.Context, db *store.DB, dir string, from, to
 			continue
 		}
 		for _, a := range applied {
-			if a.Name != optimize.OptimizerThinkingClear || a.Clear == nil || a.Clear.Model == "" {
+			if a.Name != name || a.Clear == nil || a.Clear.Model == "" {
 				continue
 			}
 			s := byModel[a.Clear.Model]

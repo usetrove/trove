@@ -207,7 +207,7 @@ func buildReport(a *App, pf periodFlags) (report.Report, error) {
 	}
 	r, err := report.Build(context.Background(), db, report.Inputs{Config: cfg, Now: now, Prices: tbl, KillSwitch: on, HistoryPlanEvidence: planEvidence, Recoverable: registered, SchemaTokens: schemaTokens,
 		RepoKey: repoKeyFor(context.Background(), db, ""), LimitFit: limitFit, Regressions: regressions, ClaudeModelSetting: claudeModelSetting(a),
-		HooksArmedSince: armedSince(dir)}, p)
+		HooksArmedSince: armedSince(dir), DataDir: dir}, p)
 	if err != nil {
 		return r, fmt.Errorf("cannot read recorded usage: %v. Run `trove doctor` for details", err)
 	}

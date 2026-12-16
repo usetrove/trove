@@ -158,3 +158,136 @@ func TestEngineRoutesWithoutClaimingSavings(t *testing.T) {
 		t.Errorf("the recorded column lacks the cache-write estimate: %s", j)
 	}
 }
+
+// taskBody builds a request whose user turns are, in order: "r" a routine prompt, "p" a prompt that is not routine,
+// "t" a tool turn.
+func taskBody(model, turns string) []byte {
+	var msgs []string
+	for i, c := range turns {
+		switch c {
+		case 't':
+			id := "tu" + string(rune('a'+i))
+			msgs = append(msgs,
+				`{"role":"assistant","content":[{"type":"tool_use","id":"`+id+`","name":"Bash","input":{}}]}`,
+				`{"role":"user","content":[{"type":"tool_result","tool_use_id":"`+id+`","content":"ok"}]}`)
+			continue
+		case 'r', 'p':
+			if i > 0 {
+				msgs = append(msgs, `{"role":"assistant","content":"done"}`)
+			}
+			prompt := "add a retry to the http client and cover it with a test"
+			if c == 'r' {
+				prompt = "run the tests"
+			}
+			msgs = append(msgs, `{"role":"user","content":"`+prompt+`"}`)
+		}
+	}
+	return []byte(`{"model":"` + model + `","max_tokens":10,"messages":[` + strings.Join(msgs, ",") + `]}`)
+}
+
+func TestStepDownAtBreaks(t *testing.T) {
+	for _, tc := range []struct {
+		turns string // r routine break, p break that is not routine, t tool turn
+		k     int
+		want  string
+	}{
+		{"pttt", 3, "----"},     // no routine break: never down
+		{"rttt", 3, "dddd"},     // a routine break steps down for its whole task
+		{"pttrtt", 3, "---ddd"}, // the switch is at the break, not on a tool turn
+		{"rtpt", 5, "dddd"},     // a break before k turns keeps the cheaper model
+		{"rttpt", 3, "ddd--"},   // after k turns, a break that is not routine returns
+		{"rttttt", 2, "dddddd"}, // past k, tool turns never switch back mid-task
+		{"prp", 1, "-d-"},
+	} {
+		in := make([]TaskTurn, len(tc.turns))
+		for i, c := range tc.turns {
+			in[i] = TaskTurn{Break: c != 't', Routine: c == 'r'}
+		}
+		var got strings.Builder
+		for _, d := range StepDownAtBreaks(in, tc.k) {
+			if d {
+				got.WriteByte('d')
+			} else {
+				got.WriteByte('-')
+			}
+		}
+		if got.String() != tc.want {
+			t.Errorf("StepDownAtBreaks(%s, k=%d) = %s, want %s", tc.turns, tc.k, got.String(), tc.want)
+		}
+	}
+}
+
+// Every request of a session in the task-break mode, sent as the history grows: the model changes only on a request
+// whose last message is a new prompt, never on a tool turn, and the same history always goes to the same model.
+func TestModelRouterTaskBreaksSwitchOnlyAtABreak(t *testing.T) {
+	at := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	s := Session{RouteTo: "claude-sonnet-5-5", RouteAt: config.RouteAtTaskBreaks, PinnedAt: at}
+	m := ModelRouter{}
+	const session = "pttttrttttttttpttt"
+	prev := ""
+	switches := 0
+	for n := 1; n <= len(session); n++ {
+		body := taskBody("claude-opus-5-5", session[:n])
+		r, err := ParseRequest(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, rep := m.TransformSession(context.Background(), r, s)
+		var got struct{ Model string }
+		if err := json.Unmarshal(out.Raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		if rep.Route == nil || rep.Route.Mode != config.RouteAtTaskBreaks || rep.Route.Model != got.Model {
+			t.Fatalf("request %d: estimate %+v for model %s", n, rep.Route, got.Model)
+		}
+		if prev != "" && got.Model != prev {
+			switches++
+			if session[n-1] == 't' {
+				t.Fatalf("request %d (%s): the model changed mid-task, %s to %s", n, session[:n], prev, got.Model)
+			}
+			if !rep.Route.Switch || rep.Route.CacheWriteUSD <= 0 {
+				t.Errorf("request %d: a switch without its cache-write estimate: %+v", n, rep.Route)
+			}
+		} else if rep.Route.Switch {
+			t.Errorf("request %d: reported a switch that did not happen", n)
+		}
+		r2, _ := ParseRequest(body)
+		if again, _ := m.TransformSession(context.Background(), r2, s); string(again.Raw) != string(out.Raw) {
+			t.Fatalf("request %d: the same history gave different bytes", n)
+		}
+		prev = got.Model
+	}
+	if switches == 0 {
+		t.Fatal("no switch at all: the test is not exercising a break")
+	}
+	// The tool-turn mode on the same session does switch on a tool turn, which is what this mode rules out.
+	r, _ := ParseRequest(taskBody("claude-opus-5-5", "pt"))
+	if _, rep := m.TransformSession(context.Background(), r, Session{RouteTo: "claude-sonnet-5-5", PinnedAt: at}); rep.Route == nil || !rep.Route.Switch {
+		t.Fatalf("tool-turn mode: %+v", rep.Route)
+	}
+}
+
+// The task-break mode has no benchmark verdict: "on" is pinned as shadow, and the request goes out unchanged. The
+// tool-turn mode keeps "on".
+func TestModelRouterTaskBreaksRunsInShadow(t *testing.T) {
+	cfg := config.Default()
+	cfg.Optimizers[OptimizerModelRouter] = config.StateOn
+	cfg.Optimize.RouteTo = "claude-sonnet-5-5"
+	if got := ClampForMode(cfg, OptimizerModelRouter, config.StateOn); got != config.StateOn {
+		t.Fatalf("tool-turn mode clamped to %s", got)
+	}
+	cfg.Optimize.RouteAt = config.RouteAtTaskBreaks
+	if got := ClampForMode(cfg, OptimizerModelRouter, config.StateOn); got != config.StateShadow {
+		t.Fatalf("task-break mode runs as %s", got)
+	}
+	e := New(Options{Config: cfg, Now: func() time.Time { return time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC) }})
+	body := taskBody("claude-opus-5-5", "rt")
+	res := e.TransformRequest(context.Background(), RequestIn{Provider: "anthropic", Path: "/v1/messages", Header: http.Header{}, Body: body}, Session{Key: "s1"})
+	if res.Changed || string(res.Body) != string(body) {
+		t.Fatal("the task-break mode changed a request while it has no verdict")
+	}
+	if len(res.Applied) != 1 || res.Applied[0].State != config.StateShadow || res.Applied[0].Route == nil ||
+		res.Applied[0].Route.Mode != config.RouteAtTaskBreaks || res.Applied[0].Route.Model != "claude-sonnet-5-5" {
+		t.Fatalf("applied = %+v", res.Applied)
+	}
+}

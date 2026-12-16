@@ -1,0 +1,9 @@
+tail: ,"context_management":{"edits":[{"type":"clear_tool_uses_20250919","trigger":{"type":"input_tokens","value":150000},"keep":{"type":"tool_uses","value":5},"clear_at_least":{"type":"input_tokens","value":50000}}]}}
+betas: context-management-2025-06-27
+estimate: {
+  "model": "claude-opus-5-5",
+  "cleared_tool_uses": 10,
+  "saved_tokens": 105430,
+  "lost_cache_tokens": 148210,
+  "label": "estimated"
+}
