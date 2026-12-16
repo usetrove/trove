@@ -1,0 +1,22 @@
+[Trove: command filter package_install kept 21 of 153 lines (left out: progress bars and download lines); full output: trove_fetch_full output_id=b6e7353fe7f76d66]
+npm WARN deprecated inflight@1.0.6: This module is not supported, and leaks memory.
+Downloading https://registry.npmjs.org/pkg-52/-/pkg-52-1.52.0.tgz
+Downloading https://registry.npmjs.org/pkg-53/-/pkg-53-1.53.0.tgz
+Downloading https://registry.npmjs.org/pkg-54/-/pkg-54-1.54.0.tgz
+Downloading https://registry.npmjs.org/pkg-55/-/pkg-55-1.55.0.tgz
+Downloading https://registry.npmjs.org/pkg-56/-/pkg-56-1.56.0.tgz
+Downloading https://registry.npmjs.org/pkg-57/-/pkg-57-1.57.0.tgz
+Downloading https://registry.npmjs.org/pkg-58/-/pkg-58-1.58.0.tgz
+Downloading https://registry.npmjs.org/pkg-59/-/pkg-59-1.59.0.tgz
+
+added 412 packages, and audited 413 packages in 9s
+
+58 packages are looking for funding
+  run `npm fund` for details
+
+2 moderate severity vulnerabilities
+
+To address all issues, run:
+  npm audit fix
+
+Run `npm audit` for details.

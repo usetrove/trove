@@ -1,0 +1,24 @@
+[Trove: command filter go_test kept 23 of 367 lines (left out: passing tests); full output: trove_fetch_full output_id=54afd69d9c0a788f]
+ok  	github.com/acme/shop/internal/cart	0.431s
+    pricing_test.go:123: fallback path used: cache disabled
+ok  	github.com/acme/shop/internal/pricing	0.254s
+=== RUN   TestStoreCase51
+--- PASS: TestStoreCase51 (0.00s)
+=== RUN   TestStoreCase52
+--- PASS: TestStoreCase52 (0.00s)
+=== RUN   TestStoreCase53
+--- PASS: TestStoreCase53 (0.00s)
+=== RUN   TestStoreCase54
+--- PASS: TestStoreCase54 (0.00s)
+=== RUN   TestStoreCase55
+--- PASS: TestStoreCase55 (0.00s)
+=== RUN   TestStoreCase56
+--- PASS: TestStoreCase56 (0.00s)
+=== RUN   TestStoreCase57
+--- PASS: TestStoreCase57 (0.00s)
+=== RUN   TestStoreCase58
+--- PASS: TestStoreCase58 (0.00s)
+=== RUN   TestStoreCase59
+--- PASS: TestStoreCase59 (0.00s)
+PASS
+ok  	github.com/acme/shop/internal/store	0.504s

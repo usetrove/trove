@@ -1,0 +1,19 @@
+[Trove: the output was 603 lines, 23398 bytes, so it was stored and summarized; trove_fetch_full output_id=dbfbd470cf524580 returns all of it, or a line range with start and end]
+counts: 1 lines report a failure, 0 a warning
+first error (line 601): in the last lines below
+last 15 lines:
+step 0588: processed batch 588 in 37ms
+step 0589: processed batch 589 in 34ms
+step 0590: processed batch 590 in 22ms
+step 0591: processed batch 591 in 27ms
+step 0592: processed batch 592 in 40ms
+step 0593: processed batch 593 in 26ms
+step 0594: processed batch 594 in 21ms
+step 0595: processed batch 595 in 43ms
+step 0596: processed batch 596 in 59ms
+step 0597: processed batch 597 in 22ms
+step 0598: processed batch 598 in 65ms
+step 0599: processed batch 599 in 63ms
+Error: batch 600 failed: connection reset by peer
+    at worker.run (worker.js:88:13)
+exiting with status 1

@@ -15,6 +15,7 @@ import (
 	"github.com/usetrove/trove/internal/external"
 	"github.com/usetrove/trove/internal/fixer"
 	"github.com/usetrove/trove/internal/hooks"
+	"github.com/usetrove/trove/internal/mcp"
 	"github.com/usetrove/trove/internal/measure"
 	"github.com/usetrove/trove/internal/optimize"
 	"github.com/usetrove/trove/internal/optimize/suggest"
@@ -36,6 +37,7 @@ func implemented(t *testing.T) map[string]string {
 	add("internal/hooks", hooks.OptimizerNames...)
 	add("internal/fixer", fixer.MCPPrune, fixer.ContextSlim, fixer.ContextSlimGeneric, fixer.CacheBreaker, fixer.ModelDefault, fixer.CacheTTLMain, fixer.CacheTTLSubagents, fixer.SettingsCheck, fixer.TaskScout, fixer.TaskCascade, fixer.TaskRoutine, fixer.TaskExplore, fixer.RetypedCommand, fixer.MCPSnippet)
 	add("internal/optimize/suggest", suggest.KindCacheTTL)
+	add("internal/mcp", mcp.RunSummaryName)
 	ms, err := external.Builtin()
 	if err != nil {
 		t.Fatal(err)

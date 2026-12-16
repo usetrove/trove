@@ -14,7 +14,9 @@ import (
 // changes, no name is listed twice, and an armed hook is never also a trial candidate.
 func TestOptimizeV2ArmsExactlyTheHooksJudgedPerUse(t *testing.T) {
 	v1, v2 := PolicyOptimize(), PolicyOptimizeV2()
-	want := []string{config.OptimizerHookOutputDedup, config.OptimizerHookOutputPreview, config.OptimizerHookRepeatRead, config.OptimizerOutputTrimmer}
+	// The read limit and the read outline joined on 2026-12-13, once their extra reads carried a size.
+	want := []string{config.OptimizerHookOutputDedup, config.OptimizerHookOutputPreview, config.OptimizerHookReadLimit,
+		config.OptimizerHookReadOutline, config.OptimizerHookRepeatRead, config.OptimizerOutputTrimmer}
 	if strings.Join(v2.Armed, ",") != strings.Join(want, ",") {
 		t.Errorf("armed %v, want %v", v2.Armed, want)
 	}

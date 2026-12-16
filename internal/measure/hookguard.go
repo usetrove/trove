@@ -179,6 +179,20 @@ var hookRules = []hookRule{
 	{optimizer: config.OptimizerHookOutputPreview, rule: RuleHookFetchBack, denominator: "rewritten", numerator: "fetched_back",
 		what:  countsOf("fetched back %d of %d outputs shortened to a preview"),
 		limit: func(m config.Measure) int { return max(1, m.RefetchRatePercent/trimmerLimitDivisor) }},
+	// A filter leaves out whole lines of a command's output, so it is judged as strictly as the trimmer too.
+	{optimizer: config.OptimizerHookCommandFilter, rule: RuleHookFetchBack, denominator: "rewritten", numerator: "fetched_back",
+		what:  countsOf("fetched back %d of %d filtered command outputs"),
+		limit: func(m config.Measure) int { return max(1, m.RefetchRatePercent/trimmerLimitDivisor) }},
+	// Grouping leaves out hits and paths past the caps, so it is judged as strictly as the trimmer too.
+	{optimizer: config.OptimizerHookSearchGroup, rule: RuleHookFetchBack, denominator: "rewritten", numerator: "fetched_back",
+		what:  countsOf("fetched back %d of %d grouped search results"),
+		limit: func(m config.Measure) int { return max(1, m.RefetchRatePercent/trimmerLimitDivisor) }},
+	// Trimming leaves out nodes and items past the caps, so it is judged as strictly as the trimmer too.
+	{optimizer: config.OptimizerHookMCPTrim, rule: RuleHookFetchBack, denominator: "rewritten", numerator: "fetched_back",
+		what:  countsOf("fetched back %d of %d trimmed MCP outputs"),
+		limit: func(m config.Measure) int { return max(1, m.RefetchRatePercent/trimmerLimitDivisor) }},
+	{optimizer: config.OptimizerHookDeltaReread, rule: RuleHookFetchBack, denominator: "rewritten", numerator: "fetched_back",
+		what: countsOf("fetched the whole file back after %d of %d re-reads answered with a diff")},
 	{optimizer: config.OptimizerHookReadLimit, rule: RuleHookExtraRead, denominator: "rewritten", numerator: "extra_read",
 		what:  countsOf("read more of the file after %d of %d limited reads"),
 		limit: func(m config.Measure) int { return min(100, m.RefetchRatePercent*extraReadLimitFactor) }},

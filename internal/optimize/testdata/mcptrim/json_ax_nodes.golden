@@ -1,0 +1,147 @@
+[Trove: trimmed a large MCP output (JSON, 36596 bytes): left out 40 hidden or wrapper nodes, 72 repeated items and 0 nodes below depth 12; full output: trove_fetch_full output_id=3c69ea30b2b40a18]
+{
+  "nodes": [
+    {
+      "nodeId": "1",
+      "ignored": false,
+      "role": {
+        "type": "role",
+        "value": "StaticText"
+      },
+      "name": {
+        "type": "computedString",
+        "value": "Item <1> & more"
+      },
+      "childIds": [
+        "2"
+      ],
+      "backendDOMNodeId": 4001
+    },
+    {
+      "nodeId": "2",
+      "ignored": false,
+      "role": {
+        "type": "role",
+        "value": "link"
+      },
+      "name": {
+        "type": "computedString",
+        "value": "Item <2> & more"
+      },
+      "childIds": [
+        "3"
+      ],
+      "backendDOMNodeId": 4002
+    },
+    {
+      "nodeId": "4",
+      "ignored": false,
+      "role": {
+        "type": "role",
+        "value": "link"
+      },
+      "name": {
+        "type": "computedString",
+        "value": "Item <4> & more"
+      },
+      "childIds": [
+        "5"
+      ],
+      "backendDOMNodeId": 4004
+    },
+    "[… 36 more similar items]",
+    {
+      "nodeId": "59",
+      "ignored": false,
+      "role": {
+        "type": "role",
+        "value": "StaticText"
+      },
+      "name": {
+        "type": "computedString",
+        "value": "Item <59> & more"
+      },
+      "childIds": [
+        "60"
+      ],
+      "backendDOMNodeId": 4059
+    },
+    {
+      "nodeId": "needle",
+      "ignored": false,
+      "role": {
+        "type": "role",
+        "value": "button"
+      },
+      "name": {
+        "type": "computedString",
+        "value": "Checkout"
+      }
+    },
+    {
+      "nodeId": "61",
+      "ignored": false,
+      "role": {
+        "type": "role",
+        "value": "StaticText"
+      },
+      "name": {
+        "type": "computedString",
+        "value": "Item <61> & more"
+      },
+      "childIds": [
+        "62"
+      ],
+      "backendDOMNodeId": 4061
+    },
+    {
+      "nodeId": "62",
+      "ignored": false,
+      "role": {
+        "type": "role",
+        "value": "link"
+      },
+      "name": {
+        "type": "computedString",
+        "value": "Item <62> & more"
+      },
+      "childIds": [
+        "63"
+      ],
+      "backendDOMNodeId": 4062
+    },
+    {
+      "nodeId": "64",
+      "ignored": false,
+      "role": {
+        "type": "role",
+        "value": "link"
+      },
+      "name": {
+        "type": "computedString",
+        "value": "Item <64> & more"
+      },
+      "childIds": [
+        "65"
+      ],
+      "backendDOMNodeId": 4064
+    },
+    "[… 36 more similar items]",
+    {
+      "nodeId": "119",
+      "ignored": false,
+      "role": {
+        "type": "role",
+        "value": "StaticText"
+      },
+      "name": {
+        "type": "computedString",
+        "value": "Item <119> & more"
+      },
+      "childIds": [
+        "120"
+      ],
+      "backendDOMNodeId": 4119
+    }
+  ]
+}

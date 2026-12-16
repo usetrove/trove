@@ -173,21 +173,28 @@ func TrialPolicy() Policy { return PolicyV3() }
 //     routine steer, the routine subagents and the Explore override, and Ponytail (T2 and T3), held until a benchmark
 //     verdict exists and then tried on the user's own sessions; and the subagent cache lifetime, through the settings
 //     policy's own rules.
-//   - Shadow only: the two code-write nudges.
+//   - Shadow only: the two code-write nudges, the command output filters, the delta re-read, the search grouping, the
+//     repeated-failure note, the MCP trim and the per-spawn subagent model.
 func PolicyOptimize() Policy {
 	p := PolicyV2()
 	p.Name = config.AutopilotPolicyOptimize
 	p.Probation = []string{optimize.OptimizerEffortRoutinePrompts, optimize.OptimizerThinkingClear}
 	p.Direct = []string{config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact}
 	p.Held = []string{config.OptimizerHookRoutineSteer, tasks.FeatureRoutine, tasks.FeatureExplore, RuleTrialName("ponytail")}
-	p.ShadowOnly = []string{config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch}
+	// The command filter, the delta re-read and the search grouping were added to shadow only by the owner on
+	// 2026-12-10, and the repeated-failure note, the MCP trim and the per-spawn subagent model on 2026-12-13 (plan Phase
+	// 3, shadow first): their estimates and held-out calls build up before anyone decides to arm them, which would need
+	// a new yes (and, for the T2 note and the T3 subagent model, a benchmark verdict).
+	p.ShadowOnly = []string{config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch, config.OptimizerHookCommandFilter,
+		config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookRepeatFailure, config.OptimizerHookMCPTrim,
+		config.OptimizerHookSubagentModel}
 	p.Outcome = OutcomeBill
 	return p
 }
 
 // ArmedHooks are the hooks optimize-v2 arms: the ones whose every use the net-value rule can value on both sides
-// (measure.PerUseJudged). The others that only an upper bound can be put on stay out until they record the size of
-// an undo.
+// (measure.PerUseJudged). The read limit and the read outline joined on 2026-12-13; the quiet commands, which record
+// no size on either side, stay out.
 func ArmedHooks() []string { return measure.PerUseJudged() }
 
 // PolicyOptimizeV2 is "optimize-v2", what `trove setup` offers since 2026-12-04: optimize-v1, plus the hooks in

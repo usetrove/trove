@@ -146,7 +146,9 @@ func (ReadOutline) TransformOutput(_ context.Context, call ToolCall, out ToolOut
 		if err := s.Ledger.Save(); err != nil {
 			return out, Report{} // an uncounted read is a missing count, never a failure of the call
 		}
-		return out, Report{Name: config.OptimizerHookReadOutline, Decision: &Decision{Kind: KindExtraRead}}
+		// The whole file goes through this time: what it puts back is the output itself.
+		n := int64(len(out.Parts[0].Text))
+		return out, Report{Name: config.OptimizerHookReadOutline, Decision: &Decision{Kind: KindExtraRead, Bytes: n, Tokens: EstTokensAt(n, s.bytesPerToken())}}
 	}
 	src := sourceText(s.Raw, 0, out.Parts[0].Text)
 	if len(src) < ReadOutlineMinBytes {

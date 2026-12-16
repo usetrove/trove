@@ -20,7 +20,7 @@ var exclusive = map[Category]bool{
 // builtinOverlap maps a category to built-in optimizers that do the same job.
 // Enabling both double-trims the same output, so it is refused as well.
 var builtinOverlap = map[Category][]string{
-	CategoryShellCompressor: {"noise_normalizer", "output_trimmer", "hook_large_output", "hook_quiet_commands"},
+	CategoryShellCompressor: {"noise_normalizer", "output_trimmer", "hook_large_output", "hook_quiet_commands", "hook_command_filter"},
 	// verbosity_steer asks for shorter replies at the gateway: a second output-style rule set (plan 6.3).
 	CategoryBehaviorRules: {"verbosity_steer"},
 }

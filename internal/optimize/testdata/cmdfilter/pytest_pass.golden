@@ -1,0 +1,27 @@
+[Trove: command filter pytest kept 26 of 153 lines (left out: passing tests); full output: trove_fetch_full output_id=730aa39e2eb7eab9]
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-8.3.2, pluggy-1.5.0 -- /usr/bin/python3
+rootdir: /work/app
+configfile: pyproject.toml
+collected 140 items
+
+tests/test_views.py::test_case_127 PASSED                     [ 91%]
+tests/test_views.py::test_case_128 PASSED                     [ 92%]
+tests/test_views.py::test_case_129 PASSED                     [ 92%]
+tests/test_views.py::test_case_130 PASSED                     [ 93%]
+tests/test_views.py::test_case_131 PASSED                     [ 94%]
+tests/test_views.py::test_case_132 PASSED                     [ 95%]
+tests/test_views.py::test_case_133 PASSED                     [ 95%]
+tests/test_views.py::test_case_134 PASSED                     [ 96%]
+tests/test_views.py::test_case_135 PASSED                     [ 97%]
+tests/test_views.py::test_case_136 PASSED                     [ 97%]
+tests/test_views.py::test_case_137 PASSED                     [ 98%]
+tests/test_views.py::test_case_138 PASSED                     [ 99%]
+tests/test_views.py::test_case_139 PASSED                     [100%]
+
+=============================== warnings summary ===============================
+tests/test_models.py::test_case_061
+  /work/app/models.py:41: DeprecationWarning: datetime.utcnow() is deprecated
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================= 139 passed, 1 xfailed, 1 warning in 4.21s =================

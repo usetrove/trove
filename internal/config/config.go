@@ -27,22 +27,24 @@ const (
 
 // Config is the full Trove configuration.
 type Config struct {
-	Gateway       Gateway            `toml:"gateway"`
-	Upstreams     Upstreams          `toml:"upstreams"`
-	Optimizers    map[string]string  `toml:"optimizers"`
-	Optimize      Optimize           `toml:"optimize"`
-	Triggers      map[string]Trigger `toml:"triggers"`
-	Budget        Budget             `toml:"budget"`
-	Measure       Measure            `toml:"measure"`
-	Experiment    Experiment         `toml:"experiment"`
-	Notifications Notifications      `toml:"notifications"`
-	History       History            `toml:"history"`
-	Fixer         Fixer              `toml:"fixer"`
-	Settings      Settings           `toml:"settings"`
-	Tasks         Tasks              `toml:"tasks"`
-	Recovery      Recovery           `toml:"recovery"`
-	Contribute    Contribute         `toml:"contribute"`
-	RetentionDays int                `toml:"retention_days"`
+	Gateway    Gateway            `toml:"gateway"`
+	Upstreams  Upstreams          `toml:"upstreams"`
+	Optimizers map[string]string  `toml:"optimizers"`
+	Optimize   Optimize           `toml:"optimize"`
+	Triggers   map[string]Trigger `toml:"triggers"`
+	// SubagentModel are hook_subagent_model's per-spawn rules, in order ([[subagent_model]]).
+	SubagentModel []SubagentModelRule `toml:"subagent_model"`
+	Budget        Budget              `toml:"budget"`
+	Measure       Measure             `toml:"measure"`
+	Experiment    Experiment          `toml:"experiment"`
+	Notifications Notifications       `toml:"notifications"`
+	History       History             `toml:"history"`
+	Fixer         Fixer               `toml:"fixer"`
+	Settings      Settings            `toml:"settings"`
+	Tasks         Tasks               `toml:"tasks"`
+	Recovery      Recovery            `toml:"recovery"`
+	Contribute    Contribute          `toml:"contribute"`
+	RetentionDays int                 `toml:"retention_days"`
 
 	// autopilot holds the states Autopilot chose for optimizers the user did not set
 	// themselves (see autopilot.go). It is not part of config.toml.
@@ -221,6 +223,14 @@ type Optimize struct {
 	// ("mcp__github__*"). Trove's own MCP tools always pass through. The hooks see a change once their settings
 	// are refreshed: when a session ends, or at `trove hooks install`.
 	PreviewPassthrough []string `toml:"preview_passthrough"`
+	// SearchMaxPerFile and SearchMaxTotal are how many Grep hits hook_search_group shows per file, and how many
+	// hits or paths in all. The hooks see a change once their settings are refreshed.
+	SearchMaxPerFile int `toml:"search_max_per_file"`
+	SearchMaxTotal   int `toml:"search_max_total"`
+	// MCPTrimTools are the MCP tools hook_mcp_trim may trim: a tool name or a prefix ending in "*". MCPTrimMaxDepth
+	// is how deep a trimmed tree or JSON document is shown. The hooks see a change once their settings are refreshed.
+	MCPTrimTools    []string `toml:"mcp_trim_tools"`
+	MCPTrimMaxDepth int      `toml:"mcp_trim_max_depth"`
 }
 
 // Actions for hook_cold_resume.
@@ -311,6 +321,30 @@ const (
 	// (first and last lines, errors, warnings, summary lines); the whole output stays fetchable. Like the output
 	// trimmer it needs the Trove MCP server and the recovery store before "on" takes effect.
 	OptimizerHookOutputPreview = "hook_output_preview"
+	// OptimizerHookCommandFilter leaves out what a rule file names (passing tests, progress bars, download lines)
+	// from a successful Bash command's output, or reshapes it (one line per commit for git log, grouped search hits),
+	// always keeping the first failure and the last 20 lines; the whole output stays fetchable. Like the output
+	// trimmer it needs the Trove MCP server and the recovery store before "on" takes effect.
+	OptimizerHookCommandFilter = "hook_command_filter"
+	// OptimizerHookDeltaReread answers a whole-file Read of a file that changed since the agent last read it with a
+	// unified diff from that version, when the diff is under 40% of the file. Each version read is kept in the
+	// recovery store, never the database. Like the output trimmer it needs the Trove MCP server and the recovery
+	// store before "on" takes effect.
+	OptimizerHookDeltaReread = "hook_delta_reread"
+	// OptimizerHookSearchGroup groups a long Grep or Glob result: hits by file (optimize.search_max_per_file per
+	// file), paths by directory, at most optimize.search_max_total in all, with counts of the rest; the whole result
+	// stays fetchable. Like the output trimmer it needs the Trove MCP server and the recovery store before "on"
+	// takes effect.
+	OptimizerHookSearchGroup = "hook_search_group"
+	// OptimizerHookMCPTrim trims a large accessibility tree or JSON document returned by an MCP tool named in
+	// optimize.mcp_trim_tools: hidden nodes out, runs of similar siblings collapsed, nothing below
+	// optimize.mcp_trim_max_depth; the whole output stays fetchable. Like the output trimmer it needs the Trove MCP
+	// server and the recovery store before "on" takes effect.
+	OptimizerHookMCPTrim = "hook_mcp_trim"
+	// OptimizerHookSubagentModel picks the model of each subagent spawn from the [[subagent_model]] rules (agent type
+	// and the parent prompt's label), through the Agent call's per-invocation model (T3, technique C7). It never
+	// touches a fork, a teammate, a call that names a model, or a subagent whose file sets a model the user wrote.
+	OptimizerHookSubagentModel = "hook_subagent_model"
 	// OptimizerHookColdResume warns, or asks once, before a prompt that would write a large session's whole
 	// context to the cache again because the cache expired (UserPromptSubmit, docs/hooks.md). It changes no
 	// request; optimize.cold_resume_action says which.
@@ -331,6 +365,10 @@ const (
 	// OptimizerHookEditBatch adds a note on the third Edit to the same file in one turn, suggesting one Write or a
 	// single sed when the edits are mechanical (T2, technique B27). It never denies.
 	OptimizerHookEditBatch = "hook_edit_batch"
+	// OptimizerHookRepeatFailure adds a one-line note beside a shell command's third failure in a row with the same
+	// error, suggesting a different approach (PostToolUseFailure additionalContext; T2, technique C19). It changes no
+	// command or output; the session ledger keeps only a hash of the command and error, and the count.
+	OptimizerHookRepeatFailure = "hook_repeat_failure"
 	// OptimizerHookSessionCheckpoint keeps a short note of the session's state (task, files changed, branch,
 	// failing tests) at PreCompact, SessionEnd and context-fill milestones, and adds it back, fenced as recovered
 	// data, at SessionStart after /compact or /clear (T2, technique B31). The note is kept only in the recovery
@@ -385,7 +423,8 @@ func Default() Config {
 		Upstreams:  Upstreams{Anthropic: "https://api.anthropic.com", OpenAI: "https://api.openai.com"},
 		Optimizers: map[string]string{},
 		Optimize: Optimize{CustomAgents: []string{}, BudgetMS: 25, Verbosity: VerbosityConcise,
-			ColdResumeAction: ColdResumeWarn, ColdResumeMinTokens: 150000, ColdResumeMinWeekPct: 3, PreviewPassthrough: []string{}},
+			ColdResumeAction: ColdResumeWarn, ColdResumeMinTokens: 150000, ColdResumeMinWeekPct: 3, PreviewPassthrough: []string{},
+			SearchMaxPerFile: 5, SearchMaxTotal: 50, MCPTrimTools: DefaultMCPTrimTools(), MCPTrimMaxDepth: 12},
 		Budget: Budget{Period: "monthly", CapUSD: 0, WarnAtPercent: 80},
 		Measure: Measure{
 			BaselineDays: 7, BaselineSessions: 20, MinSessions: 20,
@@ -442,8 +481,9 @@ openai = "https://api.openai.com"
 # Each optimizer is "off", "shadow" (estimate only, change nothing) or "on".
 # Optimizers not listed here are off. Changes take effect at the next session, with one
 # exception: hook_repeat_read, hook_read_limit, hook_quiet_commands, hook_output_preview,
-# hook_output_dedup and hook_read_outline change only the current tool call or its output, so
-# one you set from "shadow" to "on" here comes on in running sessions too, at their next call.
+# hook_output_dedup, hook_read_outline, hook_command_filter, hook_delta_reread, hook_search_group,
+# hook_mcp_trim and hook_subagent_model change only the current tool call or its output, so one you set from "shadow" to "on" here comes on
+# in running sessions too, at their next call. hook_command_filter's rules are in ~/.trove/command-filters.toml if you add one.
 # example = "shadow"
 
 # [triggers.<optimizer>] narrows a hook optimizer that is on to the calls that match, checked on
@@ -452,6 +492,13 @@ openai = "https://api.openai.com"
 # tools = ["Bash"]               # tool names; "mcp" means every MCP tool
 # min_output_bytes = 20000       # only outputs at least this large
 # labels = ["explore", "other"]  # only in prompts labelled confirm, run_tests, question, fix, refactor, explore or other
+
+# [[subagent_model]] rules pick the model of each subagent spawn for hook_subagent_model, first match
+# wins. There is no default rule. For example:
+# [[subagent_model]]
+# agent = "Explore"              # the subagent type, or "*" for any
+# labels = ["explore", "question"] # only in prompts with these labels; leave out for any
+# model = "haiku"                # haiku, sonnet, opus, fable, or "main" for the main conversation's model
 
 [optimize]
 # Agent labels you explicitly mark as custom agents, for optimizers that give a
@@ -481,6 +528,16 @@ cold_resume_min_week_pct = 3.0
 # shortens them. A tool name ("Bash") or a prefix ending in * ("mcp__github__*").
 # Trove's own tools always pass through. Changes apply once a session ends.
 preview_passthrough = []
+# hook_search_group shows at most this many Grep hits per file (1 to 100), and this
+# many hits or paths in all (10 to 1000). Changes apply once a session ends.
+search_max_per_file = 5
+search_max_total = 50
+# MCP tools whose large accessibility trees or JSON hook_mcp_trim may trim: a tool
+# name or a prefix ending in *. Browser tools by default; add servers that return
+# large JSON. Trove's own tools are never trimmed. Changes apply once a session ends.
+mcp_trim_tools = ["mcp__playwright__*", "mcp__plugin_playwright_playwright__*", "mcp__puppeteer__*", "mcp__chrome-devtools__*"]
+# hook_mcp_trim shows a trimmed tree or document this many levels deep (3 to 64).
+mcp_trim_max_depth = 12
 
 [budget]
 # Budget period: "daily", "weekly" or "monthly".
@@ -667,6 +724,7 @@ func (c Config) Validate() error {
 		}
 	}
 	c.validateTriggers(add)
+	c.validateSubagentModel(add)
 	for _, a := range c.Optimize.CustomAgents {
 		if a != "sdk" && a != "other" {
 			add("optimize.custom_agents contains %q; only \"sdk\" and \"other\" can be marked custom. Claude Code and Codex manage their own prompts and caching.", a)
@@ -694,6 +752,20 @@ func (c Config) Validate() error {
 		if !validPassthrough(t) {
 			add("optimize.preview_passthrough contains %q; use a tool name such as \"Bash\" or \"mcp__github__get_file\", or a prefix ending in * such as \"mcp__github__*\".", t)
 		}
+	}
+	if v := c.Optimize.SearchMaxPerFile; v < 1 || v > 100 {
+		add("optimize.search_max_per_file is %d; use a number of hits from 1 to 100 (default 5).", v)
+	}
+	if v := c.Optimize.SearchMaxTotal; v < 10 || v > 1000 {
+		add("optimize.search_max_total is %d; use a number of hits or paths from 10 to 1000 (default 50).", v)
+	}
+	for _, t := range c.Optimize.MCPTrimTools {
+		if !strings.HasPrefix(t, "mcp__") || !validPassthrough(t) {
+			add("optimize.mcp_trim_tools contains %q; use an MCP tool name such as \"mcp__playwright__browser_snapshot\", or a prefix ending in * such as \"mcp__playwright__*\".", t)
+		}
+	}
+	if v := c.Optimize.MCPTrimMaxDepth; v < 3 || v > 64 {
+		add("optimize.mcp_trim_max_depth is %d; use a depth from 3 to 64 (default 12).", v)
 	}
 	if v := c.Optimize.RouteTo; len(v) > 100 || strings.ContainsAny(v, " \t\r\n\"") {
 		add("optimize.route_to is not a model name; use a model ID such as the one your agent sends, or \"\" to leave model_router idle.")
@@ -1042,4 +1114,11 @@ type Tasks struct {
 	// LintCmd is the project's formatter or linter command, written into the lint
 	// fixer when set. Optional: without it the agent looks for one.
 	LintCmd string `toml:"lint_cmd"`
+}
+
+// DefaultMCPTrimTools is optimize.mcp_trim_tools when unset: the browser MCP servers whose page snapshots are
+// accessibility trees, under their usual server names and as a plugin-bundled server (mcp__plugin_<plugin>_<server>__,
+// code.claude.com/docs/en/hooks#match-mcp-tools, read 2026-12-13).
+func DefaultMCPTrimTools() []string {
+	return []string{"mcp__playwright__*", "mcp__plugin_playwright_playwright__*", "mcp__puppeteer__*", "mcp__chrome-devtools__*"}
 }

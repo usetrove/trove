@@ -1,0 +1,84 @@
+# Command output filters for hook_command_filter (technique C15). Each [[filter]] maps a shell command to what is
+# left out of its output. The rule set is Trove's own, written from the public descriptions of PreToolUse output
+# filters (Claude Code docs: costs), RTK and snip only (PRINCIPLES.md rule 11).
+#
+# A copy at ~/.trove/command-filters.toml overrides this file: a filter there with the same name replaces the one
+# here, `disabled = true` switches one off, and a new name adds one (checked before these). Whatever a filter says,
+# Trove always keeps the first failure, every line that reports a failure, and the last 20 lines, never filters a
+# command whose exit status is being handled (a pipe, ;, &&, ||, a redirect to a file, $? or a subshell), and
+# keeps the full output so the agent can fetch it back with trove_fetch_full.
+#
+# Fields:
+#   name       lowercase letters, digits and _ ; shown to the agent in the one-line note
+#   what       a few plain words for the note: what was left out
+#   commands   regular expressions matched against the command, after leading `cd dir &&` steps and VAR=value
+#              assignments; the first filter with a matching expression is used
+#   drop       regular expressions; a matching line is left out (unless the hard rules above keep it)
+#   transform  "" (only drop), "oneline_log" (git log: one line per commit) or "group_hits" (grep -n and rg -n:
+#              hits grouped by file)
+#   max_per_file  for group_hits: hits shown per file (1 to 100, default 5)
+
+version = 1
+
+[[filter]]
+name = "go_test"
+what = "passing tests"
+commands = ['^go\s+test\b']
+drop = ['^\s*=== (?:RUN|PAUSE|CONT|NAME)\s', '^\s*--- (?:PASS|SKIP): ', '^PASS$']
+
+[[filter]]
+name = "pytest"
+what = "passing tests"
+commands = ['^(?:python3?\s+-m\s+)?pytest\b', '^uv\s+run\s+(?:python3?\s+-m\s+)?pytest\b', '^poetry\s+run\s+pytest\b']
+drop = ['::\S+ (?:PASSED|SKIPPED|XFAIL)(?:\s|$)']
+
+[[filter]]
+name = "jest"
+what = "passing tests"
+commands = ['^(?:npx\s+|yarn\s+|pnpm\s+(?:exec\s+)?|bunx\s+)?(?:jest|vitest(?:\s+run)?)\b', '^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b']
+drop = ['^\s*[✓✔√]\s', '^\s*PASS\s+\S']
+
+[[filter]]
+name = "cargo_test"
+what = "passing tests and build progress"
+commands = ['^cargo\s+(?:\+\S+\s+)?(?:test|nextest\s+run)\b']
+drop = ['^test \S+ \.\.\. ok$', '^\s*(?:Compiling|Downloaded|Downloading|Fresh|Checking)\s', '^\s*PASS \[']
+
+[[filter]]
+name = "git_log"
+what = "commit details beyond the subject"
+commands = ['^git\s+(?:--no-pager\s+)?log\b']
+transform = "oneline_log"
+
+[[filter]]
+name = "search_hits"
+what = "hits past the first few per file"
+commands = ['^(?:grep|egrep|rg)\s']
+transform = "group_hits"
+max_per_file = 5
+
+[[filter]]
+name = "package_install"
+what = "progress bars and download lines"
+commands = [
+  '^(?:npm|pnpm|yarn|bun)\s+(?:install|i|ci|add|update|upgrade)\b',
+  '^(?:python3?\s+-m\s+)?pip3?\s+install\b',
+  '^uv\s+(?:pip\s+install|sync|add|lock)\b',
+  '^poetry\s+(?:install|add|update|lock)\b',
+  '^cargo\s+(?:build|install|fetch|update|check)\b',
+  '^go\s+(?:build|install|get|mod\s+(?:download|tidy))\b',
+  '^(?:sudo\s+)?(?:apt|apt-get)\s+(?:install|update|upgrade)\b',
+  '^brew\s+(?:install|upgrade|update)\b',
+  '^docker\s+(?:build|pull|compose\s+(?:build|pull))\b',
+  '^(?:mvn|\./mvnw|gradle|\./gradlew)\b',
+]
+drop = [
+  '\r',
+  '^\s*[\[(|]?[=#>\-.\s█▉▊▋▌▍▎▏░▒▓━─]*[\])|]?\s*\d{1,3}(?:\.\d+)?\s?%',
+  '^\s*[\[(|]?[=#>\-.█▉▊▋▌▍▎▏░▒▓━─╸╺]{5,}[\])|]?\s',
+  '^\s*(?:Downloading|Downloaded|Collecting|Fetching|Fetched|Get:\d+|Hit:\d+|Ign:\d+|Unpacking|Preparing|Selecting|Resolving|Progress|Using cached|Requirement already satisfied|Obtaining|Compiling|Checking|Fresh|Locking|Updating crates\.io index|Installing collected packages)\b',
+  '^go: (?:downloading|finding|extracting) ',
+  '^\S+: (?:Pulling fs layer|Waiting|Verifying Checksum|Download complete|Extracting|Pull complete|Already exists)$',
+  '^#\d+ (?:sha256:|\[internal\]|DONE \d|CACHED)',
+  '^\s*(?:Progress \(\d+\)|Downloading from \S+:|Downloaded from \S+:)',
+]

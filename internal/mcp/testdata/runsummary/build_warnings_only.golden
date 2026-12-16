@@ -1,0 +1,19 @@
+[Trove: the output was 407 lines, 13396 bytes, so it was stored and summarized; trove_fetch_full output_id=76d66d24dad8f1d3 returns all of it, or a line range with start and end]
+counts: 0 lines report a failure, 6 a warning
+first error: none found
+last 15 lines:
+[388/400] CC src/module_388.c
+src/module_388.c:12:5: warning: unused variable 'tmp' [-Wunused-variable]
+[389/400] CC src/module_389.c
+[390/400] CC src/module_390.c
+[391/400] CC src/module_391.c
+[392/400] CC src/module_392.c
+[393/400] CC src/module_393.c
+[394/400] CC src/module_394.c
+[395/400] CC src/module_395.c
+[396/400] CC src/module_396.c
+[397/400] CC src/module_397.c
+[398/400] CC src/module_398.c
+[399/400] CC src/module_399.c
+LINK build/app -llib0 -llib1 -llib2 -llib3 -llib4 -llib5 -llib6 -llib7 -llib8 -llib9 -llib10 -llib11 -llib12 -llib13 -llib14 -llib15 -llib16 -llib17 -llib18 -llib19 -llib20 -llib21 -llib22 -llib23 -llib24 -llib25 -llib26 -llib27 -llib28 -llib29 -llib30 -llib31 -llib32 -llib33 -llib34 -llib35 -llib36[… 684 bytes]
+Build finished: 400 objects, 4 warnings.

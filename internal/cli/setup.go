@@ -48,6 +48,33 @@ type setupReport struct {
 	Options []string `json:"options,omitempty"`
 	// AutopilotOn is true when Autopilot is on after this run.
 	AutopilotOn bool `json:"autopilot_on,omitempty"`
+	// HookTest says whether Trove ships hook test results for the installed Claude Code version; nil when Claude
+	// Code's version is unknown.
+	HookTest *setupHookTest `json:"hook_test,omitempty"`
+}
+
+// setupHookTest is setup's hook-test step: on a Claude Code version Trove ships live results for, the tools they
+// cover need no manual test.
+type setupHookTest struct {
+	ClaudeVersion string   `json:"claude_version"`
+	Listed        bool     `json:"listed"`
+	Covered       []string `json:"covered,omitempty"`
+}
+
+// hookTestStep applies the shipped hook test results for the installed Claude Code (see applyShipped) and says
+// what that means. It only records facts in Trove's own data folder; it turns nothing on.
+func hookTestStep(a *App, rep *setupReport, dir string) (string, error) {
+	ver, covered, err := applyShipped(a, dir)
+	if err != nil || ver == "" {
+		return "", err
+	}
+	rep.HookTest = &setupHookTest{ClaudeVersion: ver, Listed: len(covered) > 0, Covered: covered}
+	if len(covered) == 0 {
+		return fmt.Sprintf("Hook test: Trove has no shipped results for Claude Code %s, so hooks that rewrite tool calls stay in shadow\n"+
+			"(they only count) until `trove hooks verify` passes in a session you start.\n\n", ver), nil
+	}
+	return fmt.Sprintf("Hook test: Trove ships results for Claude Code %s, so rewriting %s counts as tested; no manual test\n"+
+		"is needed for those tools. `trove hooks verify` still tests any other tool.\n\n", ver, strings.Join(covered, ", ")), nil
 }
 
 // claudeNeedsAPIKey returns an empty string when there is evidence that Claude Code will authenticate with an
@@ -208,6 +235,15 @@ func runSetup(a *App, yes, statusLine, gateway, autopilotFlag bool) error {
 		a.printPlans(rep.Plans)
 	}
 	rep.Options = optionsNotes() // also in --json output that makes no change
+	if claudeDir != "" || gateway {
+		hookText, err := hookTestStep(a, &rep, dir)
+		if err != nil {
+			return err
+		}
+		if !a.JSON {
+			_, _ = fmt.Fprint(a.Out, hookText)
+		}
+	}
 	if pending == 0 {
 		// The gateway guidance is shown only when an agent is actually pointed at it (an edit is
 		// in place, either already or from this run). Otherwise setup only says what it did not change.

@@ -1,0 +1,25 @@
+[Trove: the output was 282 lines, 21300 bytes, so it was stored and summarized; trove_fetch_full output_id=050b4494ff69d352 returns all of it, or a line range with start and end]
+counts: 3 lines report a failure, 2 a warning
+runner summary: ============= 1 failed, 259 passed, 1 warning in 12.04s =============
+first error (line 262):
+    def test_checkout():
+>       assert checkout(cart) == 2000
+E       assert 1999 == 2000
+E        +  where 1999 = checkout(<Cart 3 items>)
+
+last 15 lines:
+  /work/app/api.py:12: DeprecationWarning: utcnow() is deprecated
+
+tests/test_api.py::test_slow_0 PASSED
+tests/test_api.py::test_slow_1 PASSED
+tests/test_api.py::test_slow_2 PASSED
+tests/test_api.py::test_slow_3 PASSED
+tests/test_api.py::test_slow_4 PASSED
+tests/test_api.py::test_slow_5 PASSED
+tests/test_api.py::test_slow_6 PASSED
+tests/test_api.py::test_slow_7 PASSED
+tests/test_api.py::test_slow_8 PASSED
+tests/test_api.py::test_slow_9 PASSED
+=========================== short test summary info ============================
+FAILED tests/test_api.py::test_checkout - assert 1999 == 2000
+============= 1 failed, 259 passed, 1 warning in 12.04s =============

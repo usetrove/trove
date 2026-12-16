@@ -1,0 +1,52 @@
+[Trove: trimmed a large MCP output (accessibility tree, 11662 bytes): left out 10 hidden or wrapper nodes, 44 repeated items and 0 nodes below depth 12; full output: trove_fetch_full output_id=53754e425806e9ed]
+### Page state
+- Page URL: https://shop.example.test/search?q=lamp
+- Page Title: Search results for lamp
+- Page Snapshot:
+```yaml
+- banner [ref=e2]:
+  - link "Example Shop home" [ref=e3] [cursor=pointer]:
+    - /url: /
+  - navigation "Main" [ref=e4]:
+    - list [ref=e5]:
+      - listitem [ref=e6]:
+        - link "Lighting" [ref=e7] [cursor=pointer]:
+          - /url: /c/lighting
+      - listitem [ref=e8]:
+        - link "Furniture" [ref=e9] [cursor=pointer]:
+          - /url: /c/furniture
+      - listitem [ref=e10]:
+        - link "Kitchen" [ref=e11] [cursor=pointer]:
+          - /url: /c/kitchen
+      - [… 8 more similar listitem items (24 nodes)]
+      - listitem [ref=e28]:
+        - link "Textiles" [ref=e29] [cursor=pointer]:
+          - /url: /c/textiles
+- main [ref=e34]:
+  - heading "Results for lamp" [level=1] [ref=e37]
+  - list "Products" [ref=e39]:
+    - listitem [ref=e40]:
+      - link "Desk lamp model 1, brushed steel" [ref=e41] [cursor=pointer]:
+        - /url: /p/1000
+      - text: $19.99
+      - button "Add to cart" [ref=e42] [cursor=pointer]
+    - listitem [ref=e43]:
+      - link "Desk lamp model 2, brushed steel" [ref=e44] [cursor=pointer]:
+        - /url: /p/1001
+      - text: $20.99
+      - button "Add to cart" [ref=e45] [cursor=pointer]
+    - listitem [ref=e46]:
+      - link "Desk lamp model 3, brushed steel" [ref=e47] [cursor=pointer]:
+        - /url: /p/1002
+      - text: $21.99
+      - button "Add to cart" [ref=e48] [cursor=pointer]
+    - [… 36 more similar listitem items (180 nodes)]
+    - listitem [ref=e157]:
+      - link "Desk lamp model 40, brushed steel" [ref=e158] [cursor=pointer]:
+        - /url: /p/1039
+      - text: $58.99
+      - button "Add to cart" [ref=e159] [cursor=pointer]
+  - button "Load more results" [ref=e160] [cursor=pointer]
+- contentinfo [ref=e163]:
+  - paragraph [ref=e164]: © Example Shop
+```

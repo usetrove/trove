@@ -1,0 +1,20 @@
+[Trove: the output was 446 lines, 15774 bytes, so it was stored and summarized; trove_fetch_full output_id=116f3c3580501ee2 returns all of it, or a line range with start and end]
+counts: 0 lines report a failure, 0 a warning; tests: 398 passed, 0 failed, 2 skipped
+runner summary: test result: ok. 398 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 1.20s
+first error: none found
+last 15 lines:
+test engine::tests::case_387 ... ok
+test engine::tests::case_388 ... ok
+test engine::tests::case_389 ... ok
+test engine::tests::case_390 ... ok
+test engine::tests::case_391 ... ok
+test engine::tests::case_392 ... ok
+test engine::tests::case_393 ... ok
+test engine::tests::case_394 ... ok
+test engine::tests::case_395 ... ok
+test engine::tests::case_396 ... ok
+test engine::tests::case_397 ... ok
+test engine::tests::slow_one ... ignored
+test engine::tests::slow_two ... ignored
+
+test result: ok. 398 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 1.20s

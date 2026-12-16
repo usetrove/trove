@@ -1,0 +1,185 @@
+$ pip install -r requirements.txt
+Collecting package0>=1.0
+  Downloading package0-1.0.0-py3-none-any.whl.metadata (2.0 kB)
+  Downloading package0-1.0.0-py3-none-any.whl (10 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 10.0/10.0 kB 3.1 MB/s eta 0:00:00
+Collecting package1>=1.1
+  Downloading package1-1.1.0-py3-none-any.whl.metadata (2.1 kB)
+  Downloading package1-1.1.0-py3-none-any.whl (11 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 11.0/11.0 kB 3.1 MB/s eta 0:00:00
+Collecting package2>=1.2
+  Downloading package2-1.2.0-py3-none-any.whl.metadata (2.2 kB)
+  Downloading package2-1.2.0-py3-none-any.whl (12 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 12.0/12.0 kB 3.1 MB/s eta 0:00:00
+Collecting package3>=1.3
+  Downloading package3-1.3.0-py3-none-any.whl.metadata (2.3 kB)
+  Downloading package3-1.3.0-py3-none-any.whl (13 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 13.0/13.0 kB 3.1 MB/s eta 0:00:00
+Collecting package4>=1.4
+  Downloading package4-1.4.0-py3-none-any.whl.metadata (2.4 kB)
+  Downloading package4-1.4.0-py3-none-any.whl (14 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 14.0/14.0 kB 3.1 MB/s eta 0:00:00
+Collecting package5>=1.5
+  Downloading package5-1.5.0-py3-none-any.whl.metadata (2.5 kB)
+  Downloading package5-1.5.0-py3-none-any.whl (15 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 15.0/15.0 kB 3.1 MB/s eta 0:00:00
+Collecting package6>=1.6
+  Downloading package6-1.6.0-py3-none-any.whl.metadata (2.6 kB)
+  Downloading package6-1.6.0-py3-none-any.whl (16 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.0/16.0 kB 3.1 MB/s eta 0:00:00
+Collecting package7>=1.7
+  Downloading package7-1.7.0-py3-none-any.whl.metadata (2.7 kB)
+  Downloading package7-1.7.0-py3-none-any.whl (17 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 17.0/17.0 kB 3.1 MB/s eta 0:00:00
+Collecting package8>=1.8
+  Downloading package8-1.8.0-py3-none-any.whl.metadata (2.8 kB)
+  Downloading package8-1.8.0-py3-none-any.whl (18 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 18.0/18.0 kB 3.1 MB/s eta 0:00:00
+Collecting package9>=1.9
+  Downloading package9-1.9.0-py3-none-any.whl.metadata (2.9 kB)
+  Downloading package9-1.9.0-py3-none-any.whl (19 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 19.0/19.0 kB 3.1 MB/s eta 0:00:00
+Collecting package10>=1.10
+  Downloading package10-1.10.0-py3-none-any.whl.metadata (2.10 kB)
+  Downloading package10-1.10.0-py3-none-any.whl (20 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 20.0/20.0 kB 3.1 MB/s eta 0:00:00
+Collecting package11>=1.11
+  Downloading package11-1.11.0-py3-none-any.whl.metadata (2.11 kB)
+  Downloading package11-1.11.0-py3-none-any.whl (21 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 21.0/21.0 kB 3.1 MB/s eta 0:00:00
+Collecting package12>=1.12
+  Downloading package12-1.12.0-py3-none-any.whl.metadata (2.12 kB)
+  Downloading package12-1.12.0-py3-none-any.whl (22 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 22.0/22.0 kB 3.1 MB/s eta 0:00:00
+Collecting package13>=1.13
+  Downloading package13-1.13.0-py3-none-any.whl.metadata (2.13 kB)
+  Downloading package13-1.13.0-py3-none-any.whl (23 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 23.0/23.0 kB 3.1 MB/s eta 0:00:00
+Collecting package14>=1.14
+  Downloading package14-1.14.0-py3-none-any.whl.metadata (2.14 kB)
+  Downloading package14-1.14.0-py3-none-any.whl (24 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 24.0/24.0 kB 3.1 MB/s eta 0:00:00
+Collecting package15>=1.15
+  Downloading package15-1.15.0-py3-none-any.whl.metadata (2.15 kB)
+  Downloading package15-1.15.0-py3-none-any.whl (25 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 25.0/25.0 kB 3.1 MB/s eta 0:00:00
+Collecting package16>=1.16
+  Downloading package16-1.16.0-py3-none-any.whl.metadata (2.16 kB)
+  Downloading package16-1.16.0-py3-none-any.whl (26 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 26.0/26.0 kB 3.1 MB/s eta 0:00:00
+Collecting package17>=1.17
+  Downloading package17-1.17.0-py3-none-any.whl.metadata (2.17 kB)
+  Downloading package17-1.17.0-py3-none-any.whl (27 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 27.0/27.0 kB 3.1 MB/s eta 0:00:00
+Collecting package18>=1.18
+  Downloading package18-1.18.0-py3-none-any.whl.metadata (2.18 kB)
+  Downloading package18-1.18.0-py3-none-any.whl (28 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 28.0/28.0 kB 3.1 MB/s eta 0:00:00
+Collecting package19>=1.19
+  Downloading package19-1.19.0-py3-none-any.whl.metadata (2.19 kB)
+  Downloading package19-1.19.0-py3-none-any.whl (29 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 29.0/29.0 kB 3.1 MB/s eta 0:00:00
+Collecting package20>=1.20
+  Downloading package20-1.20.0-py3-none-any.whl.metadata (2.20 kB)
+  Downloading package20-1.20.0-py3-none-any.whl (30 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 30.0/30.0 kB 3.1 MB/s eta 0:00:00
+Collecting package21>=1.21
+  Downloading package21-1.21.0-py3-none-any.whl.metadata (2.21 kB)
+  Downloading package21-1.21.0-py3-none-any.whl (31 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 31.0/31.0 kB 3.1 MB/s eta 0:00:00
+Collecting package22>=1.22
+  Downloading package22-1.22.0-py3-none-any.whl.metadata (2.22 kB)
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+package7 1.7.0 requires package22<1.20, but you have package22 1.22.0 which is incompatible.
+  Downloading package22-1.22.0-py3-none-any.whl (32 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 32.0/32.0 kB 3.1 MB/s eta 0:00:00
+Collecting package23>=1.23
+  Downloading package23-1.23.0-py3-none-any.whl.metadata (2.23 kB)
+  Downloading package23-1.23.0-py3-none-any.whl (33 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 33.0/33.0 kB 3.1 MB/s eta 0:00:00
+Collecting package24>=1.24
+  Downloading package24-1.24.0-py3-none-any.whl.metadata (2.24 kB)
+  Downloading package24-1.24.0-py3-none-any.whl (34 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 34.0/34.0 kB 3.1 MB/s eta 0:00:00
+Collecting package25>=1.25
+  Downloading package25-1.25.0-py3-none-any.whl.metadata (2.25 kB)
+  Downloading package25-1.25.0-py3-none-any.whl (35 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 35.0/35.0 kB 3.1 MB/s eta 0:00:00
+Collecting package26>=1.26
+  Downloading package26-1.26.0-py3-none-any.whl.metadata (2.26 kB)
+  Downloading package26-1.26.0-py3-none-any.whl (36 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 36.0/36.0 kB 3.1 MB/s eta 0:00:00
+Collecting package27>=1.27
+  Downloading package27-1.27.0-py3-none-any.whl.metadata (2.27 kB)
+  Downloading package27-1.27.0-py3-none-any.whl (37 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 37.0/37.0 kB 3.1 MB/s eta 0:00:00
+Collecting package28>=1.28
+  Downloading package28-1.28.0-py3-none-any.whl.metadata (2.28 kB)
+  Downloading package28-1.28.0-py3-none-any.whl (38 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 38.0/38.0 kB 3.1 MB/s eta 0:00:00
+Collecting package29>=1.29
+  Downloading package29-1.29.0-py3-none-any.whl.metadata (2.29 kB)
+  Downloading package29-1.29.0-py3-none-any.whl (39 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 39.0/39.0 kB 3.1 MB/s eta 0:00:00
+Collecting package30>=1.30
+  Downloading package30-1.30.0-py3-none-any.whl.metadata (2.30 kB)
+  Downloading package30-1.30.0-py3-none-any.whl (40 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 40.0/40.0 kB 3.1 MB/s eta 0:00:00
+Collecting package31>=1.31
+  Downloading package31-1.31.0-py3-none-any.whl.metadata (2.31 kB)
+  Downloading package31-1.31.0-py3-none-any.whl (41 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 41.0/41.0 kB 3.1 MB/s eta 0:00:00
+Collecting package32>=1.32
+  Downloading package32-1.32.0-py3-none-any.whl.metadata (2.32 kB)
+  Downloading package32-1.32.0-py3-none-any.whl (42 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 42.0/42.0 kB 3.1 MB/s eta 0:00:00
+Collecting package33>=1.33
+  Downloading package33-1.33.0-py3-none-any.whl.metadata (2.33 kB)
+  Downloading package33-1.33.0-py3-none-any.whl (43 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 43.0/43.0 kB 3.1 MB/s eta 0:00:00
+Collecting package34>=1.34
+  Downloading package34-1.34.0-py3-none-any.whl.metadata (2.34 kB)
+  Downloading package34-1.34.0-py3-none-any.whl (44 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 44.0/44.0 kB 3.1 MB/s eta 0:00:00
+Collecting package35>=1.35
+  Downloading package35-1.35.0-py3-none-any.whl.metadata (2.35 kB)
+  Downloading package35-1.35.0-py3-none-any.whl (45 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.0/45.0 kB 3.1 MB/s eta 0:00:00
+Collecting package36>=1.36
+  Downloading package36-1.36.0-py3-none-any.whl.metadata (2.36 kB)
+  Downloading package36-1.36.0-py3-none-any.whl (46 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 46.0/46.0 kB 3.1 MB/s eta 0:00:00
+Collecting package37>=1.37
+  Downloading package37-1.37.0-py3-none-any.whl.metadata (2.37 kB)
+  Downloading package37-1.37.0-py3-none-any.whl (47 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 47.0/47.0 kB 3.1 MB/s eta 0:00:00
+Collecting package38>=1.38
+  Downloading package38-1.38.0-py3-none-any.whl.metadata (2.38 kB)
+  Downloading package38-1.38.0-py3-none-any.whl (48 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 48.0/48.0 kB 3.1 MB/s eta 0:00:00
+Collecting package39>=1.39
+  Downloading package39-1.39.0-py3-none-any.whl.metadata (2.39 kB)
+  Downloading package39-1.39.0-py3-none-any.whl (49 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 49.0/49.0 kB 3.1 MB/s eta 0:00:00
+Collecting package40>=1.40
+  Downloading package40-1.40.0-py3-none-any.whl.metadata (2.40 kB)
+  Downloading package40-1.40.0-py3-none-any.whl (50 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 50.0/50.0 kB 3.1 MB/s eta 0:00:00
+Collecting package41>=1.41
+  Downloading package41-1.41.0-py3-none-any.whl.metadata (2.41 kB)
+  Downloading package41-1.41.0-py3-none-any.whl (51 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 51.0/51.0 kB 3.1 MB/s eta 0:00:00
+Collecting package42>=1.42
+  Downloading package42-1.42.0-py3-none-any.whl.metadata (2.42 kB)
+  Downloading package42-1.42.0-py3-none-any.whl (52 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 52.0/52.0 kB 3.1 MB/s eta 0:00:00
+Collecting package43>=1.43
+  Downloading package43-1.43.0-py3-none-any.whl.metadata (2.43 kB)
+  Downloading package43-1.43.0-py3-none-any.whl (53 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 53.0/53.0 kB 3.1 MB/s eta 0:00:00
+Collecting package44>=1.44
+  Downloading package44-1.44.0-py3-none-any.whl.metadata (2.44 kB)
+  Downloading package44-1.44.0-py3-none-any.whl (54 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 54.0/54.0 kB 3.1 MB/s eta 0:00:00
+Installing collected packages: package0, package1, package2, package3, package4, package5, package6, package7, package8, package9, package10, package11, package12, package13, package14, package15, package16, package17, package18, package19, package20, package21, package22, package23, package24, package25, package26, package27, package28, package29, package30, package31, package32, package33, package34, package35, package36, package37, package38, package39, package40, package41, package42, package43, package44
+Successfully installed package0-1.0.0 package1-1.1.0 package2-1.2.0 package3-1.3.0 package4-1.4.0 package5-1.5.0 package6-1.6.0 package7-1.7.0 package8-1.8.0 package9-1.9.0 package10-1.10.0 package11-1.11.0 package12-1.12.0 package13-1.13.0 package14-1.14.0 package15-1.15.0 package16-1.16.0 package17-1.17.0 package18-1.18.0 package19-1.19.0 package20-1.20.0 package21-1.21.0 package22-1.22.0 package23-1.23.0 package24-1.24.0 package25-1.25.0 package26-1.26.0 package27-1.27.0 package28-1.28.0 package29-1.29.0 package30-1.30.0 package31-1.31.0 package32-1.32.0 package33-1.33.0 package34-1.34.0 package35-1.35.0 package36-1.36.0 package37-1.37.0 package38-1.38.0 package39-1.39.0 package40-1.40.0 package41-1.41.0 package42-1.42.0 package43-1.43.0 package44-1.44.0

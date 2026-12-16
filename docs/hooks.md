@@ -23,8 +23,8 @@ trove hooks install --rewrite   # also install the hooks that rewrite tool input
 | `post_tool_edit_record` | Claude Code `PostToolUse` on `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | Records that a file was edited, for the session features ([features.md](features.md)). Never prints anything and never changes the call. |
 | `session_reset` | `SessionStart`, Claude Code `PreCompact` | Pins the optimizer states for the session. With `hook_session_checkpoint` on, saves a note at `PreCompact` and adds it back after `/compact` or `/clear` (see [below](#session-checkpoint)). Forgets earlier reads after a compaction or resume, because the agent no longer has those files in context. During a rule-set trial (`trove autopilot trial <rule set>`), it assigns the session an arm, and in the "on" arm returns the rule set's text as SessionStart `additionalContext`. It does this at startup and again after a resume, `/clear` or compaction, for Claude Code only (see [autopilot.md](autopilot.md)). |
 | `session_end_receipt` | `SessionEnd` | Moves the hook counters into the database, runs the hook guardrail, writes the session receipt, refreshes the snapshot the other hooks read, then writes the session's features and, if stale, the repo's ([features.md](features.md)). |
-| `post_tool_test_result` | Claude Code `PostToolUse` and `PostToolUseFailure` on `Bash` | The test-pass signal. When the command is exactly one of the project's test commands in `.trove/commands.toml` (an entry named `test`, or starting or ending with `test-`, `test_`, `-test`, `_test`; arguments compared after splitting on whitespace), it records the exit code and a hash of the command in `test_runs`. A successful call counts as exit 0; a failure's code is read from the first line of its error (`Exit code N`). Interrupted runs and failures without that line are not recorded. Never prints anything and never changes the call. The session roll-up carries the last status (pass, fail or none) and the run and failure counts. |
-| `pre_tool_subagent` | `PreToolUse` on `Agent` (`Task` before Claude Code v2.1.63; checked 2026-11-17) | Does nothing unless a scout, routine agents or an Explore override is installed and this session is in the "off" arm of that feature's A/B trial. Then it declines a call to the scout, `trove-test-runner` or `trove-lint-fixer` with a short message asking the agent to do the work directly. For Trove's Explore, it sets the call's model to the main conversation's model instead. See docs/tasks.md. Also records each call (hashed ids, agent type label, time) in `subagent_spawns` for the sibling-stagger shadow ([sibling-stagger.md](sibling-stagger.md)); it holds nothing. |
+| `post_tool_test_result` | Claude Code `PostToolUse` and `PostToolUseFailure` on `Bash` | The test-pass signal. When the command is exactly one of the project's test commands in `.trove/commands.toml` (an entry named `test`, or starting or ending with `test-`, `test_`, `-test`, `_test`; arguments compared after splitting on whitespace), it records the exit code and a hash of the command in `test_runs`. A successful call counts as exit 0; a failure's code is read from the first line of its error (`Exit code N`). Interrupted runs and failures without that line are not recorded. The session roll-up carries the last status (pass, fail or none) and the run and failure counts. With `hook_repeat_failure` on (off by default; see [below](#repeated-failure-note)), it adds a one-line note beside the third failure in a row of the same command with the same error. It never changes the call or its output. |
+| `pre_tool_subagent` | `PreToolUse` on `Agent` (`Task` before Claude Code v2.1.63; checked 2026-11-17) | Does nothing unless a scout, routine agents or an Explore override is installed and this session is in the "off" arm of that feature's A/B trial. Then it declines a call to the scout, `trove-test-runner` or `trove-lint-fixer` with a short message asking the agent to do the work directly. For Trove's Explore, it sets the call's model to the main conversation's model instead. With `hook_subagent_model` on or in shadow (off by default), a spawn no trial controls gets the model of the first `[[subagent_model]]` rule that matches it (see [tasks.md](tasks.md#per-spawn-hook_subagent_model)). See docs/tasks.md. Also records each call (hashed ids, agent type label, time) in `subagent_spawns` for the sibling-stagger shadow ([sibling-stagger.md](sibling-stagger.md)); it holds nothing. |
 | `subagent_record` | `SubagentStart` and `SubagentStop`, no matcher (fields checked 2026-11-24) | Records one `subagent_runs` row per subagent run: hashed session and agent ids, the agent type (Trove's and built-in names; any other name as `user`), start and stop times, and the STATUS word of the reply, read in memory. Never prints anything and never stores the reply. Feeds the per-agent figures in docs/tasks.md. |
 | `user_prompt_cold_check` | Claude Code `UserPromptSubmit` | The cold-resume guard (`hook_cold_resume`, off by default; see [below](#cold-resume-guard)). When a large session's prompt cache has expired, it warns about what the next prompt will cost, or stops the first prompt after a cold resume once. Then, for a prompt the guard let through, the routine steer (`hook_routine_steer`, off by default; see [below](#routine-steer)). Returns at once while both are off. |
 | `pre_model_switch` | Claude Code `PreModelSwitch` | The model-switch guard (`hook_model_switch`, off by default; see [below](#model-switch-and-cold-compact-guards)). Adds what switching a large, warm session to another model costs to Claude Code's own confirmation. Never blocks or asks. |
@@ -56,6 +56,10 @@ been **seen to honour it** (see "What your agent version allows" below).
 | `hook_output_dedup` | `PostToolUse` on `Bash`, `Grep` and `Glob` (`post_tool_output`) | When an output (200 bytes or more, not an error) is byte-identical to one earlier in the session, replaces it with `[Trove: identical to an output earlier in this session (prompt #N, … ago); full output sha256:<id>]`. Only hashes are kept in the session ledger; there is no time-based expiry, and compaction or a resumed session forgets them. The repeat is written to the recovery store first and `trove_fetch_full` returns it. Needs the Trove MCP server and the recovery store, like the trimmer; otherwise it stays in shadow. `Read` is left out until a live probe confirms its output shape. |
 | `hook_read_outline` | `PostToolUse` on `Read` (`post_tool_read_record`) | When a `Read` without offset or limit returns 40 KB or more of a file the outliner knows (Go, Python, JS/TS, Rust, Java, Kotlin, C#, Swift) with at least 3 declarations, replaces `tool_response.file.content` with the file's outline (the same outliner as `trove_read`) and a note saying how to read a section with offset and limit. Every other response field is kept. The full text goes to the recovery store first and `trove_fetch_full` returns it; a second full `Read` of the same file goes through whole (and is not denied by `hook_repeat_read`), so a file is outlined at most once a session. Needs the Trove MCP server and the recovery store, and stays in shadow until `trove hooks probe` has seen `Read` honour `updatedToolOutput` on the installed version (the response shape is the one recorded from Claude Code 2.1.318). If `hook_read_limit` is on, it limits large reads first and this one has nothing to do. |
 | `hook_output_preview` | `PostToolUse` on `Bash`, `PowerShell`, `Grep` and MCP tools (`post_tool_output`) | Replaces a successful output of 6,000 bytes or more with a preview of at most 2,000 bytes: a header naming the line and byte counts and the output's id, the first and last lines, and every line that reports an error, a warning, an exit status or a summary. Runs of left-out lines become `[… N lines …]` and long lines are clipped. The whole output goes to the recovery store first and `trove_fetch_full` returns it. It never touches an error result, `Read`, `Glob` (at most 100 paths), Trove's own tools, a tool in `optimize.preview_passthrough`, output the trimmer already shortened, output whose preview would not be at most half its size, or output past Claude Code's own inline limit (Bash 30,000 characters, MCP 50,000), which Claude Code already saves to a file with its own preview. It also skips a shell command whose first step prints a file (`cat`, `sed`, `head`, `tail`, `nl`, `bat`, `less`, `more`, `type`, `Get-Content`, `git show`, `git diff`, `git blame`): the agent asked for that text and would fetch it back. Needs the Trove MCP server and the recovery store; MCP, PowerShell and Grep output stay in shadow until `trove hooks probe` has seen them honour `updatedToolOutput`. For Grep that means the probe's `GrepContent` case: the plain `Grep` case returns a file list, and a replaced file list says nothing about a replaced text (the documentation gives no shape for a content-mode result, code.claude.com/docs/en/hooks and /tools-reference, read 2026-11-26). `Glob` is left out on purpose: Claude Code caps it at 100 files (tools-reference, read 2026-11-26), which is rarely past the 6,000-byte floor, and a path list has no lines worth keeping over others. |
+| `hook_command_filter` | `PostToolUse` on `Bash` (`post_tool_output`) | Applies the first filter in a rule file whose command pattern matches the command (after leading `cd dir &&` steps and `VAR=value` assignments): passing tests are left out of `go test`, `pytest`, `jest`/`vitest` and `cargo test` output; `git log` becomes one line per commit; `grep -n` and `rg -n` hits are grouped by file, 5 per file; progress bars and download lines are left out of package installs and builds (npm, pnpm, yarn, bun, pip, uv, poetry, cargo, go, apt, brew, docker, Maven, Gradle). The first line is `[Trove: command filter <name> kept N of M lines (left out: <what>); full output: trove_fetch_full output_id=<id>]`. Whatever a filter says, the first line that reports a failure and the last 20 lines are always kept, and a drop filter never drops any line that reports a failure. It acts only after the command ran, so it never changes the command or its exit status (piping a command through a filter would report the filter's status instead), and never on a failed call: a Bash command that exits non-zero goes to `PostToolUseFailure`, whose output a hook cannot replace (code.claude.com/docs/en/hooks, read 2026-12-10). It also leaves alone a command with a pipe, `;`, `&&`, `||`, a redirect other than `2>&1`, `$?`, a subshell or backticks (its output is not one tool's, and `\|\| true` may be hiding a failure), output under 2,000 bytes, output past Claude Code's inline limit, and a result that would not be at least 25% smaller. The whole output goes to the recovery store first and `trove_fetch_full` returns it. The rules are `internal/optimize/cmdfilters.toml`; a `~/.trove/command-filters.toml` with the same layout overrides them by filter name (`disabled = true` switches one off, a new name adds one), and a file with a problem is logged under `command_filter` while the built-in rules keep applying. The plugin adapter uses the built-in rules only. Needs the Trove MCP server and the recovery store. |
+| `hook_delta_reread` | `PostToolUse` on `Read` (`post_tool_read_record`) | When a `Read` without offset or limit returns a file that changed since the last version the agent read in the same context (the main conversation or one subagent), replaces `tool_response.file.content` with `[Trove: this file changed since you read it at prompt #N (… ago); below is a unified diff from that version to the current one; current file: trove_fetch_full output_id=<id>]` and the diff, if the diff is under 40% of the file; otherwise the whole file comes through. Every other response field is kept. An unchanged re-read is left to `hook_repeat_read`, a first read and a ranged read go through whole, and so does a read the outline already replaced. Each version read is kept in the recovery store, in shadow too, and the session ledger holds only its hash; the contents never reach the database. Versions are forgotten at compaction, `/clear` and resume, and when a read fails because the file is gone. Needs the Trove MCP server and the recovery store, and stays in shadow until `trove hooks probe` has seen `Read` honour `updatedToolOutput`. Not available to plugins (`trove engine serve`), which have no recovery store. |
+| `hook_search_group` | `PostToolUse` on `Grep` and `Glob` (`post_tool_output`) | Groups a long search result so the agent sees where the hits are without every one of them. A `Grep` result in `content` mode ("matching lines with file and line number") is grouped by file: each file once with its hit count, at most `optimize.search_max_per_file` hits per file (default 5) and `optimize.search_max_total` in all (default 50), then `[… N more hits in this file]` and, past the total, `[… N more hits in M more files]`. Because every file gets its share before the total runs out, a file with one hit among files with hundreds still shows its hit. A file list (`Grep` in its default `files_with_matches` mode, and `Glob`) is grouped by directory, each directory once, at most `search_max_total` paths; Glob lists come newest first (code.claude.com/docs/en/tools-reference, read 2026-12-10), so the paths kept are the most recently changed. The first line is `[Trove: search results grouped by file, kept N of M hits in F of G files (…); full results: trove_fetch_full output_id=<id>]` (`by directory` and `paths` for a list); a list keeps its other fields (`numFiles`, `truncated`). It leaves alone `count` mode, a search with context lines (`-A`, `-B`, `-C`, `context`) or `multiline`, any line that is not a `path:line:text` hit, a result under 2,000 bytes, and one it would not shorten by at least 25%. No other output optimizer acts on a file list. The whole result goes to the recovery store first and `trove_fetch_full` returns it. Needs the Trove MCP server and the recovery store. A file list is rewritten once `trove hooks probe` has seen `Grep` or `Glob` honour a replaced list; `content` results stay in shadow until the probe's `GrepContent` case has seen a replaced text reach the model. |
+| `hook_mcp_trim` | `PostToolUse` on MCP tools named in `optimize.mcp_trim_tools` (`post_tool_output`) | Trims a large accessibility tree or JSON document from an MCP tool, so the agent sees the page or the data without every node of it. Browser servers by default (`mcp__playwright__*`, `mcp__plugin_playwright_playwright__*`, `mcp__puppeteer__*`, `mcp__chrome-devtools__*`); add others in the setting. A tree is the indented `- role "name" [ref=…]:` text browser servers return as a page snapshot; a JSON document is a text that parses whole as an object or array. It drops hidden nodes (`[hidden]`, `[aria-hidden]`, `[invisible]`, empty `none`/`presentation` nodes; JSON array elements with `"hidden": true`, `"ignored": true`, `"visible": false`, `"isVisible": false` or `"aria-hidden": true`) and puts the children of an unnamed wrapper (`generic`, `group`, `none`, `presentation` with nothing but a ref) in its place. A run of 6 or more siblings of the same shape (the same roles below them, or the same JSON type and keys) keeps its first 3 and last 1, with `[… N more similar <role> items (M nodes)]`. Below `optimize.mcp_trim_max_depth` (default 12) only a count is shown. Lines around a tree (a page URL, a code fence) are kept; a JSON document keeps its key order, numbers and indentation style. The first line is `[Trove: trimmed a large MCP output (accessibility tree\|JSON, N bytes): left out … ; full output: trove_fetch_full output_id=<id>]`. It leaves alone an error result, Trove's own tools, a text under 6,000 bytes, output past Claude Code's inline limit, and a result it would not shorten by at least 25%; `hook_output_preview` leaves a trimmed result alone. The whole output goes to the recovery store first and `trove_fetch_full` returns it. Needs the Trove MCP server and the recovery store, and stays in shadow until `trove hooks probe` has seen an MCP tool honour `updatedToolOutput`. It replaces the output with `updatedToolOutput`, which the hooks reference prefers to `updatedMCPToolOutput` ("Replaces the output for MCP tools only. Prefer `updatedToolOutput`, which also works for built-in tools", code.claude.com/docs/en/hooks, read 2026-12-13). The built-in `WebFetch` is out of scope: its output cannot be replaced. |
 | `output_trimmer` | `PostToolUse` on `Bash` only | In large test and build output keeps failures, stack traces, their context and the first and last lines, and replaces the rest with `[Trove: N lines trimmed; full output sha256:<id>]`. The full output is written to the recovery store **before** the shortened text is sent, and `trove_fetch_full` returns it. Needs the Trove MCP server registered; without it, or if the store cannot be opened, nothing is trimmed. |
 
 `updatedInput` replaces the **whole** input object, so the hook sends every field it received with only the one
@@ -63,8 +67,9 @@ changed field different. It sets no `permissionDecision`: your normal permission
 rewritten call, and a hook never approves what you would have been asked about. `updatedToolOutput` is sent in
 the tool's own response shape (for Bash, the object with `stdout`, `stderr`, `interrupted`, `isImage`, with
 only the text changed), because Claude Code silently ignores a value that does not match. Output of an
-interrupted command, output in a shape Trove does not recognise, and `Grep`/`Glob` results that are file lists
-are left exactly as they are. An MCP result is replaced only when it is a string or a list of text blocks (bare or
+interrupted command and output in a shape Trove does not recognise are left exactly as they are. `Grep`/`Glob`
+results that are file lists are seen by `hook_search_group` only, which replaces `filenames` with one entry per line
+of the grouped list and keeps every other field. An MCP result is replaced only when it is a string or a list of text blocks (bare or
 under `content`); a result with an image or a `structuredContent` copy in it is left alone.
 
 `post_tool_output` is installed on Claude Code with the matcher `^(?:Bash|PowerShell|Grep|Glob)$|^mcp__`, a regular
@@ -83,6 +88,28 @@ An entry is a tool name or a prefix ending in `*`. `hook_output_preview` never s
 own tools always pass through. The hooks read the list from the settings Trove refreshes when a session ends and
 when you run `trove hooks install`, so an edit applies from the next of those.
 
+### Search grouping limits
+
+```toml
+[optimize]
+search_max_per_file = 5   # Grep hits shown per file, 1 to 100
+search_max_total = 50     # hits or paths shown in all, 10 to 1000
+```
+
+`hook_search_group` reads them the same way, from the next refresh.
+
+### MCP trim settings
+
+```toml
+[optimize]
+mcp_trim_tools = ["mcp__playwright__*", "mcp__plugin_playwright_playwright__*", "mcp__puppeteer__*", "mcp__chrome-devtools__*"]
+mcp_trim_max_depth = 12   # levels shown, 3 to 64
+```
+
+An entry is an MCP tool name or a prefix ending in `*`. A plugin-bundled server's tools are named
+`mcp__plugin_<plugin>_<server>__<tool>` (code.claude.com/docs/en/hooks#match-mcp-tools, read 2026-12-13). `[]` trims
+nothing. `hook_mcp_trim` reads them from the next refresh.
+
 ### Guardrails for rewrites
 
 Each rewriting optimizer is watched by what the agent does next, from the hook's own counts ("measured"):
@@ -93,6 +120,10 @@ Each rewriting optimizer is watched by what the agent does next, from the hook's
 | `hook_output_dedup` | the agent called `trove_fetch_full` for an output the hook collapsed as a repeat (`fetched_back`), counted once per output by the same `post_tool_fetch` hook. | `hook_fetch_back` | Uses `measure.refetch_rate_percent` (25% by default). |
 | `hook_read_outline` | the agent needed the whole file after all (`extra_read`): a second full `Read` of an outlined file, or `trove_fetch_full` of its full text, counted once per outlined file between them. A `Read` with offset and limit is how an outline is meant to be used and is never counted. | `hook_extra_read` |
 | `hook_output_preview` | the agent called `trove_fetch_full` for an output the hook shortened to a preview (`fetched_back`), counted once per output by the `post_tool_fetch` hook. | `hook_fetch_back` | Half of `measure.refetch_rate_percent` (12% by default), like the trimmer, because it hides most of the output. A placeholder, not tuned by a benchmark. |
+| `hook_command_filter` | the agent called `trove_fetch_full` for an output the hook filtered (`fetched_back`), counted once per output by the `post_tool_fetch` hook. | `hook_fetch_back` | Half of `measure.refetch_rate_percent` (12% by default), like the trimmer, because it leaves out whole lines. A placeholder, not tuned by a benchmark. |
+| `hook_delta_reread` | the agent called `trove_fetch_full` for the whole current file after a re-read was answered with a diff (`fetched_back`), counted once per file version by the `post_tool_fetch` hook. | `hook_fetch_back` | Uses `measure.refetch_rate_percent` (25% by default). |
+| `hook_search_group` | the agent called `trove_fetch_full` for a search result the hook grouped (`fetched_back`), counted once per result by the `post_tool_fetch` hook. | `hook_fetch_back` | Half of `measure.refetch_rate_percent` (12% by default), like the trimmer, because it leaves out hits and paths. A placeholder, not tuned by a benchmark. |
+| `hook_mcp_trim` | the agent called `trove_fetch_full` for an MCP output the hook trimmed (`fetched_back`), counted once per output by the `post_tool_fetch` hook. | `hook_fetch_back` | Half of `measure.refetch_rate_percent` (12% by default), like the trimmer, because it leaves out nodes and items. A placeholder, not tuned by a benchmark. |
 | `output_trimmer` | the agent called `trove_fetch_full` for an output the hook trimmed (`fetched_back`). A `PostToolUse` hook on `mcp__trove__trove_fetch_full` (`post_tool_fetch`, installed with `--rewrite`) does the counting, and only for ids this session's trimming produced, so fetches of `trove_run` output do not count against it. | `hook_fetch_back` | The limit for this one is half of `measure.refetch_rate_percent` (12% by default), because it hides text. 
 | `hook_repeat_read` | a blocked read the agent retried (`reread_anyway`) | `hook_reread` |
 | `hook_read_limit` | the agent read more of a file after its first read was limited (`extra_read`): a later `Read` of the same file that reaches past line 400. It is counted once per file, and a read inside the first 400 lines is not counted. Reading the rest is what the note asks for, so this rule is looser: the limit is twice `measure.refetch_rate_percent` (50% by default). | `hook_extra_read` |
@@ -131,10 +162,12 @@ can cost more than the 20 previews saved. So Trove also values each use on the s
   your own [limit fit](limit-fit.md) for a subscriber, and in **dollars at API prices** for a subscriber with no fit
   yet. It is always labeled estimated: sizes come from byte counts.
 
-Coverage: `hook_output_preview`, `hook_output_dedup`, `output_trimmer` and `hook_repeat_read` record the size of both
-the use and the undo, so their value is complete. `hook_quiet_commands`, `hook_read_limit` and `hook_read_outline` do
-not record the size of an undo, so their value is an upper bound: it is shown with "at most" and never used to roll
-one back or keep one on.
+Coverage: `hook_output_preview`, `hook_output_dedup`, `output_trimmer`, `hook_repeat_read`, `hook_read_limit` and
+`hook_read_outline` record the size of both the use and the undo, so their value is complete. The outline's
+`extra_read` carries the bytes that came back (the whole re-read output, or the fetched file); the read limit's carries
+the same per-line estimate (60 bytes a line, capped at the agent's read cap) it makes of what it kept out, so both sides
+are estimated alike. `hook_quiet_commands` records no size on either side (the verbose output it avoided is never
+seen), so its value is an upper bound: it is shown with "at most" and never used to roll it back or keep it on.
 
 **Rule `hook_net_value`.** A hook with complete coverage goes back to `shadow` when, since its last clear and within
 14 days, at least 20 valued uses (`measure.MinValuedUses`) from at least 2 finished sessions add up to a net below
@@ -226,7 +259,16 @@ Codex CLI could not be run here. Its documentation says a `PreToolUse` hook can 
 "are parsed but not supported yet". So Codex gets the Bash input rewrite from documentation only, no output
 rewriting, and the probe records that as a docs result, not a measurement.
 
-The last probe result on this repo's development machine is `docs/hook-capabilities.json`.
+**Shipped results.** `docs/hook-capabilities.json` lists the live probe results the Trove project ran, per Claude Code
+version (under `known`), with what each agent's documentation says (under `documented`, never counted). The binary
+carries a copy. `trove setup`, `trove hooks verify` and the plugin's session start (after a Claude Code update) read
+it: on a listed version, the tools it covers are stored as tested (`method: shipped`, with the version and the
+probe's date in the evidence), so you skip the manual test for them; `trove hooks verify` then tests only the other
+tools, or says nothing is left to test. Your own live or session result for the same version always wins. A version
+that is not listed gets nothing from it, so its rewriting optimizers stay in shadow until a probe or
+`trove hooks verify` passes; an exact version match is required, never a nearby one. A new version is added by a live
+run of `go run ./scripts/hookprobe --live --max-usd 0.25`, which merges its results into the file and its embedded
+copy (`--ship`); a documentation-only run ships nothing.
 
 ### Guarantees
 
@@ -254,8 +296,8 @@ The last probe result on this repo's development machine is `docs/hook-capabilit
   rollback lower the state immediately. A session that started before the hooks were installed stays off.
 
   One exception (PRINCIPLES.md rules 5 and 6): `hook_repeat_read`, `hook_read_limit`, `hook_quiet_commands`,
-  `hook_output_preview`, `hook_output_dedup` and `hook_read_outline` change only the current tool call or its
-  output. When you set one of them from `"shadow"` to `"on"` yourself, a running session that started with it in
+  `hook_output_preview`, `hook_output_dedup`, `hook_read_outline`, `hook_command_filter`, `hook_delta_reread`,
+  `hook_search_group`, `hook_mcp_trim` and `hook_subagent_model` change only the current tool call or its output. When you set one of them from `"shadow"` to `"on"` yourself, a running session that started with it in
   shadow turns it on at its next call, once the snapshot is refreshed. Shadow mode keeps the same record of reads
   and outputs as on mode, so a file or output first seen in shadow is recognised afterwards. The session records
   the prompt number where it came on (a `switched_on` event), so its results can be split there. An `"on"` that
@@ -546,6 +588,41 @@ Guardrails (each sets the nudge back to shadow; the thresholds are placeholders)
 - **Failing tests right after** (`code_tests_after`): the first allowlisted test run within 15 minutes of the nudge
   failed more often than test runs in sessions where it did not act, by more than 10 points, beyond chance.
 
+## Repeated-failure note
+
+`hook_repeat_failure` (C19) is a T2 technique: it changes what the agent is told. It is off by default, is turned on
+only by you, and stays in shadow (counts, nothing added) until a benchmark verdict. Only the optimize policy names it, and only in shadow: it estimates it and never turns it
+on.
+
+```toml
+[optimizers]
+hook_repeat_failure = "shadow"   # off (default) | shadow | on
+```
+
+When the same `Bash` command fails the same way three times in a row, it adds one line beside the third failure:
+"Trove: same failure 3 times in a row for this command; consider a different approach." How it works:
+- It runs in `post_tool_test_result`, which sees every `Bash` call once: `PostToolUse` for a success and
+  `PostToolUseFailure` for a failure. The note is `PostToolUseFailure` `additionalContext`, "added to Claude's context
+  alongside the error" and shown next to the tool result (code.claude.com/docs/en/hooks, read 2026-12-13). It never
+  changes the command or its output.
+- "The same command" is the command with its whitespace collapsed. "The same way" is the failure text (`Exit code N`
+  and the output) with numbers and hex ids replaced and whitespace collapsed, so a timestamp, a duration or a line
+  number that moved does not make two failures look different. Both are hashed in memory. The session ledger keeps
+  only that hash and the count, never the command or its output.
+- A success of any command ends the streak, and so does a failure of another command or in another way. Other
+  tools between the failures, such as an `Edit`, do not: running the same failing command again after a change is the
+  loop it looks for. An interrupted call leaves the streak as it is. Each subagent has its own streak.
+- The note is added once per streak, at the third failure. If the same failure comes a fourth time, that is counted
+  (`failed_again`), in shadow too, so the share of streaks that went on can be compared with and without the note
+  (measured).
+- The note costs at most about 50 tokens per use (estimated), declared in the registry and charged.
+- Claude Code only: Cursor and Gemini CLI have no field that shows the note, and Codex does not report a failure the
+  same way.
+
+Guardrail: **failing tests right after** (`code_tests_after`), as for the code-write nudges. The first allowlisted
+test run within 15 minutes of the note must not fail more often than test runs in sessions where it did not act, by
+more than 10 points, beyond chance; if it does, the note goes back to shadow. The threshold is a placeholder.
+
 ## Model-switch and cold-compact guards
 
 Two more actions make the next request reprocess the whole context. Both guards use the cold-resume guard's
@@ -661,7 +738,7 @@ Each decision is one row in `hook_events`: hook, kind, bytes, estimated tokens, 
 | `rewritten` / `would_rewrite` | an input or output was changed / would have been | measured count |
 | `reissued` | the agent ran a quieted command again as first written | measured count |
 | `fetched_back` | the agent fetched back an output a hook trimmed | measured count |
-| `extra_read` | the agent read more of a file after `hook_read_limit` limited a read of it (once per file) | measured count |
+| `extra_read` | the agent read more of a file after `hook_read_limit` limited a read of it, or read whole a file `hook_read_outline` outlined (once per file) | measured count; its size is measured for the outline and estimated for the read limit |
 | `adopted` | the agent used `trove_run` (once per session) | measured count |
 | `overridden` | you sent a prompt again after the cold-resume guard stopped one | measured count |
 | `cleared` | the session ended with `/clear` after the cold-resume guard stopped a prompt | measured count |

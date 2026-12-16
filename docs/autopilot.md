@@ -58,7 +58,7 @@ on a lossless policy keeps it until they run `trove autopilot on` again and say 
 | | `cache_ttl_subagents` (C1) | The settings policy's own rules (see below). The optimize yes includes that policy |
 | | `effort_routine_prompts`, `thinking_clear` (B28, B29; T3, API key through the gateway only) | Held in shadow until a benchmark verdict clears them. After that: a session A/B on the user's own traffic, judged on API-equivalent cost |
 | | `hook_routine_steer` (B24, T2), `task_routine_agents` and `task_explore` (B25, T3), Ponytail (W9, T2) | Held in shadow until a benchmark verdict clears them. Their trials start from their own commands, so Autopilot then names the command (`trove autopilot trial ...`, `trove tasks apply ...`) |
-| Shadow only | `hook_write_to_edit`, `hook_edit_batch` (B26, B27) | Estimated in shadow and never turned on by Autopilot |
+| Shadow only | `hook_write_to_edit`, `hook_edit_batch` (B26, B27), `hook_command_filter` (C15), `hook_delta_reread` (C17) and `hook_search_group` (C18), added 2026-12-10, and `hook_repeat_failure` (C19, T2), `hook_mcp_trim` (C20) and `hook_subagent_model` (C7, T3), added 2026-12-13 | Estimated in shadow and never turned on by Autopilot |
 
 None of the T2 and T3 items has a benchmark verdict today, so none of them leaves shadow. The consent screen says so.
 
@@ -105,19 +105,24 @@ this version. It is `optimize-v1` with one more group, **armed, judged per use**
 | `hook_output_dedup` | an output identical to an earlier one becomes a one-line pointer | MCP server, recovery store, the hook test |
 | `output_trimmer` (B3) | long test and build output keeps its failures and first and last lines | MCP server, recovery store, the hook test |
 | `hook_repeat_read` | a second full read of an unchanged file is refused with a note | nothing |
+| `hook_read_limit` | the first full read of a file of 40 KB or more gets its first 400 lines and a note on reading the rest | the hook test for `Read` input |
+| `hook_read_outline` | the first full read of a large source file gets an outline with line ranges; a second full read goes through | MCP server, recovery store, the hook test for `Read` output |
 
-They are the hooks the net-value rule can judge (`measure.PerUseJudged`): the others (`hook_quiet_commands`,
-`hook_read_limit`, `hook_read_outline`) do not record the size of an undo yet, so they stay out.
+They are the hooks the net-value rule can judge (`measure.PerUseJudged`). `hook_read_limit` and `hook_read_outline`
+joined on 2026-12-13, once their extra reads carried a size. `hook_quiet_commands` records no size on either side of a
+use, so it stays out.
 
 - **On from the next session.** The yes turns each one on for every session that starts afterwards, with no shadow
   period and no probation. Each still acts only on a call that meets its trigger.
 - **Held when it cannot act.** If something it needs is missing (the MCP server, or a hook test showing Claude Code
   honours a replaced output), Autopilot keeps it in shadow and `trove status` says what is missing. Documentation
-  alone never counts as that test (`hookcaps`); `trove hooks verify` runs it in a session you start.
+  alone never counts as that test (`hookcaps`); `trove hooks verify` runs it in a session you start. On a Claude Code version Trove
+  ships live results for (`docs/hook-capabilities.json`), setup stores them and the test is skipped for the tools
+  they cover.
 - **Judged per use, rolled back on its own.** Its existing guardrail (fetch-back, re-read) and the net-value rule
   (`hook_net_value`) both apply. A rollback holds it in shadow for the cool-down, after which it is armed again, at
   most `MaxAttempts` times, the same state machine as the guards.
-- **Not on trial as well.** With trials on, the trimmer and the repeat-read block are armed instead; the other trial
+- **Not on trial as well.** With trials on, the trimmer, the repeat-read block and the read limit are armed instead; the other trial
   candidates are unchanged.
 - **A new yes.** A user on `optimize-v1` keeps it until they agree to v2 (`trove autopilot on`), which shows the list.
 

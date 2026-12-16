@@ -1,0 +1,25 @@
+[Trove: command filter cargo_test kept 24 of 97 lines (left out: passing tests and build progress); full output: trove_fetch_full output_id=40692349f2386240]
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.20s
+     Running unittests src/lib.rs (target/debug/deps/shop-3f2a1c)
+
+running 80 tests
+test pricing::tests::case_62 ... ok
+test pricing::tests::case_63 ... ok
+test pricing::tests::case_64 ... ok
+test pricing::tests::case_65 ... ok
+test pricing::tests::case_66 ... ok
+test pricing::tests::case_67 ... ok
+test pricing::tests::case_68 ... ok
+test pricing::tests::case_69 ... ok
+test pricing::tests::case_70 ... ok
+test pricing::tests::case_71 ... ok
+test pricing::tests::case_72 ... ok
+test pricing::tests::case_73 ... ok
+test pricing::tests::case_74 ... ok
+test pricing::tests::case_75 ... ok
+test pricing::tests::case_76 ... ok
+test pricing::tests::case_77 ... ok
+test pricing::tests::case_78 ... ok
+test pricing::tests::case_79 ... ok
+
+test result: ok. 80 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s

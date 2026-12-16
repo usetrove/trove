@@ -44,7 +44,7 @@ func TestOneOwnerPerBashCall(t *testing.T) {
 		byName[m.Name] = m
 	}
 	external := []string{"rtk", "ztk"}
-	builtins := []string{"noise_normalizer", "output_trimmer", "hook_large_output", "hook_quiet_commands"}
+	builtins := []string{"noise_normalizer", "output_trimmer", "hook_large_output", "hook_quiet_commands", "hook_command_filter"}
 
 	for _, a := range external {
 		for _, b := range external {

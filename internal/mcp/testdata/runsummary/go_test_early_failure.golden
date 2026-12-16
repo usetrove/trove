@@ -1,0 +1,24 @@
+[Trove: the output was 650 lines, 18705 bytes, so it was stored and summarized; trove_fetch_full output_id=e4c702a0d7096c2a returns all of it, or a line range with start and end]
+counts: 4 lines report a failure, 0 a warning; tests: 320 passed, 1 failed, 1 skipped
+first error (line 43):
+=== RUN   TestCartTotal
+    cart_test.go:41: total = 1999, want 2000
+--- FAIL: TestCartTotal (0.00s)
+=== RUN   TestPricing000
+--- PASS: TestPricing000 (0.00s)
+last 15 lines:
+=== RUN   TestPricing296
+--- PASS: TestPricing296 (0.00s)
+=== RUN   TestPricing297
+--- PASS: TestPricing297 (0.00s)
+=== RUN   TestPricing298
+--- PASS: TestPricing298 (0.00s)
+=== RUN   TestPricing299
+--- PASS: TestPricing299 (0.00s)
+=== RUN   TestPricingSkip
+    pricing_test.go:9: needs network
+--- SKIP: TestPricingSkip (0.00s)
+FAIL
+FAIL	github.com/acme/shop/internal/cart	0.412s
+ok  	github.com/acme/shop/internal/pricing	0.201s
+FAIL

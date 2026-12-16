@@ -1,0 +1,43 @@
+[Trove: search results grouped by file, kept 30 of 120 hits in 6 of 6 files (at most 5 per file, 50 in all); full results: trove_fetch_full output_id=273179c53a1a1b12]
+C:\Users\dev\project\src\mod0.rs (20 hits)
+  1:    let value = parse_input(&line)?; // hit 0
+  5:    let value = parse_input(&line)?; // hit 1
+  9:    let value = parse_input(&line)?; // hit 2
+  13:    let value = parse_input(&line)?; // hit 3
+  17:    let value = parse_input(&line)?; // hit 4
+  [… 15 more hits in this file]
+C:\Users\dev\project\src\mod1.rs (20 hits)
+  1:    let value = parse_input(&line)?; // hit 0
+  5:    let value = parse_input(&line)?; // hit 1
+  9:    let value = parse_input(&line)?; // hit 2
+  13:    let value = parse_input(&line)?; // hit 3
+  17:    let value = parse_input(&line)?; // hit 4
+  [… 15 more hits in this file]
+C:\Users\dev\project\src\mod2.rs (20 hits)
+  1:    let value = parse_input(&line)?; // hit 0
+  5:    let value = parse_input(&line)?; // hit 1
+  9:    let value = parse_input(&line)?; // hit 2
+  13:    let value = parse_input(&line)?; // hit 3
+  17:    let value = parse_input(&line)?; // hit 4
+  [… 15 more hits in this file]
+C:\Users\dev\project\src\mod3.rs (20 hits)
+  1:    let value = parse_input(&line)?; // hit 0
+  5:    let value = parse_input(&line)?; // hit 1
+  9:    let value = parse_input(&line)?; // hit 2
+  13:    let value = parse_input(&line)?; // hit 3
+  17:    let value = parse_input(&line)?; // hit 4
+  [… 15 more hits in this file]
+C:\Users\dev\project\src\mod4.rs (20 hits)
+  1:    let value = parse_input(&line)?; // hit 0
+  5:    let value = parse_input(&line)?; // hit 1
+  9:    let value = parse_input(&line)?; // hit 2
+  13:    let value = parse_input(&line)?; // hit 3
+  17:    let value = parse_input(&line)?; // hit 4
+  [… 15 more hits in this file]
+C:\Users\dev\project\src\mod5.rs (20 hits)
+  1:    let value = parse_input(&line)?; // hit 0
+  5:    let value = parse_input(&line)?; // hit 1
+  9:    let value = parse_input(&line)?; // hit 2
+  13:    let value = parse_input(&line)?; // hit 3
+  17:    let value = parse_input(&line)?; // hit 4
+  [… 15 more hits in this file]

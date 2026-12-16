@@ -1,0 +1,73 @@
+[Trove: search results grouped by file, kept 50 of 481 hits in 11 of 13 files (at most 5 per file, 50 in all); full results: trove_fetch_full output_id=7d6783034374fedd]
+internal/stress/gen_0.go (40 hits)
+  100:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  101:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  102:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  103:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  104:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  [… 35 more hits in this file]
+internal/stress/gen_1.go (40 hits)
+  100:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  101:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  102:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  103:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  104:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  [… 35 more hits in this file]
+internal/stress/gen_2.go (40 hits)
+  100:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  101:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  102:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  103:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  104:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  [… 35 more hits in this file]
+internal/stress/gen_3.go (40 hits)
+  100:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  101:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  102:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  103:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  104:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  [… 35 more hits in this file]
+internal/stress/gen_4.go (40 hits)
+  100:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  101:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  102:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  103:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  104:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  [… 35 more hits in this file]
+internal/stress/gen_5.go (40 hits)
+  100:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  101:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  102:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  103:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  104:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  [… 35 more hits in this file]
+internal/stress/gen_6.go (40 hits)
+  100:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  101:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  102:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  103:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  104:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  [… 35 more hits in this file]
+internal/stress/gen_7.go (40 hits)
+  100:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  101:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  102:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  103:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  104:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  [… 35 more hits in this file]
+internal/hooks/handlers.go (1 hit)
+  417:	// TODO: the fetch-back owner list must include every recoverable hook
+internal/stress/gen_8.go (40 hits)
+  100:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  101:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  102:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  103:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  104:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  [… 35 more hits in this file]
+internal/stress/gen_9.go (40 hits)
+  100:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  101:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  102:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  103:	b.add("Grep", toolInput(grepIn{Pattern: pat}), sb.String()) // TODO tidy
+  [… 36 more hits in this file]
+[… 80 more hits in 2 more files]

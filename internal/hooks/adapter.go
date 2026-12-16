@@ -54,6 +54,18 @@ func (h *handler) engine() *optimize.Engine {
 // openRecovery opens the store that holds the full text of trimmed output. The
 // size cap and lifetime come from the snapshot (config [recovery]).
 func (h *handler) openRecovery() optimize.RecoveryStore {
+	if st := h.recoveryStore(); st != nil {
+		return st
+	}
+	return nil
+}
+
+// recoveryStore opens the recovery store once per process, or nil when it cannot be opened (logged).
+func (h *handler) recoveryStore() *recovery.Store {
+	if h.recTried {
+		return h.rec
+	}
+	h.recTried = true
 	d := config.Default().Recovery
 	if h.snap.RecoveryMaxMB > 0 {
 		d.MaxMB = h.snap.RecoveryMaxMB
@@ -67,6 +79,7 @@ func (h *handler) openRecovery() optimize.RecoveryStore {
 		logf(h.dir, "recovery", "the recovery store could not be opened, so output is not trimmed: %v", err)
 		return nil
 	}
+	h.rec = st
 	return st
 }
 
@@ -79,6 +92,37 @@ func (h *handler) capabilities() Capabilities {
 	return *h.caps
 }
 
+// keepRecall gives hook_delta_reread the recovery store: each version of a file the agent read is kept there, never
+// in the database (rule 7). Both are nil when the store cannot be opened, and the optimizer then does nothing.
+func (h *handler) keepRecall() (func(string) (string, error), func(string) (string, bool)) {
+	rec := h.recoveryStore()
+	if rec == nil {
+		return nil, nil
+	}
+	keep := func(text string) (string, error) { return rec.Put([]byte(text)) }
+	recall := func(id string) (string, bool) {
+		t, _, err := rec.Get(id, 0, 0)
+		return t, err == nil
+	}
+	return keep, recall
+}
+
+// filters is the command-filter rule set for a Bash call, loaded once per process: the built-in set with the user's
+// ~/.trove/command-filters.toml over it. A user file with a problem is logged and the built-in set applies.
+func (h *handler) filters(tool string) *optimize.FilterSet {
+	if tool != "Bash" {
+		return nil
+	}
+	if h.cmdFilters == nil {
+		set, err := optimize.LoadFilters(h.dir)
+		if err != nil {
+			logf(h.dir, "command_filter", "%v", err)
+		}
+		h.cmdFilters = set
+	}
+	return h.cmdFilters
+}
+
 // rewriteKind says which kind of rewrite an optimizer does, or "" if it does not
 // rewrite anything the agent could ignore.
 func rewriteKind(name string) string {
@@ -86,7 +130,7 @@ func rewriteKind(name string) string {
 	case config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands:
 		return RewriteInput
 	case config.OptimizerNoiseNormalizer, config.OptimizerOutputTrimmer, config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline,
-		config.OptimizerHookOutputPreview:
+		config.OptimizerHookOutputPreview, config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookMCPTrim:
 		return RewriteOutput
 	}
 	return ""
@@ -106,8 +150,8 @@ func (h *handler) stateFor(key string, sst *sessionState, name, tool string) str
 	if st == stateOn && pinned == stateShadow && sst.Pins[armOffPinPrefix+name] != "" {
 		st = stateShadow // the off arm of a trial stays as it started
 	}
-	if !inScope(name, tool) {
-		return stateOff
+	if !inScope(name, tool) || (h.fileList && name != config.OptimizerHookSearchGroup) {
+		return stateOff // a file list is hook_search_group's alone: no other optimizer was made for its shape
 	}
 	if t, ok := h.snap.Triggers[name]; ok && !triggerMatches(t, tool, h.outBytes, promptLabelOf(sst)) {
 		return stateOff
@@ -118,7 +162,7 @@ func (h *handler) stateFor(key string, sst *sessionState, name, tool string) str
 	if h.label != "" && has(h.snap.OffLabels[name], h.label) {
 		return stateShadow // rolled back for this prompt label only (measure.EvaluatePerCallGuard)
 	}
-	if kind := rewriteKind(name); kind != "" && (!expressible(h.agent, tool, kind) || !h.capabilities().Supports(h.agent, capabilityToolFor(tool, kind), kind)) {
+	if kind := rewriteKind(name); kind != "" && (!expressible(h.agent, tool, kind) || !h.capabilities().Supports(h.agent, h.capabilityToolFor(tool, kind), kind)) {
 		return stateShadow
 	}
 	if pinned == stateShadow {
@@ -142,11 +186,12 @@ func CapabilityTool(tool string) string {
 	return tool
 }
 
-// capabilityToolFor is the entry a rewrite of one kind is gated on. A Grep output rewrite only ever changes a
-// text result (output_mode "content"; a file list is left alone), so it needs the probe to have seen a replaced
-// text reach the model, not a replaced file list.
-func capabilityToolFor(tool, kind string) string {
-	if tool == "Grep" && kind == RewriteOutput {
+// capabilityToolFor is the entry a rewrite of one kind is gated on. A Grep output rewrite of a text result
+// (output_mode "content") needs the probe to have seen a replaced text reach the model, not a replaced file list.
+// A file list (hook_search_group on Grep's default mode) is gated on the plain "Grep" entry, whose probe replaced
+// exactly that: an entry of tool_response.filenames.
+func (h *handler) capabilityToolFor(tool, kind string) string {
+	if tool == "Grep" && kind == RewriteOutput && !h.fileList {
 		return hookcaps.ToolGrepContent
 	}
 	return CapabilityTool(tool)
@@ -157,15 +202,22 @@ func (h *handler) sess(key string, st *sessionState, tool string) optimize.Sessi
 	// The ratio the session pinned at its start turns this hook's byte counts into token estimates. It is
 	// kept on the handler so the events recorded for this call carry it.
 	h.bpt, h.bptN = pinnedRatio(st.Pins)
-	return optimize.Session{
+	s := optimize.Session{
 		Key: key, Agent: h.agent, Now: h.now(), TroveRun: h.snap.TroveRun,
 		Ledger:        &ledgerView{st: st, dir: h.dir, key: key},
 		Context:       h.context,
 		State:         func(name string) string { return h.stateFor(key, st, name, tool) },
 		Tuning:        pinnedTuning(st.Pins),
 		BytesPerToken: h.bpt, BytesPerTokenN: h.bptN,
-		Passthrough: h.snap.PreviewPassthrough,
+		Passthrough:      h.snap.PreviewPassthrough,
+		CommandFilters:   h.filters(tool),
+		SearchMaxPerFile: h.snap.SearchMaxPerFile, SearchMaxTotal: h.snap.SearchMaxTotal,
+		MCPTrimTools: h.snap.MCPTrimTools, MCPTrimMaxDepth: h.snap.MCPTrimMaxDepth,
 	}
+	if tool == "Read" && st.Pins[config.OptimizerHookDeltaReread] != "" && st.Pins[config.OptimizerHookDeltaReread] != stateOff {
+		s.Keep, s.Recall = h.keepRecall()
+	}
+	return s
 }
 
 // tunePinPrefix marks a session pin that holds a tuned value rather than an

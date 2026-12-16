@@ -90,6 +90,58 @@ Checked live on 2026-11-18 on Claude Code 2.1.327 with an API key:
 - hook inputs carry no model field in a print-mode session (SessionStart, UserPromptSubmit and
   PreToolUse were logged), which is why the transcript is read.
 
+### Per spawn (`hook_subagent_model`)
+
+`hook_subagent_model` (C7, T3, off by default) picks the model per spawn instead of per file. Rules go in
+`config.toml`; the first one whose agent type and prompt labels match the `Agent` call sets the call's
+per-invocation `model`:
+
+```toml
+[optimizers]
+hook_subagent_model = "shadow"   # off (default) | shadow | on
+
+[[subagent_model]]
+agent = "Explore"                # the subagent type, or "*" for any
+labels = ["explore", "question"] # the label of the prompt the spawn belongs to; leave out for any
+model = "haiku"                  # haiku, sonnet, opus, fable, or "main" for the main conversation's model
+```
+
+There is no default rule: no benchmark backs one yet. The per-invocation model "takes a model alias, not a full model
+ID or `inherit`", and comes first in the subagent model order, before the subagent's file and
+`CLAUDE_CODE_SUBAGENT_MODEL` (code.claude.com/docs/en/sub-agents#choose-a-model, read 2026-12-13); the live check above
+showed a hook rewrite of it taking effect.
+
+**Subscriptions too.** It is T3, and T3 never changes the main conversation's model or effort on subscription or
+OAuth traffic. A subagent's model is the one exception (PRINCIPLES.md, technique tiers, amended 2026-12-13): it may be
+set through the agent's documented subagent settings, only from a choice you made. Here that choice is your
+`[[subagent_model]]` rules; with none, it does nothing. On a subscription it is judged on the share of the plan limit.
+The login is still pinned when each session starts, for reporting only, from the same signals `trove setup` uses: an
+accepted Console key in `ANTHROPIC_API_KEY`, an `apiKeyHelper` or `forceLoginMethod: "console"` in Claude Code's
+settings, or `plan = "api_key"` under `[history]` in `config.toml`; `CLAUDE_CODE_OAUTH_TOKEN`, a bearer
+`ANTHROPIC_AUTH_TOKEN` on its own, or no evidence count as not an API key. With `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`
+hooks cannot see `ANTHROPIC_API_KEY`, and an interactive session's approval of a key is not visible to Trove; set
+`[history] plan` if the report should say otherwise.
+
+It never touches:
+- a fork (`subagent_type` `fork`): a fork shares its parent's prompt cache and model, so another model would write the
+  whole conversation to the cache again;
+- a teammate (a call with `name`), a call that already names a model, or a spawn from inside a subagent;
+- a subagent whose file sets a model you wrote (including `inherit`);
+- any spawn while `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` is set, because Claude Code then ignores the per-invocation
+  model and a rewrite counted there would be a wrong number;
+- a spawn the session trials above still measure: a type whose trial (scout, routine agents, Explore override) is
+  pinned in the session, and a subagent whose model line Trove wrote while the `task_subagent_model` trial is pinned.
+  Those trials keep working as before until the per-spawn choice has a verdict.
+
+Cache stickiness: sibling subagents of one type share a cached prefix only on the same model, so a spawn within 5
+minutes (the default cache lifetime) of the last spawn of its type keeps that spawn's model.
+
+It is measured per call, not per session: while it is on, about 10% of the spawns it would change are held out at
+random and run as they would have (`held_out`), and those spawns are the comparison
+([measurement.md](measurement.md)). Its guardrail is **failing tests right after** (`code_tests_after`) at a 5-point
+margin, stricter than the nudges' 10 because it is T3. Both thresholds are placeholders. Only the main conversation's
+spawns are judged, and only Claude Code is supported.
+
 ## Routine agents
 
 `trove tasks plan|apply agents` moves mechanical work into subagents on a cheaper model at low effort. The main

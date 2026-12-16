@@ -29,8 +29,16 @@ var optimizeItems = map[string]string{
 	config.OptimizerHookWriteToEdit:   "Write-to-Edit nudge",
 	config.OptimizerHookEditBatch:     "Edit-batch nudge",
 	config.OptimizerHookOutputPreview: "Output preview: a successful command, search or MCP output of 6 KB or more is replaced by its first and last lines and every error, warning and summary line; the agent can fetch the whole output back",
+	config.OptimizerHookCommandFilter: "Command output filters: a successful test run, git log, search or install output would lose its passing tests, commit details, extra hits or progress lines, always keeping the first failure and the last 20 lines; estimated only",
+	config.OptimizerHookDeltaReread:   "Delta re-read: a whole-file re-read of a changed file would get a diff from the version the agent saw instead of the file; estimated only (each version read is kept in the recovery store)",
+	config.OptimizerHookRepeatFailure: "Repeated-failure note: a Bash command failing the same way a third time in a row would get a one-line note suggesting a different approach; estimated only",
+	config.OptimizerHookMCPTrim:       "MCP trim: a large page snapshot or JSON document from a browser MCP tool would lose hidden nodes, most of each run of similar items and what lies below depth 12, with counts of the rest; estimated only",
+	config.OptimizerHookSubagentModel: "Subagent model per spawn: a subagent started under one of your [[subagent_model]] rules would run on the model that rule names; estimated only (no rule is set by default)",
+	config.OptimizerHookSearchGroup:   "Search grouping: a long Grep or Glob result would be grouped by file or directory, at most 5 hits per file and 50 in all, with counts of the rest; estimated only",
 	config.OptimizerHookOutputDedup:   "Repeat-output collapse: an output identical to an earlier one in the session becomes a one-line pointer; the agent can fetch it back",
 	config.OptimizerOutputTrimmer:     "Test and build trimmer: long test and build output keeps its failures and the first and last lines; the agent can fetch the whole output back",
+	config.OptimizerHookReadLimit:     "Read limit: the first full read of a file of 40 KB or more gets its first 400 lines and a note saying how to read the rest; the agent can read more with offset and limit",
+	config.OptimizerHookReadOutline:   "Read outline: the first full read of a source file of 40 KB or more gets an outline of its functions and types with line ranges; reading it whole again goes through, or the agent can fetch it",
 	config.OptimizerHookRepeatRead:    "Repeat-read block: a second full read of a file that has not changed since is refused with a note; the agent can read it again",
 }
 
@@ -98,7 +106,7 @@ Also on from your next session, and each one acts only when its trigger appears.
 sees, but never lose anything: the full text stays on your machine and the agent can get it back. Every use is
 valued on your own sessions, and each one goes back to shadow by itself if the agent keeps getting the text back
 or it costs more than it saves:
-%s  - The preview, the collapse and the trimmer need the Trove MCP server (about 350 tokens of tool definitions on
+%s  - The preview, the collapse, the trimmer and the outline need the Trove MCP server (about 350 tokens of tool definitions on
     every request, counted against what they save) and a one-time hook test (` + "`trove hooks verify`" + `); until
     then they only estimate, and ` + "`trove status`" + ` says why.
 `

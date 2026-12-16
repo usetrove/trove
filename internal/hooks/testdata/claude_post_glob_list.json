@@ -1,0 +1,1 @@
+{"session_id":"{{SESSION}}","prompt_id":"{{PROMPT}}","hook_event_name":"PostToolUse","tool_name":"{{TOOL}}","tool_input":{"pattern":"**/*.tsx","path":"/home/u/proj"},"tool_response":{"countIsComplete":true,"durationMs":182,"filenames":{{FILES}},"numFiles":{{N}},"totalMatches":{{N}},"truncated":true},"tool_use_id":"toolu_01GLOB"}

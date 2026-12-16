@@ -97,6 +97,17 @@ type Snapshot struct {
 	ColdResume ColdResumeSettings `json:"cold_resume,omitempty"`
 	// PreviewPassthrough is optimize.preview_passthrough: tools whose whole output always reaches the model.
 	PreviewPassthrough []string `json:"preview_passthrough,omitempty"`
+	// SearchMaxPerFile and SearchMaxTotal are optimize.search_max_per_file and search_max_total.
+	SearchMaxPerFile int `json:"search_max_per_file,omitempty"`
+	SearchMaxTotal   int `json:"search_max_total,omitempty"`
+	// MCPTrimTools and MCPTrimMaxDepth are optimize.mcp_trim_tools and mcp_trim_max_depth. The list has no omitempty:
+	// an empty list the user set means "trim nothing", while a snapshot without the field means the defaults.
+	MCPTrimTools    []string `json:"mcp_trim_tools"`
+	MCPTrimMaxDepth int      `json:"mcp_trim_max_depth,omitempty"`
+	// SubagentRules are hook_subagent_model's [[subagent_model]] rules.
+	SubagentRules []config.SubagentModelRule `json:"subagent_rules,omitempty"`
+	// HistoryPlan is [history] plan from config.toml, the user's own statement of their login (see sessionLogin).
+	HistoryPlan string `json:"history_plan,omitempty"`
 	// UserOn lists the MidSessionHooks the user set to "on" in config.toml. A running session that pinned one
 	// at shadow acts in "on" from its next call.
 	UserOn []string `json:"user_on,omitempty"`
@@ -153,6 +164,9 @@ func BuildSnapshot(cfg config.Config, rolledBack map[string]string, troveRun boo
 		ColdResume: ColdResumeSettings{Action: cfg.ColdResumeAction(), MinTokens: cfg.Optimize.ColdResumeMinTokens,
 			MinWeekPct: cfg.Optimize.ColdResumeMinWeekPct},
 		PreviewPassthrough: cfg.Optimize.PreviewPassthrough, UserOn: userOn(cfg), Triggers: cfg.Triggers,
+		SearchMaxPerFile: cfg.Optimize.SearchMaxPerFile, SearchMaxTotal: cfg.Optimize.SearchMaxTotal,
+		MCPTrimTools: cfg.Optimize.MCPTrimTools, MCPTrimMaxDepth: cfg.Optimize.MCPTrimMaxDepth,
+		SubagentRules: cfg.SubagentModel, HistoryPlan: cfg.History.Plan,
 		CallHoldout: cfg.Experiment.CallHoldout()}
 	for _, n := range OptimizerNames {
 		s.States[n] = cfg.OptimizerState(n)
@@ -169,8 +183,9 @@ var OptimizerNames = []string{
 	config.OptimizerHookReadLimit, config.OptimizerHookQuietCommands,
 	config.OptimizerNoiseNormalizer, config.OptimizerOutputTrimmer,
 	config.OptimizerHookOutputDedup, config.OptimizerHookReadOutline, config.OptimizerHookOutputPreview,
-	config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact,
+	config.OptimizerHookCommandFilter, config.OptimizerHookDeltaReread, config.OptimizerHookSearchGroup, config.OptimizerHookMCPTrim, config.OptimizerHookColdResume, config.OptimizerHookModelSwitch, config.OptimizerHookColdCompact,
 	config.OptimizerHookRoutineSteer, config.OptimizerHookWriteToEdit, config.OptimizerHookEditBatch,
+	config.OptimizerHookRepeatFailure, config.OptimizerHookSubagentModel,
 	config.OptimizerHookSessionCheckpoint,
 }
 

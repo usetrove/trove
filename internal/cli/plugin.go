@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/usetrove/trove/internal/hookcaps"
 	"github.com/usetrove/trove/internal/hooks"
 	hookprobe "github.com/usetrove/trove/internal/hooks/probe"
 	"github.com/usetrove/trove/internal/report"
@@ -135,8 +136,10 @@ func runPluginStart(a *App) error {
 // pluginCapabilityCheck compares the installed Claude Code version with the one the
 // hook capability record was made for. When it differs, an update may have changed
 // what hooks can rewrite, so the record is replaced by a documentation-only probe
-// (nothing is run, nothing costs money), which marks every rewrite unsupported. The
-// rewriting optimizers then stay in shadow until the user approves a live probe.
+// (nothing is run, nothing costs money), which marks every rewrite unsupported. If Trove
+// ships live results for the new version (docs/hook-capabilities.json), they are applied
+// on top, so those rewrites need no new test. Otherwise the rewriting optimizers stay in
+// shadow until the user runs the hook test.
 func pluginCapabilityCheck(a *App, dir string, st *pluginState) string {
 	bin, err := a.LookPath("claude")
 	if err != nil {
@@ -155,14 +158,21 @@ func pluginCapabilityCheck(a *App, dir string, st *pluginState) string {
 	}
 	hadLive := false
 	for _, e := range hooks.LoadCapabilities(dir).Entries {
-		if e.Agent == "claude" && (e.Method == "live" || e.Method == "session") {
+		if e.Agent == "claude" && (e.Method == "live" || e.Method == "session" || e.Method == hookcaps.MethodShipped) {
 			hadLive = true
 		}
 	}
 	if err := hooks.SaveCapabilities(dir, mergeCapabilities(hooks.LoadCapabilities(dir), rep.Capabilities)); err != nil {
 		return ""
 	}
+	_, covered, err := applyShippedFor(dir, ver)
+	if err != nil {
+		return ""
+	}
 	st.ClaudeVersion = ver
+	if old != "" && hadLive && len(covered) > 0 {
+		return fmt.Sprintf("Claude Code changed from %s to %s. Trove ships hook test results for %s, so rewriting stays tested for %s.", old, ver, ver, strings.Join(covered, ", "))
+	}
 	if old != "" && hadLive {
 		return fmt.Sprintf("Claude Code changed from %s to %s, so Trove put its hook rewriting back in shadow mode (it only counts, changes nothing) until it is re-tested. Run /trove:setup to re-test.", old, ver)
 	}

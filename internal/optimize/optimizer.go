@@ -104,6 +104,31 @@ type Session struct {
 	// Passthrough lists the tools whose whole output must reach the model (optimize.preview_passthrough): a tool
 	// name, or a prefix ending in "*". hook_output_preview never acts on them.
 	Passthrough []string
+	// CommandFilters is the rule set hook_command_filter uses: the built-in one with the user's
+	// ~/.trove/command-filters.toml over it (LoadFilters). Nil means the built-in set.
+	CommandFilters *FilterSet
+	// SearchMaxPerFile and SearchMaxTotal are hook_search_group's limits (optimize.search_max_per_file and
+	// search_max_total). Zero means the default (SearchLimits).
+	SearchMaxPerFile, SearchMaxTotal int
+	// MCPTrimTools and MCPTrimMaxDepth are hook_mcp_trim's settings (optimize.mcp_trim_tools and mcp_trim_max_depth).
+	// Nil and zero mean the defaults (MCPTrimSettings).
+	MCPTrimTools    []string
+	MCPTrimMaxDepth int
+	// SubagentRules are hook_subagent_model's [[subagent_model]] rules; PromptLabel is the label of the prompt the
+	// call belongs to ("" when none was recorded); MainModel returns the main conversation's model alias, or "" when
+	// it is unknown. Nil MainModel means unknown.
+	SubagentRules []config.SubagentModelRule
+	PromptLabel   string
+	MainModel     func() string
+	// Outcome is how the call ended, OutcomeSucceeded or OutcomeFailed, when the adapter knows it; "" otherwise.
+	// hook_repeat_failure acts only when it is set: the hooks set it from post_tool_test_result, which sees every
+	// Bash call once, so the other output hooks leave it empty and it never counts a call twice.
+	Outcome string
+	// Keep stores a text in the recovery store whatever the optimizer's state and returns its id; Recall returns a
+	// stored text by id. hook_delta_reread keeps each version of a file the agent read with them, so it can diff a
+	// later read, in shadow too. Nil means no store: it then does nothing.
+	Keep   func(text string) (string, error)
+	Recall func(id string) (string, bool)
 }
 
 // bytesPerToken is the ratio this session's estimates use.

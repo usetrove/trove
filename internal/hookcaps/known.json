@@ -1,0 +1,109 @@
+{
+  "v": 1,
+  "about": "Hook rewrite results Trove ships, per agent version. Each entry under known is a live probe the Trove project ran on that exact version (scripts/hookprobe --live --ship). Trove reads them at setup: on a listed version the rewrites they confirm count as tested, so the manual hook test is skipped for those tools. A version not listed gets nothing from here, and its rewriting optimizers stay in shadow until a probe or `trove hooks verify` passes. The entries under documented are what the agents' documentation says; they never count as tested.",
+  "known": [
+    {
+      "agent": "claude",
+      "agent_version": "2.1.319",
+      "tool": "Bash",
+      "input_rewrite": "yes",
+      "output_rewrite": "yes",
+      "method": "live",
+      "evidence": "the tool ran with the rewritten input (seen by the PostToolUse hook); the model's reply contained the replacement output",
+      "probed_at": "2026-11-18T05:14:51Z"
+    },
+    {
+      "agent": "claude",
+      "agent_version": "2.1.319",
+      "tool": "Glob",
+      "input_rewrite": "yes",
+      "output_rewrite": "yes",
+      "method": "live",
+      "evidence": "the tool ran with the rewritten input (seen by the PostToolUse hook); the model's reply contained the replacement output",
+      "probed_at": "2026-11-18T05:14:51Z"
+    },
+    {
+      "agent": "claude",
+      "agent_version": "2.1.319",
+      "tool": "Grep",
+      "input_rewrite": "yes",
+      "output_rewrite": "yes",
+      "method": "live",
+      "evidence": "the tool ran with the rewritten input (seen by the PostToolUse hook); the model's reply contained the replacement output",
+      "probed_at": "2026-11-18T05:14:51Z"
+    },
+    {
+      "agent": "claude",
+      "agent_version": "2.1.319",
+      "tool": "Read",
+      "input_rewrite": "yes",
+      "output_rewrite": "yes",
+      "method": "live",
+      "evidence": "the tool ran with the rewritten input (seen by the PostToolUse hook); the model's reply contained the replacement output",
+      "probed_at": "2026-11-18T05:14:51Z"
+    }
+  ],
+  "documented": [
+    {
+      "agent": "codex",
+      "agent_version": "",
+      "tool": "Bash",
+      "input_rewrite": "untested",
+      "output_rewrite": "no",
+      "method": "docs",
+      "evidence": "documentation only (not run): updatedInput is accepted only with permissionDecision \"allow\", which Trove does not send, so input rewriting needs a live probe; no PostToolUse field replaces Bash output",
+      "probed_at": "2026-11-18T05:14:51Z"
+    },
+    {
+      "agent": "cursor",
+      "agent_version": "",
+      "tool": "Bash",
+      "input_rewrite": "untested",
+      "output_rewrite": "no",
+      "method": "docs",
+      "evidence": "documentation only (not run): preToolUse documents updated_input; postToolUse replaces output for MCP tools only",
+      "probed_at": "2026-11-18T05:14:51Z"
+    },
+    {
+      "agent": "gemini",
+      "agent_version": "",
+      "tool": "Bash",
+      "input_rewrite": "untested",
+      "output_rewrite": "untested",
+      "method": "docs",
+      "evidence": "documentation only (not run): BeforeTool hookSpecificOutput.tool_input merges into the arguments; AfterTool decision \"deny\" replaces the result with reason",
+      "probed_at": "2026-11-18T05:14:51Z"
+    },
+    {
+      "agent": "claude",
+      "agent_version": "",
+      "tool": "UserPromptSubmit",
+      "input_rewrite": "no",
+      "output_rewrite": "no",
+      "block": "untested",
+      "method": "docs",
+      "evidence": "documentation only (not run): decision \"block\" rejects the prompt and its reason is shown to the user, not added to context; the prompt cannot be replaced; it also fires on turns Claude Code starts itself and on print-mode runs, and no documented field tells either apart",
+      "probed_at": "2026-11-23T00:00:00Z"
+    },
+    {
+      "agent": "claude",
+      "agent_version": "",
+      "tool": "Write",
+      "input_rewrite": "untested",
+      "output_rewrite": "untested",
+      "method": "docs",
+      "evidence": "documentation only (not run): PreToolUse permissionDecision \"deny\" blocks the call and its permissionDecisionReason is shown to Claude; additionalContext is added to Claude's context alongside the tool result; tool_input has file_path and content (Write) or file_path, old_string, new_string, replace_all (Edit); hook input carries prompt_id",
+      "probed_at": "2026-11-24T00:00:00Z"
+    },
+    {
+      "agent": "claude",
+      "agent_version": "",
+      "tool": "Edit",
+      "input_rewrite": "untested",
+      "output_rewrite": "untested",
+      "method": "docs",
+      "evidence": "documentation only (not run): PreToolUse permissionDecision \"deny\" blocks the call and its permissionDecisionReason is shown to Claude; additionalContext is added to Claude's context alongside the tool result; tool_input has file_path and content (Write) or file_path, old_string, new_string, replace_all (Edit); hook input carries prompt_id",
+      "probed_at": "2026-11-24T00:00:00Z"
+    }
+  ]
+}

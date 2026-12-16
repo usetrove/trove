@@ -1,0 +1,126 @@
+$ npx jest --verbose
+PASS src/components/Widget0.test.tsx
+  Widget0
+    ✓ renders state 0 correctly (5 ms)
+    ✓ renders state 1 correctly (35 ms)
+    ✓ renders state 2 correctly (7 ms)
+    ✓ renders state 3 correctly (24 ms)
+    ✓ renders state 4 correctly (38 ms)
+    ✓ renders state 5 correctly (4 ms)
+    ✓ renders state 6 correctly (33 ms)
+    ✓ renders state 7 correctly (14 ms)
+    ✓ renders state 8 correctly (3 ms)
+    ✓ renders state 9 correctly (6 ms)
+    ✓ renders state 10 correctly (28 ms)
+    ✓ renders state 11 correctly (27 ms)
+
+PASS src/components/Widget1.test.tsx
+  Widget1
+    ✓ renders state 0 correctly (5 ms)
+    ✓ renders state 1 correctly (16 ms)
+    ✓ renders state 2 correctly (6 ms)
+    ✓ renders state 3 correctly (36 ms)
+    ✓ renders state 4 correctly (28 ms)
+    ✓ renders state 5 correctly (4 ms)
+    ✓ renders state 6 correctly (37 ms)
+    ✓ renders state 7 correctly (8 ms)
+    ✓ renders state 8 correctly (15 ms)
+    ✓ renders state 9 correctly (38 ms)
+    ✓ renders state 10 correctly (4 ms)
+    ✓ renders state 11 correctly (37 ms)
+
+PASS src/components/Widget2.test.tsx
+  Widget2
+    ✓ renders state 0 correctly (38 ms)
+    ✓ renders state 1 correctly (26 ms)
+    ✓ renders state 2 correctly (4 ms)
+    ✓ renders state 3 correctly (15 ms)
+    ✓ renders state 4 correctly (3 ms)
+    ✓ renders state 5 correctly (36 ms)
+    ✓ renders state 6 correctly (9 ms)
+    ✓ renders state 7 correctly (19 ms)
+    ✓ renders state 8 correctly (27 ms)
+    ✓ renders state 9 correctly (10 ms)
+    ✓ renders state 10 correctly (35 ms)
+    ✓ renders state 11 correctly (8 ms)
+
+PASS src/components/Widget3.test.tsx
+  Widget3
+    ✓ renders state 0 correctly (37 ms)
+    ✓ renders state 1 correctly (20 ms)
+    ✓ renders state 2 correctly (36 ms)
+    ✓ renders state 3 correctly (12 ms)
+    ✓ renders state 4 correctly (7 ms)
+    ✓ renders state 5 correctly (38 ms)
+    ✓ renders state 6 correctly (37 ms)
+    ✓ renders state 7 correctly (13 ms)
+    ✓ renders state 8 correctly (24 ms)
+    ✓ renders state 9 correctly (7 ms)
+    ✓ renders state 10 correctly (36 ms)
+    ✓ renders state 11 correctly (5 ms)
+
+PASS src/components/Widget4.test.tsx
+  Widget4
+    ✓ renders state 0 correctly (37 ms)
+    ✓ renders state 1 correctly (4 ms)
+    ✓ renders state 2 correctly (40 ms)
+    ✓ renders state 3 correctly (14 ms)
+    ✓ renders state 4 correctly (32 ms)
+    ✓ renders state 5 correctly (35 ms)
+    ✓ renders state 6 correctly (28 ms)
+    ✓ renders state 7 correctly (21 ms)
+    ✓ renders state 8 correctly (30 ms)
+    ✓ renders state 9 correctly (38 ms)
+    ✓ renders state 10 correctly (30 ms)
+    ✓ renders state 11 correctly (24 ms)
+
+PASS src/components/Widget5.test.tsx
+  Widget5
+    ✓ renders state 0 correctly (20 ms)
+    ✓ renders state 1 correctly (16 ms)
+    ✓ renders state 2 correctly (12 ms)
+    ✓ renders state 3 correctly (16 ms)
+    ✓ renders state 4 correctly (6 ms)
+    ✓ renders state 5 correctly (37 ms)
+    ✓ renders state 6 correctly (20 ms)
+    ✓ renders state 7 correctly (34 ms)
+    ✓ renders state 8 correctly (32 ms)
+    ✓ renders state 9 correctly (22 ms)
+    ✓ renders state 10 correctly (29 ms)
+    ✓ renders state 11 correctly (19 ms)
+
+PASS src/components/Widget6.test.tsx
+  Widget6
+    ✓ renders state 0 correctly (39 ms)
+    ✓ renders state 1 correctly (5 ms)
+    ✓ renders state 2 correctly (8 ms)
+    ✓ renders state 3 correctly (33 ms)
+    ✓ renders state 4 correctly (27 ms)
+    ✓ renders state 5 correctly (11 ms)
+    ✓ renders state 6 correctly (22 ms)
+    ✓ renders state 7 correctly (10 ms)
+    ✓ renders state 8 correctly (32 ms)
+    ✓ renders state 9 correctly (27 ms)
+    ✓ renders state 10 correctly (3 ms)
+    ✓ renders state 11 correctly (5 ms)
+
+PASS src/components/Widget7.test.tsx
+  Widget7
+    ✓ renders state 0 correctly (36 ms)
+    ✓ renders state 1 correctly (37 ms)
+    ✓ renders state 2 correctly (21 ms)
+    ✓ renders state 3 correctly (22 ms)
+    ✓ renders state 4 correctly (23 ms)
+    ✓ renders state 5 correctly (39 ms)
+    ✓ renders state 6 correctly (32 ms)
+    ✓ renders state 7 correctly (38 ms)
+    ✓ renders state 8 correctly (30 ms)
+    ✓ renders state 9 correctly (5 ms)
+    ✓ renders state 10 correctly (6 ms)
+    ✓ renders state 11 correctly (18 ms)
+
+Test Suites: 8 passed, 8 total
+Tests:       96 passed, 96 total
+Snapshots:   0 total
+Time:        6.204 s
+Ran all test suites.

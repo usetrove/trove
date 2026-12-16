@@ -66,7 +66,8 @@ type Capability struct {
 	// Method is "live" (Trove ran an agent session on the user's API key and it showed
 	// the model the rewritten value), "session" (the user ran the test in their own
 	// session with `trove hooks verify`; the output result is what they reported) or
-	// "docs" (the agent's documentation says so; nothing was run).
+	// "docs" (the agent's documentation says so; nothing was run) or "shipped" (a live probe the Trove project ran
+	// on that exact version, shipped in docs/hook-capabilities.json and applied at setup; see Shipped).
 	Method   string `json:"method"`
 	Evidence string `json:"evidence"`
 	ProbedAt string `json:"probed_at"` // RFC 3339
@@ -96,7 +97,7 @@ func Load(dir string) Capabilities {
 }
 
 // Supports reports whether a hook may rewrite the given tool's input or output for the agent. Only
-// a "yes" from a live probe or a verified session counts.
+// a "yes" from a live probe, a verified session or a shipped live result (MethodShipped) counts.
 func (c Capabilities) Supports(agent, tool, kind string) bool {
 	for _, e := range c.Entries {
 		if e.Agent != agent || e.Tool != tool {
@@ -107,7 +108,7 @@ func (c Capabilities) Supports(agent, tool, kind string) bool {
 		// updatedInput only together with permissionDecision "allow", which Trove's hooks never
 		// send (a hook must not approve what the user would be asked about); so the documented
 		// shape and Trove's output differ, and only a live probe can say what really happens.
-		if e.Method != "live" && e.Method != "session" {
+		if e.Method != "live" && e.Method != "session" && e.Method != MethodShipped {
 			continue
 		}
 		switch kind {

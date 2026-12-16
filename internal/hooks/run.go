@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/usetrove/trove/internal/optimize"
+	"github.com/usetrove/trove/internal/recovery"
 	"io"
 	"os"
 	"strings"
@@ -50,7 +51,8 @@ const (
 	// EventSubagent runs before an Agent (formerly Task) call and declines the scout in the off arm of its trial.
 	EventSubagent = "pre_tool_subagent"
 	// EventTestResult runs after Bash (PostToolUse and PostToolUseFailure) and records the exit code of an
-	// allowlisted test command, the test-pass signal. It never changes anything.
+	// allowlisted test command, the test-pass signal. hook_repeat_failure may add a note beside a failure; nothing
+	// else is ever changed.
 	EventTestResult = "post_tool_test_result"
 	// EventCodeWrite runs before Write, Edit and MultiEdit: hook_write_to_edit may deny a Write once, and
 	// hook_edit_batch may add a note to an Edit.
@@ -205,6 +207,11 @@ type handler struct {
 	budget  time.Duration
 	recover bool
 	caps    *Capabilities
+	// cmdFilters is hook_command_filter's rule set, loaded on the first Bash call (handler.filters).
+	cmdFilters *optimize.FilterSet
+	// rec is the recovery store, opened at most once per process (handler.recoveryStore); recTried records the try.
+	rec      *recovery.Store
+	recTried bool
 	// bpt and bptN are the learned bytes-per-token ratio of the session being handled and its sample
 	// size (zero: the default ratio). They are set by sess and recorded with each estimate.
 	bpt  float64
@@ -213,6 +220,9 @@ type handler struct {
 	// engine keeps reads apart per context, because a subagent does not see the main conversation's reads, nor
 	// the main conversation a subagent's.
 	context string
+	// fileList marks a Grep or Glob call whose result is a file list (tool_response.filenames): only
+	// hook_search_group acts on it, and its rewrite is gated on the tool's own probe entry, not GrepContent.
+	fileList bool
 	// outBytes is the size of the tool output this call is about, or -1 before the tool has run; a trigger's
 	// min_output_bytes is checked against it.
 	outBytes int64
@@ -269,7 +279,9 @@ func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
 	case EventSubagent:
 		out, err = h.subagent(in, key)
 	case EventTestResult:
-		err = h.testResult(in, key)
+		if err = h.testResult(in, key); err == nil {
+			out, err = h.repeatFailure(in, key)
+		}
 	case EventSubagentRecord:
 		err = h.subagentRecord(in, key)
 	case EventPromptSubmit:

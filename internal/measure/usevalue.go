@@ -64,10 +64,14 @@ var useValueHooks = map[string]string{
 	config.OptimizerHookOutputDedup:   CoverageComplete,
 	config.OptimizerOutputTrimmer:     CoverageComplete,
 	config.OptimizerHookRepeatRead:    CoverageComplete,
-	// quiet_commands' reissued, and read_limit's and read_outline's extra_read, carry no size.
+	// read_limit's and read_outline's extra_read carry the size of what they put back (since 2026-12-13): the
+	// outline's from the output or the fetch itself (measured bytes), the limit's from the same per-line estimate
+	// it made of what it kept out.
+	config.OptimizerHookReadLimit:   CoverageComplete,
+	config.OptimizerHookReadOutline: CoverageComplete,
+	// quiet_commands records no size on either side: neither what the quiet flag kept out (the verbose output is
+	// never seen) nor what a reissue put back.
 	config.OptimizerHookQuietCommands: CoverageUpperBound,
-	config.OptimizerHookReadLimit:     CoverageUpperBound,
-	config.OptimizerHookReadOutline:   CoverageUpperBound,
 }
 
 // PerUseJudged are the hooks the net-value rule judges: those whose value counts both sides of every use.

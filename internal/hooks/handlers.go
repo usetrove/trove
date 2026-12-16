@@ -64,7 +64,8 @@ func (h *handler) postRead(in Input, key string) ([]byte, error) {
 	h.ckCall(in, key, ckRead)
 	st := h.session(key, in)
 	ol := st.Pins[config.OptimizerHookReadOutline]
-	h.recover = h.snap.TroveRun && ol != "" && ol != stateOff
+	dl := st.Pins[config.OptimizerHookDeltaReread]
+	h.recover = h.snap.TroveRun && ((ol != "" && ol != stateOff) || (dl != "" && dl != stateOff))
 	readOut := ToolOutputOf(in)
 	h.outBytes = 0
 	for _, p := range readOut.Parts {
@@ -77,11 +78,11 @@ func (h *handler) postRead(in Input, key string) ([]byte, error) {
 	}
 	applied := false
 	for _, r := range reps {
-		if r.Name != config.OptimizerHookReadOutline {
+		if r.Name != config.OptimizerHookReadOutline && r.Name != config.OptimizerHookDeltaReread {
 			continue
 		}
 		if r.Decision != nil {
-			if err := h.emit(key, r.Name, r.Decision.Kind, 0, 0); err != nil {
+			if err := h.emit(key, r.Name, r.Decision.Kind, r.Decision.Bytes, r.Decision.Tokens); err != nil {
 				return nil, err
 			}
 			continue
@@ -100,14 +101,20 @@ func (h *handler) postRead(in Input, key string) ([]byte, error) {
 	if !applied || len(res.Parts) != 1 {
 		return nil, nil
 	}
-	ids := optimize.OutlineIDs(res.Parts[0].Text)
 	updated, ok := withReadContent(in.ToolResponse, res.Parts[0].Text)
-	if !ok || len(ids) != 1 {
+	if !ok {
 		return nil, nil
 	}
-	// Remember the outline only once it is sent, so a later full read or fetch is
-	// counted against an outline the agent actually saw.
-	optimize.MarkOutlined(sess.Ledger, in.ToolInput.FilePath, ids[0], sess.Ledger.Prompts(), h.now().Unix())
+	if ids := optimize.DeltaIDs(res.Parts[0].Text); len(ids) == 1 {
+		// A diff was sent: a later fetch of the whole current file is charged to hook_delta_reread.
+		sess.Ledger.Put(optimize.DeltaKey(ids[0]), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
+	} else if ids := optimize.OutlineIDs(res.Parts[0].Text); len(ids) == 1 {
+		// Remember the outline only once it is sent, so a later full read or fetch is
+		// counted against an outline the agent actually saw.
+		optimize.MarkOutlined(sess.Ledger, in.ToolInput.FilePath, ids[0], sess.Ledger.Prompts(), h.now().Unix())
+	} else {
+		return nil, nil
+	}
 	if err := sess.Ledger.Save(); err != nil {
 		return nil, err
 	}
@@ -133,6 +140,10 @@ func (h *handler) reset(in Input, key string) ([]byte, error) {
 		}
 		if v := h.snap.pinRatio(in.Model); v != "" {
 			st.do(op{T: "pin", N: ratioPin, V: v})
+		}
+		if h.agent == AgentClaude && len(h.snap.SubagentRules) > 0 {
+			// The login is pinned only when a T3 hook may act, for reporting (plan limit or API cost); it never changes mid-session.
+			st.do(op{T: "pin", N: loginPin, V: sessionLogin(h.getenv, h.snap.HistoryPlan)})
 		}
 		// An optimizer on trial is on for about half of sessions. The arm is a hash of the session key, so
 		// it needs no database at the start of a session, and it is recorded in the spool so the comparison
@@ -261,14 +272,14 @@ func (h *handler) subagent(in Input, key string) ([]byte, error) {
 	}
 	feat, ok := trialFeatureOf(in.ToolInput.SubagentType)
 	if !ok {
-		return nil, nil
+		return h.perSpawnModel(in, key)
 	}
 	if loadSession(h.dir, key).Pins[feat] != stateOff {
-		return nil, nil
+		return h.perSpawnModel(in, key)
 	}
 	for _, n := range h.snap.RolledBack {
 		if n == feat {
-			return nil, nil
+			return h.perSpawnModel(in, key)
 		}
 	}
 	if feat == tasks.FeatureExplore {
@@ -328,12 +339,21 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 		h.ckCall(in, key, ckOther) // Bash is counted once, by post_tool_test_result, which also sees failures
 	}
 	keys, texts, ok := responseTexts(in.ToolResponse)
+	h.fileList = false
+	if !ok && (in.ToolName == "Grep" || in.ToolName == "Glob") {
+		// A file list (Glob, and Grep's default files_with_matches mode) has no text field. Its paths are joined
+		// into lines for hook_search_group alone (stateFor switches every other optimizer off for it).
+		if list, isList := fileListText(in.ToolResponse); isList {
+			keys, texts, ok, h.fileList = []string{fileListKey}, []string{list}, true, true
+		}
+	}
 	if !ok || interrupted(in.ToolResponse) {
 		return nil, nil
 	}
 	// Session features keep counting Bash, Grep and Glob only, as docs/features.md defines them: the MCP and
-	// PowerShell calls this hook now also sees for hook_output_preview would change what the features mean.
-	if in.ToolName == "Bash" || in.ToolName == "Grep" || in.ToolName == "Glob" {
+	// PowerShell calls this hook now also sees for hook_output_preview would change what the features mean. A file
+	// list was never counted (it has no text), and still is not.
+	if !h.fileList && (in.ToolName == "Bash" || in.ToolName == "Grep" || in.ToolName == "Glob") {
 		h.featResults(in, key, texts)
 	}
 	h.outBytes = 0
@@ -346,8 +366,13 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 	pinned := st.Pins[config.OptimizerOutputTrimmer]
 	dedup := st.Pins[config.OptimizerHookOutputDedup]
 	preview := st.Pins[config.OptimizerHookOutputPreview]
-	h.recover = h.snap.TroveRun && ((in.ToolName == "Bash" && pinned != "" && pinned != stateOff) || (dedup != "" && dedup != stateOff) ||
-		(preview != "" && preview != stateOff && optimize.PreviewTool(in.ToolName)))
+	filter := st.Pins[config.OptimizerHookCommandFilter]
+	search := st.Pins[config.OptimizerHookSearchGroup]
+	mcpTrim := st.Pins[config.OptimizerHookMCPTrim]
+	h.recover = h.snap.TroveRun && ((in.ToolName == "Bash" && ((pinned != "" && pinned != stateOff) || (filter != "" && filter != stateOff))) || (dedup != "" && dedup != stateOff) ||
+		(preview != "" && preview != stateOff && optimize.PreviewTool(in.ToolName)) ||
+		(search != "" && search != stateOff && (in.ToolName == "Grep" || in.ToolName == "Glob")) ||
+		(mcpTrim != "" && mcpTrim != stateOff && strings.HasPrefix(in.ToolName, "mcp__")))
 	res, reps := h.engine().TransformToolOutput(context.Background(), toolCall(in), outputForEngine(texts), h.sess(key, st, in.ToolName))
 	if err := failure(reps); err != nil {
 		return nil, err
@@ -372,7 +397,12 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 	for i, p := range res.Parts {
 		out[i] = p.Text
 	}
-	updated, ok := withResponseTexts(in.ToolResponse, keys, out)
+	var updated json.RawMessage
+	if h.fileList {
+		updated, ok = withFileList(in.ToolResponse, out[0])
+	} else {
+		updated, ok = withResponseTexts(in.ToolResponse, keys, out)
+	}
 	if !ok {
 		return nil, nil
 	}
@@ -389,6 +419,15 @@ func (h *handler) postOutput(in Input, key string) ([]byte, error) {
 		}
 		for _, id := range optimize.PreviewIDs(t) {
 			sess.Ledger.Put(optimize.PreviewKey(id), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
+		}
+		for _, id := range optimize.FilterIDs(t) {
+			sess.Ledger.Put(optimize.FilterKey(id), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
+		}
+		for _, id := range optimize.SearchIDs(t) {
+			sess.Ledger.Put(optimize.SearchKey(id), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
+		}
+		for _, id := range optimize.MCPTrimIDs(t) {
+			sess.Ledger.Put(optimize.MCPTrimKey(id), optimize.ReadEntry{Prompt: sess.Ledger.Prompts(), At: h.now().Unix()})
 		}
 	}
 	if err := sess.Ledger.Save(); err != nil {
@@ -438,6 +477,10 @@ func (h *handler) postFetch(in Input, key string) error {
 		{optimize.TrimmedKey(a.ID), config.OptimizerOutputTrimmer},
 		{optimize.DedupKey(a.ID), config.OptimizerHookOutputDedup},
 		{optimize.PreviewKey(a.ID), config.OptimizerHookOutputPreview},
+		{optimize.FilterKey(a.ID), config.OptimizerHookCommandFilter},
+		{optimize.DeltaKey(a.ID), config.OptimizerHookDeltaReread},
+		{optimize.SearchKey(a.ID), config.OptimizerHookSearchGroup},
+		{optimize.MCPTrimKey(a.ID), config.OptimizerHookMCPTrim},
 	}
 	var charged []string
 	for _, o := range owners {
@@ -467,7 +510,8 @@ func (h *handler) postFetch(in Input, key string) error {
 		}
 	}
 	if outlineFetched {
-		return h.emit(key, config.OptimizerHookReadOutline, KindExtraRead, 0, 0)
+		// The fetch put the whole file back: the extra read is the size of what came back.
+		return h.emit(key, config.OptimizerHookReadOutline, KindExtraRead, fetched, tokens)
 	}
 	return nil
 }
