@@ -37,6 +37,7 @@ func (h *handler) testResult(in Input, key string) error {
 	if !ok {
 		return nil
 	}
+	h.noteTests(key, code != 0)
 	return record(h.dir, event{T: h.now().UnixMilli(), Key: key, Hook: id, Kind: KindTestRun, Exit: code})
 }
 
@@ -128,4 +129,22 @@ func sameArgs(a, b []string) bool {
 func commandHash(run []string) string {
 	sum := sha256.Sum256([]byte("trove-test\x00" + strings.Join(run, "\x00")))
 	return hex.EncodeToString(sum[:])[:16]
+}
+
+// noteTests pins whether the session's latest test command failed, for the focus of a press-Enter /compact. Only the
+// outcome is kept, and only while suggestions are on.
+func (h *handler) noteTests(key string, failed bool) {
+	if _, ok := h.suggestionsOn(); !ok {
+		return // nothing is kept for a user without suggestions
+	}
+	v := "0"
+	if failed {
+		v = "1"
+	}
+	st := loadSession(h.dir, key)
+	if st.Pins[pinTestsFailing] == v {
+		return
+	}
+	st.do(op{T: "pin", N: pinTestsFailing, V: v})
+	_ = st.save(h.dir, key)
 }

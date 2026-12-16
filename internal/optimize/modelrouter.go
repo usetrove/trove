@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/usetrove/trove/internal/config"
 	"github.com/usetrove/trove/internal/pricing"
+	"github.com/usetrove/trove/internal/routine"
 )
 
 // OptimizerModelRouter is the name of the per-request model step-down (plan item 7.2).
@@ -71,7 +73,9 @@ type RouteEstimate struct {
 	// CacheWriteUSD is the predicted cost of writing the prompt into the new model's
 	// cache on a switch turn; zero on other turns.
 	CacheWriteUSD float64 `json:"cache_write_usd_estimated"`
-	Label         string  `json:"label"`
+	// Mode is config.RouteAtTaskBreaks in the task-break mode, "" for tool turns.
+	Mode  string `json:"mode,omitempty"`
+	Label string `json:"label"`
 }
 
 // TransformSession implements SessionTransformer.
@@ -87,13 +91,20 @@ func (m ModelRouter) TransformSession(_ context.Context, r *Request, s Session) 
 		// Unpriced or not cheaper: never route on a number Trove cannot stand behind.
 		return r, Report{}
 	}
-	turns := userTurns(r)
-	down := StepDown(turns, p.k)
+	var down []bool
+	if s.RouteAt == config.RouteAtTaskBreaks {
+		down = StepDownAtBreaks(taskTurns(r), p.k)
+	} else {
+		down = StepDown(userTurns(r), p.k)
+	}
 	n := len(down)
 	if n == 0 {
 		return r, Report{}
 	}
 	est := &RouteEstimate{From: r.Model, To: s.RouteTo, Model: r.Model, Ratio: p.ratio, StickyTurns: p.k, Label: "estimated"}
+	if s.RouteAt == config.RouteAtTaskBreaks {
+		est.Mode = config.RouteAtTaskBreaks
+	}
 	est.PromptTokens = int64(float64(len(r.Raw))/s.bytesPerToken() + 0.5)
 	if down[n-1] {
 		est.Model = s.RouteTo
@@ -151,6 +162,58 @@ func StepDown(toolTurns []bool, k int) []bool {
 			held++
 		}
 		out[i] = down
+	}
+	return out
+}
+
+// TaskTurn is one user message for the task-break mode: Break is true when it starts a new task (it is not only tool
+// results: a new typed prompt), and Routine when that prompt is routine (internal/routine), such as "run the tests".
+type TaskTurn struct{ Break, Routine bool }
+
+// StepDownAtBreaks returns, for each user turn, whether that turn goes to the cheaper model, changing it only at a
+// task break and never mid-task (plan Phase 7.4, idea from survey row 58: route by the kind of work). A break whose
+// prompt is routine steps down; once down, the session holds the cheaper model for at least k turns (every switch
+// writes the whole conversation into the other model's cache) and returns at the first break after that whose prompt
+// is not routine. A turn that is not a break always keeps the model of the turn before it, so a task runs on one
+// model from its first request to its last. It reads only the history, so it is deterministic (rule 5).
+//
+// A break is the request-visible part of Phase 5.1's task break: the turn ended and the user typed again. The idle
+// time 5.1 also waits for is not in the request, and using it would make the choice depend on more than the history.
+func StepDownAtBreaks(turns []TaskTurn, k int) []bool {
+	out := make([]bool, len(turns))
+	down, held := false, 0
+	for i, t := range turns {
+		switch {
+		case !t.Break:
+			if down {
+				held++
+			}
+		case !down && t.Routine:
+			down, held = true, 1
+		case down && held >= k && !t.Routine:
+			down, held = false, 0
+		case down:
+			held++
+		}
+		out[i] = down
+	}
+	return out
+}
+
+// taskTurns lists the request's user messages in order for StepDownAtBreaks. The prompt text is classified in memory
+// and only the yes/no is kept (rule 7).
+func taskTurns(r *Request) []TaskTurn {
+	var out []TaskTurn
+	for _, m := range r.Messages {
+		if m.Role != "user" {
+			continue
+		}
+		t := TaskTurn{Break: !toolResultsOnly(m)}
+		if t.Break {
+			text, ok := promptText(r.Raw, m)
+			t.Routine = ok && routine.Classify(text).Routine
+		}
+		out = append(out, t)
 	}
 	return out
 }

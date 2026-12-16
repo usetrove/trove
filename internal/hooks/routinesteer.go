@@ -34,7 +34,7 @@ import (
 // to the spool (rule 7).
 
 // SteerText is the phrase the adaptive-thinking page gives for per-message steering towards less thinking.
-const SteerText = "Answer directly without deliberating."
+const SteerText = routine.ShortThinkingText
 
 // steerTokens is the declared overhead per steered prompt (technique.routineSteerTokens): the phrase plus up to
 // steerWrapperBytes of Claude Code's system-reminder wrapper, at 3.5 bytes per token, rounded up.
@@ -115,30 +115,63 @@ func steerKind(state, arm string, killed, contextSafe bool) (kind string, send b
 	return "", false
 }
 
-// routineSteer runs on UserPromptSubmit after the cold-resume guard let the prompt through. It returns the text to
-// add, or "". Any error means no text (rule 4).
+// The terse-reply nudge (hook_terse_reply, technique C21, T2). On a prompt labelled question it adds
+// routine.TerseText through UserPromptSubmit additionalContext, so the reply is short. Never on fix, refactor or
+// explore (routine.NudgeFor). It relies on what the steer relies on (above), with no model gate: asking for a short
+// reply is plain instruction-following, not a thinking control.
+
+// terseTokens is the declared overhead per terse nudge (technique.terseReplyTokens): the text plus up to
+// steerWrapperBytes of Claude Code's wrapper, at 3.5 bytes per token, rounded up.
+const terseTokens = 60
+
+// nudgeOptimizer maps each nudge to its optimizer, nudgeTokens to its declared overhead per prompt.
+var (
+	nudgeOptimizer = map[string]string{
+		routine.NudgeShortThinking: config.OptimizerHookRoutineSteer,
+		routine.NudgeTerse:         config.OptimizerHookTerseReply,
+	}
+	nudgeTokens = map[string]int64{routine.NudgeShortThinking: steerTokens, routine.NudgeTerse: terseTokens}
+)
+
+// PromptNudges are the optimizers that add text after the cached prefix for the current prompt. They need the
+// prompt-context check (hookcaps PromptContext) before they send anything.
+var PromptNudges = []string{config.OptimizerHookRoutineSteer, config.OptimizerHookTerseReply}
+
+var promptNudge = setOf(PromptNudges...)
+
+// routineSteer runs the per-prompt nudges on UserPromptSubmit after the cold-resume guard let the prompt through. It
+// returns the text to add, or "". The nudge is chosen from the label notePromptLabel just recorded; its state comes
+// from stateFor, so the per-call holdout, a per-label rollback, a trigger and a mid-session switch on all apply. A
+// session in the steer's trial keeps the trial's arm instead: that comparison is between whole sessions. Any error
+// means no text (rule 4).
 func (h *handler) routineSteer(in Input, key string) (string, error) {
-	if h.agent != AgentClaude {
+	if h.agent != AgentClaude || in.PromptText == "" {
 		return "", nil
 	}
 	st := loadSession(h.dir, key)
-	label := routine.Classify(in.PromptText)
+	// The label is worked out again in memory and must match the journal's: if recording it failed, the journal
+	// still holds the previous prompt's label, and a nudge chosen from that could land on a request to change code.
+	label := routine.PromptLabel(in.PromptText)
+	if promptLabelOf(st) != label {
+		label = routine.LabelOther
+	}
 	var kinds []string
 	if st.Pins[pinSteerOpen] == "1" {
 		st.do(op{T: "pin", N: pinSteerOpen, V: pinCleared})
 		kinds = append(kinds, KindTurnEnd)
-		if label.Correction {
+		if routine.Classify(in.PromptText).Correction {
 			kinds = append(kinds, KindReprompted)
 		}
 	}
+	nudge := routine.NudgeFor(label)
+	name := nudgeOptimizer[nudge]
+	if nudge == routine.NudgeShortThinking && st.Pins[pinSteerModel] != "ok" {
+		name = "" // only on models where the phrase is documented to work
+	}
 	kind, send := "", false
-	if label.Routine && st.Pins[pinSteerModel] == "ok" {
-		name := config.OptimizerHookRoutineSteer
-		state := h.snap.State(name, st.Pins[name], h.dir, h.getenv)
-		killed := h.snap.State(name, stateShadow, h.dir, h.getenv) == stateOff
-		contextSafe := LoadCapabilities(h.dir).Supports(AgentClaude, hookcaps.ToolPrompt, hookcaps.PromptContext)
-		kind, send = steerKind(state, st.Pins[pinSteerArm], killed, contextSafe)
-		if kind != "" {
+	if name != "" {
+		kind, send = h.nudgeKind(key, st, name)
+		if kind != "" && name == config.OptimizerHookRoutineSteer {
 			st.do(op{T: "pin", N: pinSteerOpen, V: "1"})
 		}
 	}
@@ -158,16 +191,29 @@ func (h *handler) routineSteer(in Input, key string) (string, error) {
 	}
 	var tokens int64
 	if send {
-		tokens = steerTokens
+		tokens = nudgeTokens[nudge]
 	}
-	// Recorded before it is sent: a steer that could not be counted is not sent, so the comparison never misses one.
-	if err := h.emit(key, config.OptimizerHookRoutineSteer, kind, 0, tokens); err != nil {
+	// Recorded before it is sent: a nudge that could not be counted is not sent, so the comparison never misses one.
+	if err := h.emit(key, name, kind, 0, tokens); err != nil {
 		return "", err
 	}
 	if !send {
 		return "", nil
 	}
-	return SteerText, nil
+	return routine.NudgeText(nudge), nil
+}
+
+// nudgeKind is what a nudge does with this prompt: what to record, and whether to send the text. In a session of the
+// steer's trial the arm decides (steerKind); otherwise stateFor does, and a held-out prompt is recorded as held_out.
+func (h *handler) nudgeKind(key string, st *sessionState, name string) (string, bool) {
+	if arm := st.Pins[pinSteerArm]; name == config.OptimizerHookRoutineSteer && arm != "" {
+		state := h.snap.State(name, st.Pins[name], h.dir, h.getenv)
+		killed := h.snap.State(name, stateShadow, h.dir, h.getenv) == stateOff
+		contextSafe := h.capabilities().Supports(AgentClaude, hookcaps.ToolPrompt, hookcaps.PromptContext)
+		return steerKind(state, arm, killed, contextSafe)
+	}
+	// stateFor has already lowered "on" to shadow where the prompt-context check has not passed.
+	return steerKind(h.stateFor(key, st, name, ""), "", false, true)
 }
 
 // promptReply combines the cold-resume guard's reply (a block, a systemMessage or nothing) with the steer's text.

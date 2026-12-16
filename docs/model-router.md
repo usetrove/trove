@@ -31,6 +31,25 @@ write 1.25x, 1-hour write 2x, read 0.1x (0.05x on Opus 5.5 and Sonnet 5.5, 0.025
 - In the OpenCode plugin it is "on" only for API-key logins. Copilot and unknown logins get shadow.
 - It removes no tokens, so it never claims tokens removed. Its cost is the cache write.
 
+## Task breaks
+Added 2026-12-13. With `optimize.route_at = "task_breaks"`, model_router changes the model only on the first
+request of a new task, never mid-task:
+- **A task break** is a request whose last message is a new typed prompt, not tool results. This is the part of
+  the [notification engine's](notifications.md) task break that the request shows: the turn ended and the user
+  typed again. The engine also waits for some idle seconds, but the request doesn't carry them, and using them
+  would make the choice depend on more than the history (rule 5).
+- **At a break**, a routine prompt ("run the tests", "continue", "commit it"; the classifier in `internal/routine`
+  that `effort_routine_prompts` uses) sends the task to `optimize.route_to`. The prompt is classified in memory;
+  only the yes/no is used.
+- **The k-turn rule still holds.** Once down, the session stays down for at least k user turns and returns at the
+  first break after that whose prompt is not routine.
+- **Every other request** keeps the model of the request before it, so a task runs on one model from start to end.
+
+This mode has no benchmark verdict: launch-3 measured the tool-turn mode. So `on` runs as shadow in this mode, and
+`trove optimize` says so. Each request's `route` estimate carries `"mode": "task_breaks"`. Leaving `route_at`
+unset keeps the tool-turn behavior described above, and its verdict. The mode is pinned per session, so changing
+it applies from the next session.
+
 ## Shadow
 With `[optimizers] model_router = "shadow"` and `optimize.route_to = "<model>"`, each request's
 `optimizations_applied` carries a `route` object: from, to, the model the request would go to,

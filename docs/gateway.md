@@ -187,6 +187,41 @@ Each request where it would act records an estimate in `optimizations_applied` (
 Autopilot refuses to move it out of shadow unless that is net positive over at least 20 requests. The thresholds
 (100k tokens, keep 2 turns, 20 requests) are placeholders.
 
+## Clearing old tool results (`tool_clear`, shadow only)
+
+Added 2026-12-13 (technique C33). Gateway only (API key), off by default, and **shadow only**: setting it to `on` runs
+it in shadow. It estimates what context editing's tool-result clearing would do. It never changes a request yet.
+
+Read 2026-12-13 at platform.claude.com/docs/en/build-with-claude/context-editing. The first 40% of the page was read
+word for word; the rest was read only as a summary, so nothing below relies on it:
+- **Shape:** `context_management.edits[{type: clear_tool_uses_20250919, trigger: {type: input_tokens}, keep: {type:
+  tool_uses}, clear_at_least: {type: input_tokens}}]`, plus `exclude_tools`, which Trove does not set.
+- **Header:** `anthropic-beta: context-management-2025-06-27`, the same as `thinking_clear`.
+- **What is cleared:** "the oldest tool results in chronological order", each replaced with placeholder text. Tool
+  inputs stay unless `clear_tool_inputs` is set (Trove does not set it).
+- **Cache:** it "Invalidates cached prompt prefixes when content is cleared ... Use the `clear_at_least` parameter to
+  ensure a minimum number of tokens is cleared each time. You'll incur cache write costs each time content is
+  cleared".
+
+Trove's settings, all placeholders: trigger 150k input tokens, keep the last 5 tool uses, clear at least 50k tokens.
+It never adds the field when the request already has `context_management`, its own or `thinking_clear`'s: the order
+rule for two strategies is in the part of the page read only as a summary.
+
+**Not documented in what was read:** whether the server works out the cleared set afresh on every request. The
+estimate assumes it does, which is the cautious reading. The server then clears the oldest results, outside the last
+5, until at least 50k tokens are cleared and the request is back under the trigger. As the history grows, the set grows
+on nearly every request, and each time the cache after the first newly cleared result is written again. Each request
+past the trigger records (estimated from byte sizes):
+- `cleared_tool_uses` and `saved_tokens`: what it would not send;
+- `lost_cache_tokens`: the context from the first newly cleared result to the end of the previous request, written
+  to the cache again.
+
+`measure.ToolClearShadow` weighs both sides the same way as `thinking_clear`. `trove report` shows the result
+under the optimizer's line, and Autopilot would refuse to promote it unless that is net positive. In the test fixture
+(24 calls of about 10k tokens) one request saves about 105k tokens and rewrites about 148k. Under this reading a
+low trigger loses. The response's `context_management.applied_edits` would show how the server really behaves.
+Until that is checked it stays shadow only.
+
 ## Known gaps
 - Cloud backends (Vertex, Foundry, Bedrock) have no list prices in `pricing.json`, so their cost is empty. The
   Bedrock event stream decoder is tested on hand-built frames; confirm against a real capture.

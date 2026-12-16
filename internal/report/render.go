@@ -473,6 +473,9 @@ func renderOptimizers(b *strings.Builder, op Optimizers, o Options) {
 		if r.WouldSave != nil && r.WouldSave.N > 0 {
 			b.WriteString(wrap(fmt.Sprintf("Would have saved %s (estimated, shadow mode).", Est(*r.WouldSave)), w, "    ", "    ") + "\n")
 		}
+		if r.ClearEstimate != "" {
+			b.WriteString(wrap(r.ClearEstimate, w, "    ", "    ") + "\n")
+		}
 		if r.Measured != nil {
 			b.WriteString(wrap("Measured: "+measuredLine(r.Measured), w, "    ", "    ") + "\n")
 		}

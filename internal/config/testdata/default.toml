@@ -57,6 +57,10 @@ verbosity = "concise"
 # The cheaper model model_router may step down to on tool turns, for API-key
 # traffic only. Empty means model_router does nothing. Changes apply to new sessions.
 route_to = ""
+# When model_router may change the model: "tool_turns" steps down on tool turns
+# (the measured default); "task_breaks" changes it only at the first request of a
+# new task, and runs in shadow until a benchmark covers it. Changes apply to new sessions.
+route_at = "tool_turns"
 # What hook_cold_resume does when it is on: "warn" shows what continuing a session
 # whose cache expired will cost and lets the prompt go through; "ask" stops the first
 # prompt after resuming such a session, once, so you can /clear instead. Changes
@@ -140,8 +144,15 @@ min_held_out_calls = 20
 call_window_turns = 5
 
 [notifications]
-# Show a desktop notification with the receipt when a session ends.
+# Show a desktop notification with the receipt when a session ends. With
+# suggestions on, it also lets them use a desktop dialog.
 desktop = false
+# Press-Enter suggestions at task breaks: something only you can do (such as
+# /compact) or a settings change Trove would make, shown once per break. Enter
+# applies or copies, Esc is "not now" for 30 minutes. Off by default.
+suggestions = false
+# A turn counts as a task break once no prompt has come for this long (5 to 600).
+break_seconds = 20
 
 [history]
 # Read your agent's own session logs (Claude Code, Codex CLI) so trove can

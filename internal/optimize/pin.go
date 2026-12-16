@@ -29,7 +29,10 @@ type Pin struct {
 	Verbosity string `json:"verbosity,omitempty"`
 	// RouteTo is the model model_router may step down to. A pin saved before it
 	// existed loads empty, which leaves model_router idle.
-	RouteTo       string    `json:"route_to,omitempty"`
+	RouteTo string `json:"route_to,omitempty"`
+	// RouteAt is model_router's mode (config.RouteAtToolTurns or RouteAtTaskBreaks). A pin saved before it existed
+	// loads empty, which is tool turns, the only mode there was.
+	RouteAt       string    `json:"route_at,omitempty"`
 	BytesPerToken float64   `json:"bytes_per_token"`
 	PinnedAt      time.Time `json:"pinned_at"`
 	// Confounders are the tag names (never text) of things present at session
@@ -150,7 +153,7 @@ func newPinFor(key string, cfg config.Config, bpt float64, now time.Time, gate S
 		isExtra[n] = true
 	}
 	for _, n := range append(append([]string{}, PipelineNames...), extra...) {
-		s := effectiveStateFor(n, cfg.OptimizerState(n), recoverable)
+		s := ClampForMode(cfg, n, effectiveStateFor(n, cfg.OptimizerState(n), recoverable))
 		// A third-party tool acts inside the agent's own config, where the gate
 		// cannot reach it, so its pin records what is really there. Pinning a
 		// lowered state would label sessions that ran the tool as "off".
@@ -173,6 +176,7 @@ func newPinFor(key string, cfg config.Config, bpt float64, now time.Time, gate S
 		CacheTTL:      cfg.Optimize.CacheTTL,
 		Verbosity:     cfg.Optimize.Verbosity,
 		RouteTo:       cfg.Optimize.RouteTo,
+		RouteAt:       cfg.Optimize.RouteAt,
 		BytesPerToken: bpt,
 		PinnedAt:      now.UTC(),
 	}
@@ -221,6 +225,9 @@ func effectiveStateFor(name, state string, recoverable bool) string {
 	if (name == config.OptimizerOutputTrimmer || name == config.OptimizerHookOutputDedup || name == config.OptimizerHookReadOutline || name == config.OptimizerHookOutputPreview || name == config.OptimizerHookCommandFilter || name == config.OptimizerHookDeltaReread || name == config.OptimizerHookSearchGroup || name == config.OptimizerHookMCPTrim) && state == config.StateOn && !recoverable {
 		return config.StateShadow
 	}
+	if ShadowOnly(name) && state == config.StateOn {
+		return config.StateShadow
+	}
 	switch state {
 	case config.StateShadow, config.StateOn:
 		return state
@@ -240,4 +247,17 @@ func (p Pin) customFor(agent string) bool {
 		}
 	}
 	return false
+}
+
+// ShadowOnly reports whether the optimizer may only run in shadow, whatever its configured state: tool_clear, until
+// its clearing is checked against the response's applied edits (toolclear.go).
+func ShadowOnly(name string) bool { return name == OptimizerToolClear }
+
+// ClampForMode lowers a state that a configured mode has no evidence for yet: model_router with optimize.route_at =
+// "task_breaks" runs in shadow until a benchmark verdict covers that mode (the launch-3 verdict covers tool turns).
+func ClampForMode(cfg config.Config, name, state string) string {
+	if name == OptimizerModelRouter && cfg.Optimize.RouteAt == config.RouteAtTaskBreaks && state == config.StateOn {
+		return config.StateShadow
+	}
+	return state
 }

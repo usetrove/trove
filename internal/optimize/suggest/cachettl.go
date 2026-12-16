@@ -90,7 +90,7 @@ type ttlBucket struct {
 
 // cacheTTL builds the cache-lifetime suggestions for requests with from <= ts < to.
 func cacheTTL(ctx context.Context, db Querier, tbl *pricing.Table, from, to time.Time) ([]Suggestion, error) {
-	buckets, err := ttlBuckets(ctx, db, tbl, from, to)
+	buckets, err := ttlBuckets(ctx, db, tbl, from, to, nil)
 	if err != nil || buckets == nil {
 		return nil, err
 	}
@@ -104,9 +104,9 @@ func cacheTTL(ctx context.Context, db Querier, tbl *pricing.Table, from, to time
 	return out, nil
 }
 
-// ttlBuckets reads the history and totals each bucket (main conversation, subagents).
-// It returns nil, nil when there is no history table yet.
-func ttlBuckets(ctx context.Context, db Querier, tbl *pricing.Table, from, to time.Time) (map[bool]*ttlBucket, error) {
+// ttlBuckets reads the history and totals each bucket (main conversation, subagents). With only set, it counts only
+// the sessions whose keys are in it (one repo's). It returns nil, nil when there is no history table yet.
+func ttlBuckets(ctx context.Context, db Querier, tbl *pricing.Table, from, to time.Time, only map[string]bool) (map[bool]*ttlBucket, error) {
 	rows, err := db.QueryContext(ctx, `SELECT session_key, sidechain, ts, model, plan,
 		cache_write_5m, cache_write_1h, cache_write_other, cache_read
 		FROM history_requests WHERE source = 'claude_code' AND ts >= ? AND ts < ?
@@ -150,6 +150,9 @@ func ttlBuckets(ctx context.Context, db Querier, tbl *pricing.Table, from, to ti
 			return nil, err
 		}
 		r.sidechain = side != 0
+		if only != nil && !only[r.session] {
+			continue
+		}
 		b := buckets[r.sidechain]
 		b.reqs++
 		b.sessions[r.session] = true
@@ -212,7 +215,13 @@ type TTLAdvice struct {
 // CacheTTLAdvice returns the lifetime changes the history from <= ts < to
 // supports, main conversation first. Same thresholds as the suggestion.
 func CacheTTLAdvice(ctx context.Context, db Querier, tbl *pricing.Table, from, to time.Time) ([]TTLAdvice, error) {
-	buckets, err := ttlBuckets(ctx, db, tbl, from, to)
+	return CacheTTLAdviceFor(ctx, db, tbl, from, to, nil)
+}
+
+// CacheTTLAdviceFor is CacheTTLAdvice over the sessions in only (nil for all): one repo's, for the repo settings
+// policy.
+func CacheTTLAdviceFor(ctx context.Context, db Querier, tbl *pricing.Table, from, to time.Time, only map[string]bool) ([]TTLAdvice, error) {
+	buckets, err := ttlBuckets(ctx, db, tbl, from, to, only)
 	if err != nil || buckets == nil {
 		return nil, err
 	}

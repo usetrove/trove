@@ -1,0 +1,28 @@
+[Trove: arrays of objects with the same keys are shown as tables below the JSON. The string "@table N" in the JSON stands for table N. A table gives its keys once, then one line per object with that object's values in the same order; keys and values are written as JSON values.]
+"@table 1"
+@table 1: 25 rows; keys "id","name","region","healthy","latency_ms","owner"
+0,"service-0","us-east-1",false,12.5,null
+1,"service-1","eu-west-1",true,13.5,"team-1"
+2,"service-2","us-east-1",true,14.5,"team-2"
+3,"service-3","eu-west-1",false,15.5,"team-0"
+4,"service-4","us-east-1",true,16.5,null
+5,"service-5","eu-west-1",true,17.5,"team-2"
+6,"service-6","us-east-1",false,18.5,"team-0"
+7,"service-7","eu-west-1",true,19.5,"team-1"
+8,"service-8","us-east-1",true,20.5,null
+9,"service-9","eu-west-1",false,21.5,"team-0"
+10,"service-10","us-east-1",true,22.5,"team-1"
+11,"service-11","eu-west-1",true,23.5,"team-2"
+12,"service-12","us-east-1",false,24.5,null
+13,"service-13","eu-west-1",true,25.5,"team-1"
+14,"service-14","us-east-1",true,26.5,"team-2"
+15,"service-15","eu-west-1",false,27.5,"team-0"
+16,"service-16","us-east-1",true,28.5,null
+17,"service-17","eu-west-1",true,29.5,"team-2"
+18,"service-18","us-east-1",false,30.5,"team-0"
+19,"service-19","eu-west-1",true,31.5,"team-1"
+20,"service-20","us-east-1",true,32.5,null
+21,"service-21","eu-west-1",false,33.5,"team-0"
+22,"service-22","us-east-1",true,34.5,"team-1"
+23,"service-23","eu-west-1",true,35.5,"team-2"
+24,"service-24","us-east-1",false,36.5,null

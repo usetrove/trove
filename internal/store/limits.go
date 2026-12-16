@@ -163,3 +163,37 @@ func fileURI(path string) string {
 	}
 	return "file:" + p
 }
+
+// LastLimitSamples returns each session's latest sample taken at or after since, by session key. Only the plan-limit
+// shares are filled in.
+func (d *DB) LastLimitSamples(ctx context.Context, since time.Time) (map[string]LimitSample, error) {
+	rows, err := d.QueryContext(ctx, `SELECT l.session_key, l.ts, l.five_hour_pct, l.seven_day_pct FROM limit_samples l
+		JOIN (SELECT session_key, MAX(ts) AS ts FROM limit_samples WHERE ts >= ? GROUP BY session_key) m
+		ON l.session_key = m.session_key AND l.ts = m.ts ORDER BY l.id`, since.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]LimitSample{}
+	for rows.Next() {
+		var (
+			key               string
+			ts                int64
+			fivePct, sevenPct sql.NullFloat64
+		)
+		if err := rows.Scan(&key, &ts, &fivePct, &sevenPct); err != nil {
+			return nil, err
+		}
+		s := LimitSample{TS: time.UnixMilli(ts), SessionKey: key}
+		if fivePct.Valid {
+			v := fivePct.Float64
+			s.FiveHourPct = &v
+		}
+		if sevenPct.Valid {
+			v := sevenPct.Float64
+			s.SevenDayPct = &v
+		}
+		out[key] = s
+	}
+	return out, rows.Err()
+}

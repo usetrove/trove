@@ -225,6 +225,8 @@ type OptimizerRow struct {
 	// in-flight dedup, whose build decision depends on it (docs/decisions/inflight-dedup.md).
 	SpendShare *measure.Figure `json:"spend_share_pct,omitempty"`
 	Note       string          `json:"note,omitempty"`
+	// ClearEstimate is a context-editing optimizer's weighed shadow estimate (estimated), "" without one.
+	ClearEstimate string `json:"clear_estimate,omitempty"`
 }
 
 // Measured is the on-versus-off comparison (label: measured).

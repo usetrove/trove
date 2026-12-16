@@ -60,7 +60,7 @@ const (
 )
 
 // Events lists every event name.
-var Events = []string{EventPreRead, EventPostRead, EventPostEdit, EventReset, EventSessionEnd, EventLargeOutput, EventPostOutput, EventPostFetch, EventPostRun, EventSubagent, EventTestResult, EventPromptSubmit, EventModelSwitch, EventPostModelSwitch, EventCompactCheck, EventSubagentRecord, EventCodeWrite}
+var Events = []string{EventPreRead, EventPostRead, EventPostEdit, EventReset, EventSessionEnd, EventLargeOutput, EventPostOutput, EventPostFetch, EventPostRun, EventSubagent, EventTestResult, EventPromptSubmit, EventModelSwitch, EventPostModelSwitch, EventCompactCheck, EventSubagentRecord, EventCodeWrite, EventStop}
 
 const (
 	// maxHashBytes is the largest file the repeat-read hook will hash. Bigger
@@ -95,6 +95,9 @@ type Env struct {
 	Notify func(measure.Receipt)
 	// NotifyText shows a short desktop notification, synchronously. May be nil.
 	NotifyText func(title, body string)
+	// Spawn starts `trove <args>` in the background, detached, without waiting. The Stop hook uses it for the
+	// press-Enter suggestion waiter. May be nil: suggestions then use the terminal line only.
+	Spawn func(args []string) error
 	// Stderr receives the message of a hook that blocks by exiting 2 (only the cold-compact guard does). Without it
 	// such a hook exits 0 and blocks nothing, because a block the user cannot read must not happen.
 	Stderr io.Writer
@@ -133,7 +136,7 @@ func Main(e Env) (code int) {
 		deadline = endDeadline
 	case EventPostOutput, EventPostRead:
 		deadline = postDeadline // both may store the full output before replacing it
-	case EventPromptSubmit, EventCompactCheck, EventReset:
+	case EventPromptSubmit, EventCompactCheck, EventReset, EventStop:
 		deadline = postDeadline // read up to 1 MiB of the transcript (session_reset: the session checkpoint at PreCompact)
 	}
 	type result struct {
@@ -231,6 +234,8 @@ type handler struct {
 	toolUseID string
 	promptID  string
 	held      map[string]bool
+	// spawn starts a detached `trove` process (Env.Spawn).
+	spawn func(args []string) error
 	// label is the session's latest prompt label, read with the session journal; events carry it.
 	label string
 }
@@ -250,7 +255,7 @@ func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
 		return nil, nil
 	}
 	snap, _ := LoadSnapshot(dir)
-	h := &handler{outBytes: -1, dir: dir, agent: agent, getenv: e.Getenv, now: e.Now, notify: e.Notify, notifyText: e.NotifyText, snap: snap, budget: callDeadline,
+	h := &handler{outBytes: -1, dir: dir, agent: agent, getenv: e.Getenv, now: e.Now, notify: e.Notify, notifyText: e.NotifyText, spawn: e.Spawn, snap: snap, budget: callDeadline,
 		context: agentKey(in.AgentID), toolUseID: in.ToolUseID, promptID: in.PromptID}
 	if event == EventPostOutput || event == EventPostRead {
 		h.budget = postDeadline
@@ -266,6 +271,9 @@ func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
 		err = h.postEdit(in, key)
 	case EventReset:
 		out, err = h.reset(in, key)
+		if err == nil && in.Event == "SessionStart" {
+			h.resumeSuggest(in, key)
+		}
 	case EventLargeOutput:
 		out, err = h.largeOutput(in, key)
 	case EventCodeWrite:
@@ -285,7 +293,10 @@ func run(dir, event, agent string, e Env) ([]byte, *blockExit) {
 	case EventSubagentRecord:
 		err = h.subagentRecord(in, key)
 	case EventPromptSubmit:
+		h.notePromptForSuggestions(key)
 		out, err = h.promptSubmit(in, key)
+	case EventStop:
+		out, err = h.stopSuggest(in, key)
 	case EventModelSwitch:
 		out, err = h.modelSwitch(in, key)
 	case EventPostModelSwitch:

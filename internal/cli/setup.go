@@ -38,8 +38,12 @@ type setupReport struct {
 	// Code is not set up.
 	StatusLine        *setupPlanJSON `json:"status_line,omitempty"`
 	StatusLineApplied bool           `json:"status_line_applied,omitempty"`
-	Verify            []string       `json:"verify,omitempty"`
-	TurnOff           []string       `json:"turn_off,omitempty"`
+	// Suggestions is whether press-Enter suggestions are on after setup, and SuggestionsDialog whether they may use
+	// a desktop dialog ([notifications] suggestions and desktop).
+	Suggestions       bool     `json:"suggestions_enabled,omitempty"`
+	SuggestionsDialog bool     `json:"suggestions_dialog,omitempty"`
+	Verify            []string `json:"verify,omitempty"`
+	TurnOff           []string `json:"turn_off,omitempty"`
 	// Explain says what Trove records, that nothing leaves the machine, that it
 	// starts observe-only, and how to see results.
 	Explain []string `json:"explain,omitempty"`
@@ -136,7 +140,7 @@ func codexNeedsAPIKey(a *App, planOverride string) string {
 }
 
 func newSetup(a *App) *cobra.Command {
-	var yes, statusLine, gateway, autopilotFlag bool
+	var yes, statusLine, gateway, autopilotFlag, suggestionsFlag bool
 	c := &cobra.Command{
 		Use:   "setup",
 		Short: "Find your coding agents and set Trove up (shows every change and asks first)",
@@ -146,12 +150,15 @@ func newSetup(a *App) *cobra.Command {
 			"Shell rc files are never touched. Trove never reads or writes your API keys.\n" +
 			"For Claude Code it then offers, as a separate step, to show your spend and budget pace in the status line.",
 		Args: cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error { return runSetup(a, yes, statusLine, gateway, autopilotFlag) },
+		RunE: func(*cobra.Command, []string) error {
+			return runSetup(a, yes, statusLine, gateway, autopilotFlag, suggestionsFlag)
+		},
 	}
 	c.Flags().BoolVar(&yes, "yes", false, "apply the changes shown without asking")
 	c.Flags().BoolVar(&statusLine, "status-line", false, "also add Trove to Claude Code's status line without asking (--yes alone does not)")
 	c.Flags().BoolVar(&gateway, "gateway", false, "opt in to pointing Claude Code and Codex CLI at the Trove gateway (required; without it setup changes no gateway setting)")
 	c.Flags().BoolVar(&autopilotFlag, "autopilot", false, "also turn on Autopilot without asking (--yes alone does not)")
+	c.Flags().BoolVar(&suggestionsFlag, "suggestions", false, "also turn on press-Enter suggestions at task breaks without asking (--yes alone does not)")
 	return c
 }
 
@@ -159,7 +166,7 @@ func newSetup(a *App) *cobra.Command {
 // extra the user can add, not a step that failed.
 const gatewayOptional = "Optional: route this agent through the Trove gateway with `trove setup --gateway`. Nothing is changed unless you ask."
 
-func runSetup(a *App, yes, statusLine, gateway, autopilotFlag bool) error {
+func runSetup(a *App, yes, statusLine, gateway, autopilotFlag, suggestionsFlag bool) error {
 	dir, cfg, err := loadConfig(a)
 	if err != nil {
 		return err
@@ -267,11 +274,16 @@ func runSetup(a *App, yes, statusLine, gateway, autopilotFlag bool) error {
 		if err != nil {
 			return err
 		}
+		sgText, err := suggestionsStep(a, &rep, dir, cfg.Notifications, suggestionsFlag)
+		if err != nil {
+			return err
+		}
 		if a.JSON {
 			return a.emit(rep, "")
 		}
 		_, _ = fmt.Fprint(a.Out, statusText)
 		_, _ = fmt.Fprint(a.Out, apText)
+		_, _ = fmt.Fprint(a.Out, sgText)
 		if gatewayUp {
 			_, _ = fmt.Fprint(a.Out, gatewayGuidance(rep))
 		}
@@ -311,11 +323,17 @@ func runSetup(a *App, yes, statusLine, gateway, autopilotFlag bool) error {
 		_ = a.emit(rep, "")
 		return err
 	}
+	sgText, err := suggestionsStep(a, &rep, dir, cfg.Notifications, suggestionsFlag)
+	if err != nil {
+		_ = a.emit(rep, "")
+		return err
+	}
 	if a.JSON {
 		return a.emit(rep, "")
 	}
 	_, _ = fmt.Fprint(a.Out, statusText)
 	_, _ = fmt.Fprint(a.Out, apText)
+	_, _ = fmt.Fprint(a.Out, sgText)
 	_, _ = fmt.Fprint(a.Out, gatewayGuidance(rep))
 	return nil
 }

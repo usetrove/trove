@@ -78,6 +78,8 @@ func NewRoot(a *App) *cobra.Command {
 		newTasks(a),
 		newHeadless(a),
 		newUndo(a),
+		newNotify(a),
+		newApply(a),
 		newShare(a),
 		newDoctor(a),
 		newAutopilot(a),
