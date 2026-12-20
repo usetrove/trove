@@ -17,7 +17,8 @@ import (
 // trialScanBudget caps how long a session end spends reading history for a trial. SessionEnd has about two and
 // a half seconds in all and the receipt is written after this, so the scan gets a small slice and gives up
 // quietly: the files it did not finish are read next time, or by the next `trove` command.
-const trialScanBudget = 700 * time.Millisecond
+// A variable only so the end-to-end trial test can give a loaded CI runner more time; nothing else changes it.
+var trialScanBudget = 700 * time.Millisecond
 
 // scanTrialHistory reads the agent's local history while something in the hooks needs it: an optimizer on trial
 // (a user with no gateway has no priced sessions, so the trial's comparison is built from this history, see

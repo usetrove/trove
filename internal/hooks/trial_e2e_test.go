@@ -27,6 +27,12 @@ func runTrial(t *testing.T, onFactor float64, sessions int) (config.AutopilotEnt
 	t.Helper()
 	// Trial mechanics, not the shipped benchmark thresholds (which change whenever a study is published).
 	t.Cleanup(autopilot.UsePlaceholderThresholdsForTest())
+	// The scan's 700ms slice is a production budget for SessionEnd. On a loaded CI runner under -race, reading this
+	// test's 640 history lines can take longer, the scan stops early and the trial sees no sessions. The test checks
+	// the trial mechanics, not the budget, so it gives the scan room.
+	oldBudget := trialScanBudget
+	trialScanBudget = time.Minute
+	t.Cleanup(func() { trialScanBudget = oldBudget })
 	r := newRig(t, nil)
 	start := r.now
 	trialStarted := start.Add(-time.Hour)
