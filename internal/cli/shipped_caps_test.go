@@ -78,7 +78,7 @@ func TestApplyShippedByVersion(t *testing.T) {
 // no test is needed and prepares nothing.
 func TestHooksVerifySkipsShippedTools(t *testing.T) {
 	v, tools := shippedVersion(t)
-	h, dir := withClaude(t, v)
+	h, _ := withClaude(t, v)
 	if code := h.run("hooks", "verify", "--tools", strings.Join(tools, ","), "--json"); code != 0 {
 		t.Fatalf("exit %d: %s", code, h.err)
 	}
@@ -87,7 +87,7 @@ func TestHooksVerifySkipsShippedTools(t *testing.T) {
 		t.Fatalf("--tools asks for exactly those tools, shipped or not: %v %s", err, h.out)
 	}
 
-	h, dir = withClaude(t, v)
+	h, dir := withClaude(t, v)
 	// Only the shipped tools are in the default list here, so nothing is left to test.
 	if code := h.run("hooks", "verify", "--json"); code != 0 {
 		t.Fatalf("exit %d: %s", code, h.err)

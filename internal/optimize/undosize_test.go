@@ -12,7 +12,7 @@ import (
 func TestReadLimitExtraReadCarriesItsSize(t *testing.T) {
 	capB, _ := outputCapBytes("Read", DefaultBytesPerToken)
 	const file = 100_000
-	stat := func(path string, limit int, hash bool) (FileStat, bool) {
+	stat := func(path string, limit int, _ bool) (FileStat, bool) {
 		if path != "/big.go" {
 			return FileStat{}, false
 		}

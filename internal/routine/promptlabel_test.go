@@ -98,6 +98,9 @@ func TestLengthBucket(t *testing.T) {
 // The plan's budget: under 1 ms on a 10 KB prompt. The best of five batches is checked: a loaded CI machine or the
 // race detector only ever adds time, so the fastest batch is the closest to the function's own cost.
 func TestPromptLabelIsFastOnALongPrompt(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("timing test")
+	}
 	p := "please fix the flaky test in the scheduler " + strings.Repeat("and here is a long log line with numbers 12345 ", 220)
 	if len(p) < 10<<10 {
 		t.Fatalf("prompt is %d bytes", len(p))

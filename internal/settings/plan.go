@@ -90,8 +90,6 @@ func (in *Inputs) defaults() {
 	}
 }
 
-// defaultManagedClaude is where Claude Code reads file-based managed settings
-// (code.claude.com/docs/en/managed-settings, read 2026-11-05).
 // ManagedClaudeFiles lists the file-based managed settings Claude Code reads on goos, in order: managed-settings.json
 // and the managed-settings.d/*.json drop-ins. Missing files are listed too; the caller reads what exists.
 func ManagedClaudeFiles(goos string, readDir func(string) ([]os.DirEntry, error)) []string {
@@ -115,6 +113,8 @@ func managedClaudeFilesIn(dir string, readDir func(string) ([]os.DirEntry, error
 	return paths
 }
 
+// defaultManagedClaude is where Claude Code reads file-based managed settings
+// (code.claude.com/docs/en/managed-settings, read 2026-11-05).
 func defaultManagedClaude(os string) string {
 	switch os {
 	case "darwin":

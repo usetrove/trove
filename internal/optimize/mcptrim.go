@@ -310,11 +310,11 @@ func parseTree(lines []string) []treeSegment {
 }
 
 // trimNodes trims one list of siblings at depth d (roots are depth 1): hidden nodes out, wrappers replaced by their
-// children, runs of similar siblings collapsed, and nothing kept below max.
-func trimNodes(nodes []*treeNode, d, max int, st *trimStats) []*treeNode {
+// children, runs of similar siblings collapsed, and nothing kept below maxDepth.
+func trimNodes(nodes []*treeNode, d, maxDepth int, st *trimStats) []*treeNode {
 	flat := unwrap(nodes, st)
 	for _, n := range flat {
-		if d >= max && len(n.children) > 0 {
+		if d >= maxDepth && len(n.children) > 0 {
 			cut := 0
 			for _, k := range n.children {
 				cut += k.size()
@@ -323,7 +323,7 @@ func trimNodes(nodes []*treeNode, d, max int, st *trimStats) []*treeNode {
 			n.children = []*treeNode{{text: fmt.Sprintf("[… %d nodes below this one]", cut), gap: true}}
 			continue
 		}
-		n.children = trimNodes(n.children, d+1, max, st)
+		n.children = trimNodes(n.children, d+1, maxDepth, st)
 	}
 	return collapseTreeRuns(flat, st)
 }
@@ -428,7 +428,10 @@ func decodeJSON(dec *json.Decoder) (*jsonValue, error) {
 	}
 	switch t := tok.(type) {
 	case json.Delim:
-		v := &jsonValue{kind: byte(t), count: 1}
+		v := &jsonValue{kind: '[', count: 1}
+		if t == '{' {
+			v.kind = '{'
+		}
 		for dec.More() {
 			if t == '{' {
 				k, err := dec.Token()
@@ -497,12 +500,12 @@ func jsonShape(v *jsonValue) string {
 	case '[':
 		return "[]"
 	}
-	switch c := v.raw[0]; {
-	case c == '"':
+	switch v.raw[0] {
+	case '"':
 		return "s"
-	case c == 't' || c == 'f':
+	case 't', 'f':
 		return "b"
-	case c == 'n':
+	case 'n':
 		return "n"
 	}
 	return "0"
@@ -514,11 +517,11 @@ func jsonString(s string) *jsonValue {
 }
 
 // trimJSONValue trims v at depth d (the top value is depth 1).
-func trimJSONValue(v *jsonValue, d, max int, st *trimStats) *jsonValue {
+func trimJSONValue(v *jsonValue, d, maxDepth int, st *trimStats) *jsonValue {
 	if v.kind == 0 {
 		return v
 	}
-	if d > max {
+	if d > maxDepth {
 		st.deep += v.count - 1
 		if v.kind == '{' {
 			return jsonString(fmt.Sprintf("[… object with %d keys, %d values below]", len(v.keys), v.count-1))
@@ -527,7 +530,7 @@ func trimJSONValue(v *jsonValue, d, max int, st *trimStats) *jsonValue {
 	}
 	if v.kind == '{' {
 		for i := range v.vals {
-			v.vals[i] = trimJSONValue(v.vals[i], d+1, max, st)
+			v.vals[i] = trimJSONValue(v.vals[i], d+1, maxDepth, st)
 		}
 		return v
 	}
@@ -558,7 +561,7 @@ func trimJSONValue(v *jsonValue, d, max int, st *trimStats) *jsonValue {
 		i = j
 	}
 	for i := range out {
-		out[i] = trimJSONValue(out[i], d+1, max, st)
+		out[i] = trimJSONValue(out[i], d+1, maxDepth, st)
 	}
 	v.vals = out
 	return v
@@ -584,13 +587,13 @@ func writeJSON(b *bytes.Buffer, v *jsonValue, indent string, level int) {
 		b.Write(v.raw)
 		return
 	}
-	open, close := byte('['), byte(']')
+	open, shut := byte('['), byte(']')
 	if v.kind == '{' {
-		open, close = '{', '}'
+		open, shut = '{', '}'
 	}
 	b.WriteByte(open)
 	if len(v.vals) == 0 {
-		b.WriteByte(close)
+		b.WriteByte(shut)
 		return
 	}
 	for i, c := range v.vals {
@@ -615,5 +618,5 @@ func writeJSON(b *bytes.Buffer, v *jsonValue, indent string, level int) {
 		b.WriteByte('\n')
 		b.WriteString(strings.Repeat(indent, level))
 	}
-	b.WriteByte(close)
+	b.WriteByte(shut)
 }

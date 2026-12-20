@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -90,7 +91,14 @@ func OpenNoMigrate(dataDir string) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot open the database %s: %v", path, err)
 	}
-	if err := sdb.Ping(); err != nil {
+	// Switching a new file to WAL takes a lock that busy_timeout does not wait for, so when several processes open
+	// a new store at once some get SQLITE_BUSY here. Retry briefly; a store that exists already is not affected.
+	err = sdb.Ping()
+	for wait := 10 * time.Millisecond; isBusy(err) && wait <= 640*time.Millisecond; wait *= 2 {
+		time.Sleep(wait)
+		err = sdb.Ping()
+	}
+	if err != nil {
 		_ = sdb.Close()
 		return nil, fmt.Errorf("the database %s could not be opened: %v. If it is damaged, move it aside and Trove will create a new one", path, err)
 	}
@@ -173,6 +181,24 @@ func (d *DB) CurrentVersion(ctx context.Context) (int, error) {
 	return n, nil
 }
 
+// sqliteConstraintPrimaryKey is SQLITE_CONSTRAINT_PRIMARYKEY, the extended result code for a duplicate primary key.
+const sqliteConstraintPrimaryKey = 1555
+
+// sqliteBusy is SQLITE_BUSY, the primary result code for a lock another connection holds.
+const sqliteBusy = 5
+
+// isBusy reports whether err is SQLite's SQLITE_BUSY (any extended code).
+func isBusy(err error) bool {
+	var coded interface{ Code() int }
+	return errors.As(err, &coded) && coded.Code()&0xff == sqliteBusy
+}
+
+// isPrimaryKeyConflict reports whether err is SQLite refusing a duplicate primary key.
+func isPrimaryKeyConflict(err error) bool {
+	var coded interface{ Code() int }
+	return errors.As(err, &coded) && coded.Code() == sqliteConstraintPrimaryKey
+}
+
 // Migrate applies pending migrations, each in its own transaction. Running it
 // again is a no-op. A database newer than this binary is refused.
 func (d *DB) Migrate(ctx context.Context) error {
@@ -199,13 +225,19 @@ func (d *DB) Migrate(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		// Claim the version first. The insert takes the write lock (waiting out busy_timeout), so two processes
+		// that both read an older version above cannot both apply this migration: the second finds the version
+		// already recorded once the first commits, and skips it.
+		if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations(version, applied_at) VALUES(?, ?)`, m.version, time.Now().UnixMilli()); err != nil {
+			_ = tx.Rollback()
+			if isPrimaryKeyConflict(err) {
+				continue
+			}
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, m.sql); err != nil {
 			_ = tx.Rollback()
 			return fmt.Errorf("migration %s failed: %v. The database was left unchanged; please report this", m.name, err)
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations(version, applied_at) VALUES(?, ?)`, m.version, time.Now().UnixMilli()); err != nil {
-			_ = tx.Rollback()
-			return err
 		}
 		if err := tx.Commit(); err != nil {
 			return err
