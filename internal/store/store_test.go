@@ -396,3 +396,41 @@ func TestOpenTightensLoosePermissionsButDoctorPathDoesNot(t *testing.T) {
 		t.Errorf("data dir mode %o, want 700", fi.Mode().Perm())
 	}
 }
+
+// Hooks are separate processes, so several can open a new or just-upgraded store at the same moment. Each must
+// succeed, and every migration must be applied exactly once.
+func TestConcurrentOpensMigrateOnce(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "race")
+	const n = 8
+	errs := make(chan error, n)
+	start := make(chan struct{})
+	for i := 0; i < n; i++ {
+		go func() {
+			<-start
+			db, err := Open(dir)
+			if err == nil {
+				err = db.Close()
+			}
+			errs <- err
+		}()
+	}
+	close(start)
+	for i := 0; i < n; i++ {
+		if err := <-errs; err != nil {
+			t.Errorf("concurrent Open: %v", err)
+		}
+	}
+	db, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	latest, _ := LatestVersion()
+	var rows, distinct int
+	if err := db.QueryRow(`SELECT COUNT(*), COUNT(DISTINCT version) FROM schema_migrations`).Scan(&rows, &distinct); err != nil {
+		t.Fatal(err)
+	}
+	if rows != latest || distinct != latest {
+		t.Errorf("schema_migrations has %d rows, %d distinct, want %d", rows, distinct, latest)
+	}
+}

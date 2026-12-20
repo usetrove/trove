@@ -23,7 +23,7 @@ func useFakeDesk(t *testing.T, goos string, tools ...string) *fakeDesk {
 	t.Helper()
 	f := &fakeDesk{}
 	oldRun, oldPlat := notifyRunner, notifyPlatform
-	notifyRunner = func(stdin, name string, args ...string) (string, int, error) {
+	notifyRunner = func(stdin, name string, _ ...string) (string, int, error) {
 		f.calls = append(f.calls, name)
 		f.stdins = append(f.stdins, stdin)
 		if name == notify.ToolOsascript || name == notify.ToolZenity {
@@ -31,7 +31,7 @@ func useFakeDesk(t *testing.T, goos string, tools ...string) *fakeDesk {
 		}
 		return "", 0, nil
 	}
-	notifyPlatform = func(a *App) notify.Platform {
+	notifyPlatform = func(_ *App) notify.Platform {
 		return notify.Platform{GOOS: goos, Getenv: func(k string) string {
 			if k == "DISPLAY" {
 				return ":0"

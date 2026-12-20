@@ -150,7 +150,7 @@ func RepoUserChoice(ctx context.Context, e *Env, keys, envs []string, ownFixID s
 			}
 		}
 		for _, k := range keys {
-			if _, ok := doc[k]; ok && !(f.path == local && own) {
+			if _, ok := doc[k]; ok && (f.path != local || !own) {
 				return k + " is set in " + f.kind
 			}
 		}
